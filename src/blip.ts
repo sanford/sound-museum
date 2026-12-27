@@ -8,6 +8,7 @@ import { prose } from './lib/prose.ts';
 import type { Command } from './lib/typed.ts';
 import { run } from './recipes/walled.ts';
 import { WORDS } from './recipes/runtime.ts';
+import { fileName, nameOf, programs, put, remove, saved, tidy } from './saved.ts';
 import { LISTINGS, program, type Listing } from './listings.ts';
 import { CHANGES, SIMPLE } from './recipes/simple.ts';
 
@@ -23,12 +24,15 @@ const write = (text: string, from: number, to: number) => { editor.write(text, f
 // ---- keeping programs
 
 /** `base` is the program as it was loaded, to tell whether the visitor has changed it. `shelf` holds their programs that others took the place of.
- * `waiting` is set while a program from a link has not been run yet. */
-let kept = { code: START, base: START, shelf: [] as string[], waiting: false };
+ * `waiting` says where a program came from, if it came from outside and has not been run yet. `name` is the one it was saved under. */
+let kept = { code: START, base: START, shelf: [] as string[], waiting: '' as '' | 'link' | 'file', name: '' };
 try {
   // The page was once called the sandbox, and visitors’ programs are still kept under that name
-  const saved = JSON.parse(localStorage.getItem('sandbox') ?? '{}') as Partial<typeof kept>;
-  kept = { code: String(saved.code ?? START), base: String(saved.base ?? START), shelf: Array.isArray(saved.shelf) ? saved.shelf.map(String) : [], waiting: saved.waiting === true };
+  const old = JSON.parse(localStorage.getItem('sandbox') ?? '{}') as Partial<Record<keyof typeof kept, unknown>>;
+  kept = {
+    code: String(old.code ?? START), base: String(old.base ?? START), shelf: Array.isArray(old.shelf) ? old.shelf.map(String) : [], name: tidy(String(old.name ?? '')),
+    waiting: old.waiting === 'file' ? 'file' : old.waiting ? 'link' : '',
+  };
 } catch { /* nothing usable was saved */ }
 
 function save() {
@@ -36,6 +40,62 @@ function save() {
   $('back').hidden = !kept.shelf.length;
   void prepare();
   try { localStorage.setItem('sandbox', JSON.stringify(kept)); } catch { /* private windows may refuse */ }
+}
+
+/** Remember what the program on the screen is called. */
+function called(name: string) { kept.name = name; $<HTMLInputElement>('name').value = name; }
+/** Keep something in reach of “Bring back my program”. */
+const shelve = (code: string) => { if (code.trim()) { kept.shelf.push(code); kept.shelf = kept.shelf.slice(-20); } };
+
+/** Save the program on the screen. A different one of the same name is not lost. */
+function keepAs(typed: string) {
+  const name = tidy(typed) || kept.name;
+  if (!name) { say('It needs a name, like SAVE "LASER".', 0); return; }
+  if (!box.value.trim()) { say('There is no program to save yet.', 0); return; }
+  const before = saved(name), lost = before && before.code !== box.value && kept.name !== name;
+  if (!put(name, box.value)) { say('This browser wouldn’t save it. Press Copy link to keep it.', 0); return; }
+  if (lost) shelve(before.code);
+  kept.base = box.value;
+  called(name);
+  save();
+  shelf();
+  say(lost ? `Saved ${name}. To get the old ${name}, press Bring back my program.` : `Saved ${name}.`);
+}
+/** Hand the visitor a file. */
+function give(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type })), a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const own = ({ name, code }: { name: string; code: string }) => { show(name, code, name); };
+/** List the visitor's programs. */
+function shelf() {
+  const all = programs();
+  $('mine').hidden = !all.length;
+  $('mine').replaceChildren(...all.map((p) => {
+    const li = document.createElement('li');
+    for (const [text, label, act] of [
+      [p.name, `Load ${p.name}`, () => own(saved(p.name) ?? p)],
+      ['File', `Keep ${p.name} as a file`, () => { give(fileName(p.name), (saved(p.name) ?? p).code, 'text/plain'); say(`${fileName(p.name)} is in your downloads.`); }],
+      ['Delete', `Delete ${p.name}`, () => {
+        shelve((saved(p.name) ?? p).code);
+        if (!remove(p.name)) return;
+        if (kept.name === p.name) called('');
+        save();
+        shelf();
+        say(`Deleted ${p.name}. To undo that, press Bring back my program.`);
+      }],
+    ] as const) {
+      const button = document.createElement('button');
+      button.textContent = text;
+      if (text !== p.name) button.setAttribute('aria-label', label);
+      button.onclick = act;
+      li.append(button);
+    }
+    return li;
+  }));
 }
 
 /** The program’s link, made ahead of time, because a browser only lets a click copy what is already there. */
@@ -48,13 +108,14 @@ async function prepare() {
 }
 
 /** Start on another program. If the visitor wrote the one on screen, it goes on the shelf. */
-function replace(code: string, last = false) {
+function replace(code: string, last = false, name = '') {
   const now = box.value;
   if (now.trim() && now !== kept.base) { if (last) kept.shelf.unshift(now); else kept.shelf.push(now); }
   kept.shelf = kept.shelf.slice(-20);
   if (now !== code) write(code, 0, now.length);
   kept.base = code;
-  kept.waiting = false;
+  kept.waiting = '';
+  called(name);
   box.setSelectionRange(code.length, code.length);
   save();
 }
@@ -74,7 +135,7 @@ async function perform({ line, quiet = false }: { line?: number; quiet?: boolean
   clearTimeout(typing);
   // A program from a link stays still until the visitor asks for it
   if (kept.waiting && quiet) return false;
-  if (kept.waiting) { kept.waiting = false; save(); }
+  if (kept.waiting) { kept.waiting = ''; save(); }
   const reply = await run({ code: box.value, clock: CLOCK, maxCycles: LONGEST * CLOCK, line });
   if (!reply) return false;
   if (reply.error !== undefined) {
@@ -93,26 +154,36 @@ const play = async (line?: number) => { player.stop(); if (await perform({ line 
 
 // ---- opening programs
 
-const READ_FIRST = 'This came from a link. Read it, then press Run.';
-/** Show a program from a link, without running it. */
-async function open(hash: string) {
-  const code = await fromLink(hash);
-  if (code === undefined) { say('That link is damaged. Part of it may be missing.', 0); void perform({ quiet: true }); return; }
+const readFirst = () => say(`This came from a ${kept.waiting}. Read it, then press Run.`);
+/** Show a program from outside, without running it. */
+function open(code: string, from: 'link' | 'file', name = '') {
   player.stop();
-  replace(code);
-  kept.waiting = true;
+  replace(code, false, name);
+  // It is not saved here, so it is kept like the visitor's own
+  if (from === 'file') kept.base = '';
+  kept.waiting = from;
   save();
   rest();
   box.setSelectionRange(0, 0);
   box.scrollTop = 0;
 }
+async function openLink(hash: string) {
+  const code = await fromLink(hash);
+  if (code !== undefined) open(code, 'link');
+  else { say('That link is damaged. Part of it may be missing.', 0); void perform({ quiet: true }); }
+}
+async function openFile(file: File) {
+  const code = file.size > LONGEST_PROGRAM * 4 ? '\0' : (await file.text()).replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
+  if (/[\0\ufffd]/.test(code) || !code.trim() || code.length > LONGEST_PROGRAM) say(`${file.name} isn’t a BLIP-64 program.`, 0);
+  else open(code, 'file', nameOf(file.name));
+}
 /** Show nothing of a program that has not been run. */
-function rest() { knobs.show([]); player.load(new Float32Array(1), { caption: 'Press Run to hear it' }); stale = true; say(READ_FIRST); }
+function rest() { knobs.show([]); player.load(new Float32Array(1), { caption: 'Press Run to hear it' }); stale = true; readFirst(); }
 
 /** Put a program on the screen, ready to run. */
-function show(name: string, code: string) {
+function show(name: string, code: string, own = '') {
   player.stop();
-  replace(code);
+  replace(code, false, own);
   say(`Loaded ${name}. Press Run.`);
   box.setSelectionRange(0, 0); // a program is read from the top
   box.scrollTop = 0;
@@ -135,13 +206,17 @@ function obey({ name, text }: Command, takeAway: () => void) {
   if (untouched) kept.base = box.value;
   if (name === 'new') clear();
   else if (name === 'run') void play();
+  else if (name === 'save') keepAs(text);
   else if (name === 'list') say('Your program is already on the screen.');
-  else if (!text) { say('Which sound? Choose one from the list, or type its name after LOAD.'); }
+  else if (!text) { say('Which one? Type its name after LOAD, or choose it from a list.'); }
   else {
-    const typed = LISTINGS.find((l) => l.name === text.trim().toUpperCase()), found = find(text);
-    if (typed) type(typed);
+    const mine = saved(text), typed = LISTINGS.find((l) => l.name === text.trim().toUpperCase()), found = find(text);
+    // On a real Commodore 64, this showed what was on the disk
+    if (text.trim() === '$') say(programs().length ? `On your disk: ${programs().map((p) => p.name).join(', ')}.` : 'Your disk is empty. Try SAVE "LASER".');
+    else if (mine) own(mine);
+    else if (typed) type(typed);
     else if (found) load(found);
-    else say(find(text, disk) ? 'That line was spoken by an actor, so it has no program to load.' : `There is no sound called “${text}”. The list has them all.`, 0);
+    else say(find(text, disk) ? 'That line was spoken by an actor, so it has no program to load.' : `There is nothing called “${text}”. The lists have them all.`, 0);
   }
 }
 
@@ -156,7 +231,7 @@ function touched() {
 function add(example: string) {
   const line = lineAt(box.selectionEnd), empty = !line.text.trim();
   write(empty ? example : `\n${example}`, empty ? line.from : line.to, line.to);
-  if (kept.waiting) say(READ_FIRST);
+  if (kept.waiting) readFirst();
   else void play(lineAt(box.selectionEnd).number);
 }
 function clear() { player.stop(); replace(''); say(''); void perform({ quiet: true }); }
@@ -233,12 +308,16 @@ $('download').onclick = async () => {
   if (!reply) return;
   if (reply.error !== undefined) { say(reply.error, reply.line ?? 0); return; }
   if (!reply.result.stream.times.length) { say('There is no sound to download yet.', 0); return; }
-  const url = URL.createObjectURL(new Blob([encodeWav(programAudio(reply.result, CLOCK, RATE), RATE)], { type: 'audio/wav' })), a = document.createElement('a');
-  a.href = url;
-  a.download = 'my-sound.wav';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  give(kept.name ? fileName(kept.name, 'wav') : 'my-sound.wav', encodeWav(programAudio(reply.result, CLOCK, RATE), RATE), 'audio/wav');
 };
+
+$<HTMLFormElement>('save').onsubmit = (e) => { e.preventDefault(); keepAs($<HTMLInputElement>('name').value); };
+const chooser = $<HTMLInputElement>('file');
+$('open').onclick = () => chooser.click();
+chooser.onchange = () => { const file = chooser.files?.[0]; if (file) void openFile(file); chooser.value = ''; };
+window.addEventListener('storage', shelf);
+shelf();
+called(kept.name);
 
 box.value = kept.code;
 box.setSelectionRange(box.value.length, box.value.length);
@@ -250,7 +329,7 @@ function arrive() {
   const hash = location.hash, asked = receive(hash);
   if (location.hash) history.replaceState(null, '', location.pathname);
   if (asked) { player.stop(); load(asked.found, asked.changed); }
-  else if (isLink(hash)) { void open(hash); return true; }
+  else if (isLink(hash)) { void openLink(hash); return true; }
   return !!asked;
 }
 window.addEventListener('hashchange', arrive);

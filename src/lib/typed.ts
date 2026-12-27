@@ -24,10 +24,10 @@ export function asCode(line: string): string {
 }
 
 /** A command typed on a line of its own, as on an old computer. */
-export function command(line: string): { name: 'load' | 'new' | 'run' | 'list'; text: string } | undefined {
-  const [, name, text] = /^\s*(load|new|run|list)\b\s*["“']?([^"”]*?)["”']?\s*$/i.exec(line) ?? [];
-  // `new` and `run` could also start a line of code
-  if (!name || (text && name.toLowerCase() !== 'load')) return undefined;
+export function command(line: string): { name: 'load' | 'save' | 'new' | 'run' | 'list'; text: string } | undefined {
+  const [, name, text] = /^\s*(load|save|new|run|list)\b\s*["“']?([^"”]*?)["”']?\s*$/i.exec(line) ?? [];
+  // These could also start a line of code, such as load = 3
+  if (!name || (text && !/^(load|save)$/i.test(name)) || /^[=(.[,;+\-*/]/.test(text)) return undefined;
   return { name: name.toLowerCase() as 'load', text };
 }
 export type Command = NonNullable<ReturnType<typeof command>>;

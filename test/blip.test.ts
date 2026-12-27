@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { disk, find, listing, loadable, place, receive, send } from '../src/basic.ts';
 import { emacs } from '../src/lib/emacs.ts';
 import { asCode, command } from '../src/lib/typed.ts';
+import { fileName, nameOf, programs, put, remove, saved, tidy } from '../src/saved.ts';
 import { LISTINGS, program } from '../src/listings.ts';
 import { blocks } from '../src/recipes/blocks.ts';
 import { asJavaScript } from '../src/recipes/names.ts';
@@ -78,7 +79,9 @@ test('commands are told apart from code', () => {
   assert.deepEqual(command('load warp'), { name: 'load', text: 'warp' });
   assert.equal(command('new')?.name, 'new');
   assert.equal(command('RUN')?.name, 'run');
-  for (const code of ['new Map()', 'run(3)', 'loader()', 'const load = 3', 'beep()']) assert.equal(command(code), undefined, code);
+  assert.deepEqual(command('SAVE "MY LASER"'), { name: 'save', text: 'MY LASER' });
+  assert.deepEqual(command('save'), { name: 'save', text: '' });
+  for (const code of ['save = 3', 'load.play()', 'load = zap()', 'new Map()', 'run(3)', 'loader()', 'const load = 3', 'beep()']) assert.equal(command(code), undefined, code);
 });
 
 test('every sound but the spoken lines loads, and plays as it does on its own page', () => {
@@ -286,4 +289,25 @@ test('every program can be shown as JavaScript that makes the same sound', () =>
     assert.equal(asJavaScript(js), js, 'JavaScript stays as it is');
     if (!code.includes('bits')) assert.deepEqual(plays(js), plays(code), code);
   }
+});
+
+test('programs are saved by name, and make the trip through a file', () => {
+  const kept = new Map<string, string>();
+  let full = false;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error('full'); kept.set(k, v); } } });
+  assert.deepEqual(programs(), []);
+  assert.ok(put('laser 10', 'zap()') && put(' "Laser  2" ', 'beep()') && put('laser 2', 'boom()'));
+  assert.deepEqual(programs(), [{ name: 'LASER 2', code: 'boom()' }, { name: 'LASER 10', code: 'zap()' }]);
+  assert.equal(saved('Laser 10')!.code, 'zap()');
+  full = true;
+  assert.equal(put('more', 'beep()'), false, 'it says so if there is no room');
+  full = false;
+  assert.ok(remove('LASER 2'));
+  assert.equal(saved('laser 2'), undefined);
+  for (const bad of ['{', '"x"', '[1, null, {"name": 3}]']) { kept.set('blip-disk', bad); assert.deepEqual(programs(), [], bad); }
+  for (const name of ['LASER', 'MY LASER 2', 'V1.5 ZAP', 'ÉCLAIR']) assert.equal(nameOf(fileName(name)), name);
+  assert.equal(nameOf('LASER (1).blip'), 'LASER');
+  assert.equal(fileName('a/b:c'), 'A-B-C.blip');
+  assert.ok(!/^\.|\//.test(fileName('../..')));
+  assert.equal(tidy('x'.repeat(50)).length, 30);
 });

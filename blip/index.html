@@ -38,8 +38,14 @@
           <button class="go quiet" id="download">Download .wav</button>
           <button class="go quiet" id="back" hidden>Bring back my program</button>
         </div>
+        <section class="panel" aria-labelledby="mine-title">
+          <h3 id="mine-title">Your programs</h3>
+          <form id="save"><input id="name" type="text" maxlength="30" placeholder="Give it a name" aria-label="Name of this program" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go quiet">Save</button></form>
+          <ul id="mine" hidden></ul>
+          <p class="hint">They’re kept in this browser. To take one to another computer, press File. <button id="open">Open a file</button><input id="file" type="file" hidden></p>
+        </section>
         <label class="load">Load a museum sound<select id="load"><option value="">Choose one…</option></select></label>
-        <p class="hint">Or type <kbd>LOAD "WARP"</kbd>. Your program is saved in this browser as you type.<span id="emacs" hidden> Basic Emacs keys work too.</span></p>
+        <p class="hint">Or type <kbd>SAVE "LASER"</kbd> and <kbd>LOAD "WARP"</kbd> on the screen.<span id="emacs" hidden> Basic Emacs keys work too.</span></p>
       </div>
     </div>
     <section aria-labelledby="listings-title">
