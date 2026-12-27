@@ -30,8 +30,14 @@
       <div class="about"><h2 id="sound-name"></h2><p id="note"></p><p id="links" class="hint" hidden></p><p id="help" hidden>Do you know where the game plays it? <a id="help-link">Tell us on GitHub</a>.</p></div>
       <div class="screen">
         <div>
-          <canvas id="scope" aria-label="Waveform of the whole sound" title="Click to play or stop"></canvas>
+          <canvas id="scope" tabindex="0" role="button" aria-label="Waveform. Enter plays or stops. Plus and minus zoom, and the arrow keys move along." title="Click to play or stop"></canvas>
           <p id="status" role="status"></p>
+          <div class="look" role="group" aria-label="Look closer">
+            <span class="zoom"><button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button></span>
+            <label>Speed <select id="speed"></select></label>
+            <label><input type="checkbox" id="pitch"> Show pitch</label>
+            <span id="look-note" role="status"></span>
+          </div>
         </div>
         <img id="picture" width="240" height="180" alt="">
       </div>

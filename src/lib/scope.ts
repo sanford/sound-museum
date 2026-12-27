@@ -15,24 +15,47 @@ export function surface(c: HTMLCanvasElement) {
   return { g, w, h };
 }
 
-export function measurePeaks(audio: Float32Array, width: number): Peaks {
+const BLOCK = 256;
+const summaries = new WeakMap<Float32Array, { low: Float32Array; high: Float32Array }>();
+/** The lowest and highest point of every 256 samples, worked out once for each sound, so that zooming stays quick. */
+function summary(audio: Float32Array) {
+  let s = summaries.get(audio);
+  if (s) return s;
+  const n = Math.ceil(audio.length / BLOCK);
+  s = { low: new Float32Array(n).fill(1), high: new Float32Array(n).fill(-1) };
+  for (let i = 0; i < audio.length; i++) {
+    const b = Math.floor(i / BLOCK);
+    if (audio[i] < s.low[b]) s.low[b] = audio[i];
+    if (audio[i] > s.high[b]) s.high[b] = audio[i];
+  }
+  summaries.set(audio, s);
+  return s;
+}
+
+/** Measure a sound, or the part of it between two samples. */
+export function measurePeaks(audio: Float32Array, width: number, from = 0, to = audio.length): Peaks {
   const w = Math.max(1, width);
+  const { low, high } = summary(audio);
+  const edge = (x: number) => Math.floor(from + (x * (to - from)) / w);
   return Array.from({ length: w }, (_, x) => {
     let lo = 1, hi = -1;
-    const to = Math.max(Math.floor((x * audio.length) / w) + 1, Math.floor(((x + 1) * audio.length) / w));
-    for (let i = Math.floor((x * audio.length) / w); i < to && i < audio.length; i++) {
-      lo = Math.min(lo, audio[i]);
-      hi = Math.max(hi, audio[i]);
+    // Start from the sample before, so that a jump draws as one unbroken line
+    const start = Math.max(0, edge(x) - 1), end = Math.min(audio.length, Math.max(edge(x) + 1, edge(x + 1)));
+    for (let i = start; i < end;) {
+      const whole = i % BLOCK === 0 && i + BLOCK <= end;
+      lo = Math.min(lo, whole ? low[i / BLOCK] : audio[i]);
+      hi = Math.max(hi, whole ? high[i / BLOCK] : audio[i]);
+      i += whole ? BLOCK : 1;
     }
     return lo > hi ? [0, 0] : [lo, hi];
   });
 }
 
 /** Draw the wave, with the part already played (up to `done`, from 0 to 1) in orange. */
-export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1) {
+export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false) {
   const { g, w, h } = surface(c);
   peaks.forEach(([lo, hi], x) => {
-    g.fillStyle = x <= done * w ? '#ff5000' : '#78dc00';
+    g.fillStyle = x <= done * w ? (dim ? '#7a2a06' : '#ff5000') : dim ? '#2c5200' : '#78dc00';
     g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2));
   });
 }
@@ -101,4 +124,36 @@ export function drawPitch(c: HTMLCanvasElement, notes: [hz: number, ticks: numbe
     if (notes[i][0]) g.fillRect(x, 8 + (h - 16) * (1 - (pitches[i] - low) / (high - low)) - 2, Math.max(1, wide), 4);
     x += wide;
   });
+}
+
+/** A map of the whole sound along the bottom edge, with the part on show picked out. */
+export function drawMap(c: HTMLCanvasElement, from: number, to: number) {
+  const g = c.getContext('2d')!;
+  const w = c.clientWidth, h = c.clientHeight;
+  g.fillStyle = '#3a4448';
+  g.fillRect(0, h - 4, w, 4);
+  g.fillStyle = '#fff';
+  g.fillRect(from * w, h - 4, Math.max(4, (to - from) * w), 4);
+}
+
+const LINES = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+/** Pitch drawn over a waveform. `points` run across from 0 to 1, and `range` is the lowest and highest pitch to fit in. */
+export function drawPitchLine(c: HTMLCanvasElement, points: { x: number; hz: number }[], range: [low: number, high: number]) {
+  const g = c.getContext('2d')!;
+  const w = c.clientWidth, h = c.clientHeight;
+  const low = Math.log2(range[0]) - 0.4, high = Math.log2(range[1]) + 0.4;
+  const y = (hz: number) => 6 + (h - 20) * (1 - (Math.log2(hz) - low) / (high - low));
+  g.font = '12px system-ui, sans-serif';
+  g.lineWidth = 1;
+  let last = Infinity;
+  for (const hz of LINES) {
+    if (y(hz) < 14 || y(hz) > h - 12 || last - y(hz) < 22) continue;
+    last = y(hz);
+    g.strokeStyle = 'rgb(255 255 255 / .18)';
+    g.beginPath(); g.moveTo(0, last); g.lineTo(w, last); g.stroke();
+    g.fillStyle = '#9fb0b5';
+    g.fillText(`${hz.toLocaleString('en-US')} waves a second`, 4, last - 4);
+  }
+  g.fillStyle = '#fff';
+  for (const { x, hz } of points) if (x >= 0 && x <= 1) g.fillRect(x * w - 1.5, y(hz) - 1.5, 3, 3);
 }

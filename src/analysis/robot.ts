@@ -64,7 +64,7 @@ export const explainDrop: Explain<DropParams> = (p, clock) => {
     steps: [
       { title: 'Start with out and in', text: `${SQUARE}, ${hz(clock / ticks(p.from))}. Your ear joins the pushes into one buzzy note.`, picture: { close: ticks(p.from) * 3 }, render: steady(ticks(p.from)) },
       byHand('Each step of the slider makes the waves a little longer. Longer waves are lower notes.', delays.map((d) => clock / ticks(d)), (v) => steady(clock / v), clock),
-      { title: 'Walk down the stairs', text: `Now let the program do it, one step at a time, for ${some(delays.length, 'step')}. The pitch ${movement(delays.map((d) => clock / ticks(d))).verb}. Each step gets the same time, about ${rough((each / clock) * 1000)} thousandths of a second. High notes fit lots of waves into that time and low ones only a few.`, picture: { pitch: delays.map((d): Note => [clock / ticks(d), each]) }, render: play(renderDrop, p) },
+      { title: 'Walk down the stairs', text: `Now let the program do it, one step at a time, for ${some(delays.length, 'step')}. The pitch ${movement(delays.map((d) => clock / ticks(d))).verb}. Each step gets the same time, about ${rough((each / clock) * 1000)} thousandths of a second. High notes fit lots of waves into that time and low ones only a few.${each < 3 * ticks(delays[delays.length - 1]) ? ` By the end there is only room for a wave or two, so you start to hear the steps themselves, ticking by ${hz(clock / each)}.` : ''}`, picture: { pitch: delays.map((d): Note => [clock / ticks(d), each]) }, render: play(renderDrop, p) },
     ],
     tries: [
       { text: 'Hear every stair. Raise “Time per step” to 4,000 and “Delay change” to 20.', set: { hold: 4000, step: 20 } },
