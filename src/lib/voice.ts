@@ -89,3 +89,27 @@ export function resample(sound: Float32Array, from: number, to: number): Float32
     return sum / (end - start);
   });
 }
+
+/**
+ * Even out a voice before it goes into the chip, as a studio would: lift the soft parts, hold back
+ * the loud ones, and round off the sharpest peaks. A voice with one big spike in it would
+ * otherwise be mostly too quiet for the chip to follow well. These settings bring our recordings to
+ * about the same evenness as Sinistar's own speech.
+ */
+export function evenOut(sound: Float32Array, rate: number, strength = 0.6, peaks = 1.5): Float32Array<ArrayBuffer> {
+  // How loud the voice is around each moment, as a running average over 40 ms.
+  const half = Math.round(rate * 0.02);
+  const power = new Float64Array(sound.length + 1);
+  sound.forEach((v, i) => { power[i + 1] = power[i] + v * v; });
+  const loud = Float32Array.from(sound, (_, i) => {
+    const from = Math.max(0, i - half), to = Math.min(sound.length, i + half);
+    return Math.sqrt((power[to] - power[from]) / (to - from));
+  });
+  const loudest = loud.reduce((most, v) => Math.max(most, v), 0);
+  if (!loudest) return Float32Array.from(sound);
+  // Below a twentieth of the loudest it is room noise or a fading breath, so don't lift that further.
+  const even = sound.map((v, i) => v / loudest * (loudest / Math.max(loud[i], loudest / 20)) ** strength);
+  const round = Float32Array.from(even, (v) => Math.tanh(v / peaks));
+  const top = round.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+  return round.map((v) => v / top);
+}

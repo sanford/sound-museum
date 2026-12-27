@@ -2,7 +2,7 @@ import { bitsPerSecond, encode, pack } from './engines/cvsd.ts';
 import type { DacStream } from './engines/types.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
 import { drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
-import { prepare, resample, robotVoice } from './lib/voice.ts';
+import { evenOut, prepare, resample, robotVoice } from './lib/voice.ts';
 import { run } from './recipes/client.ts';
 import { SPEECH_RECIPE } from './recipes/speech.ts';
 
@@ -126,7 +126,7 @@ async function use(sound: Audio, name: string, thenPlay = false) {
   const clip = sound.slice(0, MAX_SECONDS * RATE);
   if (!clip.length) { $('source').textContent = 'That recording is silent. Try again?'; return; }
   setAudio('before', clip.map((v) => v * 0.95));
-  bits = encode(resample(clip, RATE, bitsPerSecond(CLOCK)));
+  bits = encode(resample(evenOut(clip, RATE), RATE, bitsPerSecond(CLOCK)));
   $('source').textContent = name;
   const bytes = Math.ceil(bits.length / 8);
   $('size').textContent = `Orange bits go up and blue bits go down. ${(clip.length / RATE).toFixed(1)} seconds became ${bits.length.toLocaleString('en-US')} bits, or ${(bytes / 1024).toFixed(1)} KB. As a CD recording it would take ${((clip.length / RATE) * 88.2).toFixed(0)} KB.`;

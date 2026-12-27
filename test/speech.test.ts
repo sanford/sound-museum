@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bitsPerSecond, encode, pack, SpeechChip, unpack, VOLUME } from '../src/engines/cvsd.ts';
-import { prepare, robotVoice, resample } from '../src/lib/voice.ts';
+import { evenOut, prepare, robotVoice, resample } from '../src/lib/voice.ts';
 import { runRecipe } from '../src/recipes/runtime.ts';
 import { SPEECH_RECIPE } from '../src/recipes/speech.ts';
 
@@ -45,4 +45,14 @@ test('silence, room noise and mouse clicks are cut from both ends', () => {
     assert.ok(extra > -0.12 && extra < 0.15, `noise ${noise}: ${extra.toFixed(3)} s longer than the voice`);
   }
   assert.equal(prepare(new Float32Array(48000), 48000).length, 0);
+});
+
+test('evening out lifts the soft parts, keeps silence quiet and stays in range', () => {
+  const sound = Float32Array.from({ length: 48000 }, (_, i) => Math.sin(i / 20) * (i < 16000 ? 1 : i < 32000 ? 0.15 : 0.001));
+  const even = evenOut(sound, 48000);
+  const peak = (from: number, to: number) => even.slice(from, to).reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+  assert.ok(peak(0, 48000) <= 1 && peak(0, 48000) > 0.99);
+  assert.ok(peak(20000, 30000) > 0.35, 'the soft part is louder');
+  assert.ok(peak(36000, 48000) < 0.02, 'near silence stays quiet');
+  assert.deepEqual(evenOut(new Float32Array(100), 48000), new Float32Array(100));
 });
