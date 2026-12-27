@@ -26,6 +26,11 @@ export function friendly(message: string, known: string[]): string {
   if (/constant variable/i.test(message)) return 'This was made with const, so it can’t change. Make it with let.';
   const twice = /Identifier '([^']+)' has already been declared/.exec(message);
   if (twice) return `There are two things called “${twice[1]}”. Give one of them another name.`;
+  const dotted = /^(.+)\.([\w$]+) is not a function/.exec(message);
+  if (dotted) {
+    const meant = closest(dotted[2], known);
+    return `Nothing here can do “.${dotted[2]}”.${meant ? ` Did you mean .${meant}?` : ''}`;
+  }
   const not = /^([\w$.]+) is not a function/.exec(message);
   if (not) return `“${not[1]}” is not a word that does anything.`;
   return message;

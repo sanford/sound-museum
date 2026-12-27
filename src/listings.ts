@@ -13,14 +13,14 @@ export const LISTINGS: Listing[] = [
 beep(520, 0.5)`,
     dare: 'Change 520 to 880. Is it still a doorbell, or a question?', change: ['520', '880'] },
   { name: 'LASER', story: 'Say it once, and the computer does it five times. It never gets bored.',
-    code: `repeat(5, () => {
-  zap(2000, 200, 0.1)
-})`,
-    dare: 'Change 5 to 50.', change: ['5,', '50,'] },
-  { name: 'POWER UP', story: '`sweep` makes 12 numbers, climbing from 200 to 1200. The loop plays a beep for each one.',
-    code: `for (const hz of sweep(200, 1200, 12)) {
-  beep(hz, 0.05)
-}`,
+    code: `zap(2000, 200, 0.1).repeat(5)`,
+    dare: 'Change 5 to 50.', change: ['(5)', '(50)'] },
+  { name: 'ECHO', story: '`laser` is a sound with a name. The loop plays it five times, and each time it’s quieter.',
+    code: `laser = zap(1600, 100)
+laser.loop(5, (sound, i) => sound.quieter(i + 1))`,
+    dare: 'Change quieter to faster.', change: ['quieter', 'faster'] },
+  { name: 'POWER UP', story: '`sweep` makes 12 numbers, climbing from 200 to 1200. `map` turns each number into a beep.',
+    code: `sweep(200, 1200, 12).map(hz => beep(hz, 0.05))`,
     dare: 'Change 12 to 100. Can you still hear the steps?', change: ['12)', '100)'] },
   { name: 'STEAM TRAIN', story: '`gap` is a number with a name. Every puff makes it a little smaller, so the train speeds up.',
     code: `let gap = 0.4

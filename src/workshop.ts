@@ -3,7 +3,7 @@ import { fillSlot, renderSlot, slotCycles, slotSeconds } from './engines/slot.ts
 import type { DacStream } from './engines/types.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
 import type { Exhibit, Params, Sound } from './exhibits/types.ts';
-import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { encodeWav, programAudio, streamToAudio } from './lib/audio.ts';
 import { createEditor } from './lib/editor.ts';
 import { programKnobs, range, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
@@ -84,8 +84,8 @@ export function createWorkshop(game: Exhibit) {
 
   /** The sound as the game plays it, to compare with. */
   let first: { key: string; audio: Float32Array<ArrayBuffer> } | undefined;
-  function show(stream: DacStream, original: boolean) {
-    audio = streamToAudio(stream, clock, RATE);
+  function show(stream: DacStream, original: boolean, loud = false) {
+    audio = programAudio({ stream, loud }, clock, RATE);
     const cut = stream.truncated ? `Cut off at ${sound.seconds ?? LONGEST} seconds` : '';
     $<HTMLButtonElement>('reset').disabled = original;
     if (original) { player.load(audio, { caption: cut || sound.name }); return; }
@@ -127,9 +127,9 @@ export function createWorkshop(game: Exhibit) {
     }
     wrong = undefined;
     editor.say('');
-    const { stream, sliders } = reply.result;
+    const { stream, sliders, loud } = reply.result;
     recipeKnobs.show(sliders);
-    show(s ? fillSlot(stream, s, clock) : stream, code === recipe(sound.params) && (!sound.engine.recording || same()));
+    show(s ? fillSlot(stream, s, clock) : stream, code === recipe(sound.params) && (!sound.engine.recording || same()), loud);
     return true;
   }
 

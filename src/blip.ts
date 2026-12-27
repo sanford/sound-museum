@@ -1,5 +1,5 @@
 import { disk, find, listing, loadable, receive, type OnDisk } from './basic.ts';
-import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { encodeWav, programAudio } from './lib/audio.ts';
 import { createEditor, isMac } from './lib/editor.ts';
 import { fromLink, isLink, LONGEST_PROGRAM, toLink } from './lib/link.ts';
 import { programKnobs, setSlider } from './lib/knobs.ts';
@@ -9,7 +9,7 @@ import type { Command } from './lib/typed.ts';
 import { run } from './recipes/walled.ts';
 import { WORDS } from './recipes/runtime.ts';
 import { LISTINGS, program, type Listing } from './listings.ts';
-import { SIMPLE } from './recipes/simple.ts';
+import { CHANGES, SIMPLE } from './recipes/simple.ts';
 
 const CLOCK = 3579545 / 4;
 /** The most to play, in seconds. The longest sound in the museum just fits. */
@@ -86,7 +86,7 @@ async function perform({ line, quiet = false }: { line?: number; quiet?: boolean
   stale = false;
   if (!quiet) say(stream.times.length || line !== undefined ? '' : 'That ran, but it made no sound.');
   if (!stream.times.length) { if (line === undefined) player.load(new Float32Array(1)); return false; }
-  player.load(streamToAudio(stream, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : 'What the program sounds like' });
+  player.load(programAudio(reply.result, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : 'What the program sounds like' });
   return true;
 }
 const play = async (line?: number) => { player.stop(); if (await perform({ line })) player.play(); };
@@ -173,20 +173,26 @@ fresh.className = 'go quiet';
 fresh.textContent = 'New';
 fresh.onclick = clear;
 editor.keys.prepend(fresh);
-for (const { name, example, meaning, code } of SIMPLE) {
-  const tap = document.createElement('button'), li = document.createElement('li');
-  tap.textContent = name;
-  tap.onclick = () => add(example);
-  taps.append(tap);
+/** A word to try, what it does, and the code behind it. */
+function wordCard(host: HTMLElement, { example, meaning, code }: (typeof SIMPLE)[number]) {
+  const li = document.createElement('li');
   li.innerHTML = '<button></button><p></p><pre></pre>';
   const button = li.querySelector('button')!;
   button.textContent = example;
   button.title = 'Add this line to your program';
   button.onclick = () => { add(example); $('player').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
-  li.querySelector('p')!.textContent = meaning;
+  prose(li.querySelector('p')!, meaning);
   li.querySelector('pre')!.textContent = code;
-  $('simple').append(li);
+  host.append(li);
 }
+for (const word of SIMPLE) {
+  const tap = document.createElement('button');
+  tap.textContent = word.name;
+  tap.onclick = () => add(word.example);
+  taps.append(tap);
+  wordCard($('simple'), word);
+}
+for (const change of CHANGES) wordCard($('changes'), change);
 for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; prose(dd, meaning); $('words').append(dt, dd); }
 
 for (const l of LISTINGS) {
@@ -212,7 +218,7 @@ for (const game of new Set(loadable.map((d) => d.game))) {
 picker.onchange = () => { if (picker.value) { player.stop(); load(loadable[+picker.value]); } picker.value = ''; };
 
 // Buttons leave the cursor where it is
-for (const button of document.querySelectorAll('#simple button, .actions button, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
+for (const button of document.querySelectorAll('.cards button, .actions button, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
 $('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say(''); void perform({ quiet: true }); };
 $('share').onclick = async () => {
   if (!box.value.trim()) { say('There is no program to send yet.', 0); return; }
@@ -227,7 +233,7 @@ $('download').onclick = async () => {
   if (!reply) return;
   if (reply.error !== undefined) { say(reply.error, reply.line ?? 0); return; }
   if (!reply.result.stream.times.length) { say('There is no sound to download yet.', 0); return; }
-  const url = URL.createObjectURL(new Blob([encodeWav(streamToAudio(reply.result.stream, CLOCK, RATE), RATE)], { type: 'audio/wav' })), a = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([encodeWav(programAudio(reply.result, CLOCK, RATE), RATE)], { type: 'audio/wav' })), a = document.createElement('a');
   a.href = url;
   a.download = 'my-sound.wav';
   a.click();

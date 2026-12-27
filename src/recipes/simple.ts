@@ -47,4 +47,50 @@ export const SIMPLE: { name: string; example: string; meaning: string; code: str
 }` },
 ];
 
-export const SIMPLE_CODE = SIMPLE.map((w) => w.code).join('\n');
+/**
+ * What a sound can do, after a dot. Each makes a new sound out of its `steps`: a list of [level, ticks] pairs.
+ * This code runs too.
+ */
+export const CHANGES: typeof SIMPLE = [
+  { name: 'repeat', example: 'beep(440).repeat(3)', meaning: 'Plays it that many times.', code: `repeat(times = 2) {
+  return sound(Array(floor(times)).fill(this.steps).flat())
+}` },
+  { name: 'loop', example: 'zap(1600, 100).loop(5, (sound, i) => sound.quieter(i + 1))', meaning: 'Repeats, with a change each time. `i` counts 0, 1, 2 and so on.', code: `loop(times = 2, change = (sound, i) => sound) {
+  const all = []
+  for (let i = 0; i < times; i++) all.push(change(this, i).steps)
+  return sound(all.flat())
+}` },
+  { name: 'then', example: 'beep(660).then(beep(520))', meaning: 'Joins another sound to the end, to make one longer sound.', code: `then(next) {
+  return sound([...this.steps, ...next.steps])
+}` },
+  { name: 'backwards', example: 'boom(1).backwards()', meaning: 'Plays it from the end to the start.', code: `backwards() {
+  return sound([[128, 0], ...this.steps].reverse())
+}` },
+  { name: 'faster', example: 'zap(1600, 100).faster(2)', meaning: 'Squeezes the wave, so it’s shorter and higher too.', code: `faster(times = 2) {
+  return sound(this.steps.map(([level, ticks]) => [level, ticks / times]))
+}` },
+  { name: 'slower', example: 'zap(1600, 100).slower(4)', meaning: 'Stretches the wave, so it’s longer and lower too.', code: `slower(times = 2) {
+  return this.faster(1 / times)
+}` },
+  { name: 'map', example: 'beep(220).map((level, along) => 128 + (level - 128) * sin(along * 30))', meaning: 'Changes every level in the wave, with math of your own. `along` goes from 0 at the start to 1 at the end.', code: `map(change) {
+  const steps = this.steps
+  return sound(steps.map(([level, ticks], i) => [change(level, i / steps.length), ticks]))
+}` },
+  { name: 'quieter', example: 'beep(440).quieter(4)', meaning: 'Makes the wave smaller. 128 is the middle.', code: `quieter(times = 2) {
+  return this.map((level) => 128 + (level - 128) / times)
+}` },
+  { name: 'louder', example: 'boom(1).louder(3)', meaning: 'Makes the wave bigger. What doesn’t fit is cut off, so it gets rough.', code: `louder(times = 2) {
+  return this.quieter(1 / times)
+}` },
+  { name: 'fadeOut', example: 'noise(1).fadeOut()', meaning: 'Starts at full size and shrinks to nothing.', code: `fadeOut() {
+  return this.map((level, along) => 128 + (level - 128) * (1 - along))
+}` },
+  { name: 'fadeIn', example: 'noise(1).fadeIn()', meaning: 'Starts from nothing and grows to full size.', code: `fadeIn() {
+  return this.map((level, along) => 128 + (level - 128) * along)
+}` },
+];
+
+/** The words, then what sounds can do. The last line lets every word hand back the sound it made. */
+export const SIMPLE_CODE = `${SIMPLE.map((w) => w.code).join('\n')}
+$teach({ ${CHANGES.map((w) => w.code).join(',\n')} });
+${SIMPLE.map(({ name }) => `${name} = $word(${name});`).join(' ')}`;

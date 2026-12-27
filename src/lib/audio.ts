@@ -50,6 +50,10 @@ export function streamToAudio(s: DacStream, clock: number, rate: number, peak = 
   return out;
 }
 
+/** What a program sounds like. Its volume is evened out, unless it chose how loud to be itself. */
+export const programAudio = ({ stream, loud }: { stream: DacStream; loud?: boolean }, clock: number, rate: number) =>
+  streamToAudio(stream, clock, rate, loud ? Math.max(128, peakOf(stream, clock, rate)) : 0);
+
 /** The highest level a sound reaches, on the scale `streamToAudio` takes as its `peak`. */
 export function peakOf(s: DacStream, clock: number, rate: number): number {
   return streamToAudio(s, clock, rate, 0.95).reduce((most, v) => Math.max(most, Math.abs(v)), 0);

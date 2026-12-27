@@ -8,7 +8,7 @@ function open(line: string): number {
 }
 
 /** Check that some code makes sense, without running it. */
-function wrong(code: string): Error | undefined {
+export function wrong(code: string): Error | undefined {
   try { new Function(`"use strict"; { ${code}\n}`); } catch (error) { return error as Error; }
 }
 

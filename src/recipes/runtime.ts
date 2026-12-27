@@ -2,7 +2,8 @@ import { Dac, FRAMES_PER_SECOND, POWER_ON_SEED, ShiftRegister } from '../engines
 import { keepInRange } from '../engines/gwave.ts';
 import type { DacStream } from '../engines/types.ts';
 import { friendly } from './friendly.ts';
-import { SIMPLE, SIMPLE_CODE } from './simple.ts';
+import { named } from './names.ts';
+import { CHANGES, SIMPLE, SIMPLE_CODE } from './simple.ts';
 import { statements, unfinished } from './statements.ts';
 
 /**
@@ -16,7 +17,11 @@ import { statements, unfinished } from './statements.ts';
 export type Shape = (x: number) => number;
 
 export interface RecipeSlider { label: string; min: number; max: number; step: number; value: number }
-export interface RecipeResult { stream: DacStream; sliders: RecipeSlider[] }
+/** `loud` is set if the program chose how loud to be, so that its volume should not be evened out. */
+export interface RecipeResult { stream: DacStream; sliders: RecipeSlider[]; loud?: boolean }
+
+/** A level and how long it lasts, in ticks. A level that is not a number leaves the output where it was. */
+type Step = [level: number, ticks: number];
 
 export class RecipeError extends Error {
   line?: number;
@@ -56,6 +61,7 @@ export const WORDS: [example: string, meaning: string][] = [
   ['table(shape, size)', 'Turn a formula into a list of numbers.'],
   ['repeat(times, i => { ... })', 'Do something a number of times.'],
   ['sweep(from, to, steps)', 'A list of evenly spaced numbers, for use with for...of.'],
+  ['sound([[level, ticks], ...])', 'Make a sound from a list of levels and how long each lasts. It can do everything `beep` can: `.repeat(3)`, `.backwards()` and so on.'],
   ['slider(label, value, min, max, step)', 'A number you can change with a slider.'],
   ['seed(n)', 'Restart the random numbers from n.'],
 ];
@@ -73,9 +79,6 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
     const all = statements(code), wanted = all.find((s) => s.from <= line && s.to >= line);
     if (!wanted) return { stream: { times: [], values: [], length: 0, truncated: false }, sliders: [] };
     if (wanted.error && unfinished(wanted.error)) throw Object.assign(new RecipeError('', wanted.from + 1), { unfinished: true });
-    const lines = code.split('\n').slice(0, wanted.to + 1);
-    lines[wanted.from] = `listenFromHere();${lines[wanted.from]}`;
-    code = lines.join('\n');
   }
   const dac = new Dac();
   let random = new ShiftRegister(POWER_ON_SEED);
@@ -102,7 +105,96 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
     return table;
   };
 
+  /** Where the tape stood, to be able to go back there. */
+  const mark = () => ({ at: dac.times.length, t: dac.t, level: dac.level, toneTurns, running, ready, startTime });
+  /** Sounds that are being made into others, and so should not be heard themselves. */
+  let used: Sound[] = [];
+  let loud = false;
+
+  /**
+   * A sound is played as soon as it is made, and remembers its place on the tape. If something else is then made of it,
+   * the tape is wound back and the new sound takes its place. That is how both beep() and beep().repeat(3) can work.
+   */
+  class Sound {
+    private readonly times: number[];
+    private readonly values: number[];
+    private readonly length: number;
+    /** Its place on the tape, until it is wound back or played as it is. */
+    place?: { from: ReturnType<typeof mark>; at: number; t: number };
+    constructor(from: ReturnType<typeof mark>) {
+      this.times = dac.times.slice(from.at).map((t) => t - from.t);
+      this.values = dac.values.slice(from.at);
+      this.length = dac.t - from.t;
+      this.place = { from, at: dac.times.length, t: dac.t };
+    }
+    /** To ask for the steps is to make something of them. */
+    get steps(): Step[] {
+      if (this.place) { used.push(this); windBack(); }
+      const { times, values, length } = this, first = times[0] ?? length;
+      return [...(first > 0 ? [[NaN, first] as Step] : []), ...values.map((v, i): Step => [v, (times[i + 1] ?? length) - times[i]])];
+    }
+    play() {
+      // The first time, it may have been heard already
+      if (this.place?.at === dac.times.length && this.place.t === dac.t) { this.place = undefined; return this; }
+      return sound(this.steps);
+    }
+  }
+  /** Take sounds off the end of the tape, for as long as the last one there is being used. */
+  function windBack() {
+    for (let last; (last = used.find((s) => s.place!.at === dac.times.length && s.place!.t === dac.t));) {
+      const { from } = last.place!;
+      dac.times.length = dac.values.length = from.at;
+      ({ t: dac.t, level: dac.level, toneTurns, running, ready, startTime } = from);
+      last.place = undefined;
+      used = used.filter((s) => s !== last);
+    }
+  }
+  function sound(steps: Step[]): Sound {
+    if (!Array.isArray(steps) || !steps.every((s) => Array.isArray(s) && s.length === 2)) throw new RecipeError('sound needs a list of pairs: sound([[0, 1000], [255, 1000]])');
+    for (const s of used) s.place = undefined;
+    used = [];
+    const from = mark();
+    starts('sound');
+    for (const [level, ticks] of steps) {
+      if (!Number.isNaN(level)) dac.write(Math.max(0, Math.min(255, number(level, 'The level', -Infinity, Infinity))));
+      dac.t += number(ticks, 'The wait', 0, 1e9);
+      checkTime();
+    }
+    return new Sound(from);
+  }
+  const simple = new Set<unknown>();
+
   const words = {
+    sound,
+    $teach(changes: Record<string, (this: Sound, by?: unknown, how?: unknown) => Sound>) {
+      for (const [name, change] of Object.entries(changes)) {
+        Object.defineProperty(Sound.prototype, name, { value(this: Sound, by?: unknown, how?: unknown) {
+          if (name === 'then') { if (!(by instanceof Sound)) throw new RecipeError('then needs another sound: beep(660).then(beep(520))'); }
+          else if (name === 'repeat' || name === 'loop') number(by ?? 2, name, 0, 10000);
+          else if (name === 'map') { if (typeof by !== 'function') throw new RecipeError('map needs to know how to change a level: beep(440).map((level) => level / 2)'); }
+          else if (/er$/.test(name)) number(by ?? 2, name, 0.001, 1000);
+          if (name === 'map') loud = true;
+          if (name === 'loop' && how !== undefined) return change.call(this, by, (...a: unknown[]) => {
+            const next = typeof how === 'function' ? how(...a) : undefined;
+            if (!(next instanceof Sound)) throw new RecipeError('loop needs a change that gives back a sound: loop(3, (sound, i) => sound.faster(i + 1))');
+            return next;
+          });
+          return change.call(this, by);
+        } });
+      }
+    },
+    $word(make: (...a: unknown[]) => void) {
+      const word = (...a: unknown[]) => {
+        // [440, 550].map(beep) also hands over the place in the list and the list, which are not for the word
+        if (a.length === 3 && Array.isArray(a[2])) a.length = 1;
+        const from = mark(); make(...a); return new Sound(from); };
+      simple.add(word);
+      return word;
+    },
+    /** A sound that is only given a name is not heard yet. */
+    $hush(it: unknown) { if (it instanceof Sound && it.place) { used = [it]; windBack(); used = []; it.place = undefined; } },
+    /** A name on a line of its own plays that sound. */
+    $again(it: unknown) { if (it instanceof Sound) it.play(); else if (simple.has(it)) (it as () => void)(); },
     samples(table: number[], options: { delay?: number; speed?: number; cycles?: number; halve?: boolean } = {}) {
       checkTable(table, 'samples');
       const cycles = number(options.cycles ?? 1, 'cycles', 1, 65536);
@@ -245,6 +337,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
 
     repeat(times: number, body: (i: number) => void) {
       number(times, 'repeat', 0, 1e7);
+      if (typeof body !== 'function') throw new RecipeError('To repeat a sound, put a dot after it: beep(440).repeat(3)');
       for (let i = 0; i < times; i++) body(i);
     },
     sweep: (from: number, to: number, steps: number) =>
@@ -267,13 +360,13 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
   try {
     // The braces let a recipe reuse any of these words as its own variable names.
     // eslint-disable-next-line no-new-func -- running the visitor's own recipe is the point; the page does it in a worker
-    new Function(...Object.keys(words), `"use strict";${SIMPLE_CODE}\n{ ${code}\n}`)(...Object.values(words));
+    new Function(...Object.keys(words), `"use strict";${SIMPLE_CODE}\n{ ${named(code, line)}\n}`)(...Object.values(words));
   } catch (error) {
-    if (error !== TIME_UP) throw withLine(error, code, [...Object.keys(words), ...SIMPLE.map((w) => w.name)]);
+    if (error !== TIME_UP) throw withLine(error, code, [...Object.keys(words), ...[...SIMPLE, ...CHANGES].map((w) => w.name)]);
     truncated = true;
   }
   const stream = dac.finish(truncated);
-  return { stream: heard ? { ...stream, times: stream.times.slice(heard), values: stream.values.slice(heard) } : stream, sliders };
+  return { stream: heard ? { ...stream, times: stream.times.slice(heard), values: stream.values.slice(heard) } : stream, sliders, ...(loud ? { loud } : {}) };
 }
 
 /** The browser puts two lines before the recipe's first, and the simple words follow. */

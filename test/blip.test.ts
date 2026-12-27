@@ -5,7 +5,7 @@ import { emacs } from '../src/lib/emacs.ts';
 import { asCode, command } from '../src/lib/typed.ts';
 import { LISTINGS, program } from '../src/listings.ts';
 import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
-import { SIMPLE } from '../src/recipes/simple.ts';
+import { CHANGES, SIMPLE } from '../src/recipes/simple.ts';
 import { statements } from '../src/recipes/statements.ts';
 
 const CLOCK = 3579545 / 4;
@@ -152,4 +152,71 @@ test('every listing plays, fits on a screen, and changes when it is broken', () 
     assert.notDeepEqual(broken.values.concat(broken.times), stream.values.concat(stream.times), `${l.name} sounds different`);
     assert.equal(find(l.name), undefined, `${l.name} is not also a museum sound`);
   }
+});
+
+const wave = (code: string) => { const { times, values, length } = run(code).stream; return { length: Math.round(length), wave: times.map((t, i) => [Math.round(t), values[i]]) }; };
+/** The same length and number of waves. Two beeps in a row carry on one wave, and a repeated one starts it again, so the levels may differ. */
+const same = (a: string, b: string) => {
+  const [x, y] = [a, b].map((code) => { const { values, length } = run(code).stream; return { length: length / CLOCK, waves: values.filter((v, i) => i && v > 128 && values[i - 1] <= 128).length }; });
+  assert.ok(Math.abs(x.length - y.length) < 0.001 && Math.abs(x.waves - y.waves) <= 4, `${a}\nis ${JSON.stringify(x)}, not ${JSON.stringify(y)} as\n${b}`);
+};
+
+test('everything a sound can do works as shown', () => {
+  for (const { name, example, code } of CHANGES) {
+    assert.ok(example.includes(`.${name}(`) && code.startsWith(`${name}(`));
+    assert.ok(seconds(example) > 0.1, example);
+  }
+  same('beep(300).repeat(3)', 'beep(300)\nbeep(300)\nbeep(300)');
+  same('beep(300).loop(2)', 'beep(300).repeat(2)');
+  same('beep(300).then(zap()).then(rest(0.1))', 'beep(300)\nzap()\nrest(0.1)');
+  assert.ok(Math.abs(seconds('zap(900, 200, 1).faster(4)') - 0.25) < 0.001);
+  assert.ok(Math.abs(seconds('zap(900, 200, 1).slower()') - 2) < 0.001);
+  assert.equal(seconds('beep().repeat(0)'), 0);
+  const steps = 'sound([[10, 100], [20, 200], [30, 300]])';
+  assert.deepEqual(wave(`${steps}.backwards()`).wave, [[0, 30], [300, 20], [500, 10], [600, 128]]);
+  assert.deepEqual(wave(`${steps}.map((level, along) => level + 3 * along)`).wave, [[0, 10], [100, 21], [300, 32]]);
+  const size = (code: string) => run(code).stream.values.reduce((most, v) => Math.max(most, Math.abs(v - 128)), 0);
+  assert.equal(size('beep().quieter(4)'), 32);
+  assert.equal(size('beep().quieter(4).louder(100)'), 128);
+  assert.ok(size('beep().map((level) => level * 1000)') <= 128);
+  assert.equal(run('beep().quieter()').loud, true);
+  assert.equal(run('beep().faster()').loud, undefined);
+});
+
+test('a sound with a name is quiet until it is used', () => {
+  assert.equal(seconds('laser = zap()'), 0);
+  assert.equal(seconds('const laser = zap() // later'), 0);
+  same('laser = zap()\nlaser', 'zap()');
+  same('laser = zap()\nlaser\nlaser // again\nlaser.play()', 'zap().repeat(3)');
+  same('laser = zap()\nbeep()\nlaser.repeat(2)', 'beep()\nzap()\nzap()');
+  same('a = beep(300)\nb = a.then(a).faster(2)\na\nb', 'beep(300)\nbeep(300).repeat(2).faster(2)');
+  same('laser = zap()\nlaser = beep()\nlaser', 'beep()');
+  same('gap = 0.1\ngap = gap * 2\nbeep()\nrest(gap)', 'beep()\nrest(0.2)');
+  same('laser = zap()\nrepeat(2, () => {\n  laser\n})', 'zap()\nzap()');
+  same('laser = zap()\nfor (const x of [1, 2])\n  laser', 'zap()\nzap()');
+  same('laser = zap()\nlaser\n  .repeat(3)\n  .faster(2)', 'zap().repeat(3).faster(2)');
+  same('function twice(s) {\n  s\n  s\n}\ntwice(beep())', 'beep()\nbeep()');
+  same('repeat(2, () => {\n  const b = beep()\n  b.faster(2)\n})', 'beep().faster(2).repeat(2)');
+  same('beep', 'beep()');
+  same('const list = [\n  300,\n  400\n]\nconst options = {\n  list\n}\nfor (const hz of options.list) beep(hz)', 'beep(300)\nbeep(400)');
+  const { stream } = run('laser = zap()\nbeep(300, 1)\nlaser', 2);
+  assert.ok(Math.abs((stream.length - stream.times[0]) / CLOCK - 0.3) < 0.001, 'one line by itself');
+});
+
+test('lists make sounds too', () => {
+  same('[440, 550].map(beep)', 'beep(440)\nbeep(550)');
+  same('sweep(200, 400, 3).map(hz => beep(hz, 0.1))', 'beep(200, 0.1)\nbeep(300, 0.1)\nbeep(400, 0.1)');
+  same('zap(900, 100).loop(3, (sound, i) => sound.faster(i + 1))', 'z = zap(900, 100)\nz\nz.faster(2)\nz.faster(3)');
+});
+
+test('mistakes with dots get help on the right line', () => {
+  fails('laser = zap()\nlaser.backwrds()', 'Nothing here can do “.backwrds”. Did you mean .backwards?', 2);
+  fails('beep().wobbleplex()', 'Nothing here can do “.wobbleplex”.', 1);
+  fails('laser = zap()\n\nlasr', 'I don’t know “lasr”.', 3);
+  fails('repeat(3, beep())', /put a dot after it/, 1);
+  fails('beep().then(3)', /then needs another sound/, 1);
+  fails('beep().map(3)', /map needs to know/, 1);
+  fails('beep().loop(3, () => 4)', /gives back a sound/, 1);
+  fails('beep().faster(0)', /faster is 0/, 1);
+  for (const [typed, code] of [['laser.backwards', 'laser.backwards()'], ['laser.faster 2', 'laser.faster(2)'], ['beep(440).repeat 3 // three', 'beep(440).repeat(3) // three'], ['laser.steps', 'laser.steps'], ['laser.faster(2)', 'laser.faster(2)']]) assert.equal(asCode(typed), code);
 });
