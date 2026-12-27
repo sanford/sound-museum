@@ -1,0 +1,67 @@
+{
+ "Eating dots": {
+  "writes": 79210,
+  "hashed": 40000,
+  "sha256": "97a9877ebdd732817f961d133f021211c314bce8cbd6a104335b3941b8bc4a09"
+ },
+ "Eating fruit": {
+  "writes": 36433,
+  "hashed": 36433,
+  "sha256": "2ab6106441319dff31ff5646001df9231a5bf08e8c7f1ada32a756a2cf297109"
+ },
+ "Caught by a ghost": {
+  "writes": 142562,
+  "hashed": 40000,
+  "sha256": "ea7f1ac0e3d0c76211e62c6f1169e4d3d04f6a1649802aa87207ac986e72d129"
+ },
+ "Siren 1": {
+  "writes": null,
+  "hashed": 40000,
+  "sha256": "c5c6900c3b9f3a6566e701c9ea44734f02807b7dca8eea3e99727e33088b3fdc"
+ },
+ "Siren 2": {
+  "writes": null,
+  "hashed": 40000,
+  "sha256": "35f6157e66f479f3c8a858a82c8fb28d4600f31f57b2f03245bdf8a864486ff8"
+ },
+ "Siren 3": {
+  "writes": null,
+  "hashed": 40000,
+  "sha256": "5d7ee4dc9513cd0b79f29bd43c7df923277aeb77751583cc11dd9ba13e8fc44f"
+ },
+ "Siren 4": {
+  "writes": null,
+  "hashed": 40000,
+  "sha256": "47de18aff18847a9380d91ab54db8617201b22baf6ca5cd8ccbc55a998efd74d"
+ },
+ "Siren 5": {
+  "writes": null,
+  "hashed": 40000,
+  "sha256": "f31209fef2c674b7b0bfb6c45fe4b8f6a1cb5135f647b0425c378ed04202c552"
+ },
+ "Ghosts turn blue": {
+  "writes": null,
+  "hashed": 40000,
+  "sha256": "310c6991c017b0ae93cb8b0919eb9e296c0e59538789dd1dfa915bc6a9d7b293"
+ },
+ "Ghost eaten": {
+  "writes": 49105,
+  "hashed": 40000,
+  "sha256": "fb8b7ca79bae386805d6ca9dc7192061ac4b9f52f213062cf784c3aad4709586"
+ },
+ "Eyes going home": {
+  "writes": null,
+  "hashed": 40000,
+  "sha256": "3069d24bd61e9069d4dabce66a1245f2901d31f11645c8bc3bd9f9c94bea9a49"
+ },
+ "Coin": {
+  "writes": 20593,
+  "hashed": 20593,
+  "sha256": "6ee32d5af3f6486fc5173aaf5d467ff18c81349447b88c24df43c1d05fc92bf4"
+ },
+ "Extra life": {
+  "writes": 188497,
+  "hashed": 40000,
+  "sha256": "a5f176765142fbf36339abf31f603018fc20bd5c5b75e58b494f37cb18cc5d8e"
+ }
+}

@@ -1,4 +1,5 @@
 import { explainBurst, explainCrackle, explainExplosion, explainFlap, explainFlutter, explainRumble } from '../analysis/noise.ts';
+import { explainEffect, explainMunch, explainWilt } from '../analysis/pacman.ts';
 import { explainChime, explainHop, explainOctaves, explainPing, explainRide, explainScramble, explainSplat, explainSpring, explainSwoop, explainThwack, explainTwinkle, explainUnwind, explainWhistle } from '../analysis/qbert.ts';
 import { explainBleeps, explainBuzz, explainClicks, explainDrop, explainHum, explainSiren, explainStairs, explainStorm, explainTrio } from '../analysis/robot.ts';
 import { explainDrone, explainOrgan, explainStatic } from '../analysis/sinistar.ts';
@@ -31,6 +32,8 @@ import { BELLOW_SLIDERS, FANFARE_SLIDERS, SCREECH_SLIDERS, SKID_SLIDERS, renderB
 import { DRONE_SLIDERS, ORGAN_SLIDERS, STATIC_SLIDERS, renderDrone, renderOrgan, renderStatic, type DroneParams, type OrganParams, type StaticParams } from './sinistar.ts';
 import { bellowRecipe, droneRecipe, fanfareRecipe, organRecipe, staticRecipe } from '../recipes/sinistar.ts';
 import { flapRecipe, flutterRecipe, screechRecipe, skidRecipe } from '../recipes/joust.ts';
+import * as c from './pacman.ts';
+import * as cr from '../recipes/pacman.ts';
 import * as q from './qbert.ts';
 import * as qr from '../recipes/qbert.ts';
 import type { Engine } from './types.ts';
@@ -77,3 +80,7 @@ export const ride: Engine<q.RideParams> = { sliders: q.RIDE_SLIDERS, render: q.r
 export const twinkle: Engine<q.TwinkleParams> = { sliders: q.TWINKLE_SLIDERS, render: q.renderTwinkle, recipe: qr.twinkleRecipe, explain: explainTwinkle };
 export const unwind: Engine<q.UnwindParams> = { sliders: q.UNWIND_SLIDERS, render: q.renderUnwind, recipe: qr.unwindRecipe, explain: explainUnwind };
 export const octaves: Engine<q.OctavesParams> = { sliders: q.OCTAVES_SLIDERS, render: q.renderOctaves, recipe: qr.octavesRecipe, explain: explainOctaves };
+const waves = { top: 15, presets: { Smooth: c.CHIP_WAVES.smooth, Bumpy: c.CHIP_WAVES.bumpy, 'Two hills': c.CHIP_WAVES.hills, Jagged: c.CHIP_WAVES.jagged, Shiver: c.CHIP_WAVES.shiver, Buzz: c.CHIP_WAVES.buzz, Triangle: c.CHIP_WAVES.triangle } };
+export const effect: Engine<c.EffectParams> = { sliders: c.EFFECT_SLIDERS, render: c.renderEffect, recipe: cr.effectRecipe, explain: explainEffect, waves };
+export const munch: Engine<c.MunchParams> = { sliders: c.MUNCH_SLIDERS, render: c.renderMunch, recipe: cr.munchRecipe, explain: explainMunch, waves };
+export const wilt: Engine<c.WiltParams> = { sliders: c.WILT_SLIDERS, render: c.renderWilt, recipe: cr.wiltRecipe, explain: explainWilt, waves };

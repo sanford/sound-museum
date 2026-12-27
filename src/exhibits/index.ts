@@ -1,5 +1,6 @@
 import { defender } from './defender.ts';
 import { joust } from './joust.ts';
+import { pacman } from './pacman.ts';
 import { qbert } from './qbert.ts';
 import { robotron } from './robotron.ts';
 import { sinistar } from './sinistar.ts';
@@ -14,6 +15,7 @@ export const exhibits = [
   { game: joust, cover: 'Pterodactyl hit', hook: 'Hear how coin flips turn into the whoosh of a wing.' },
   { game: sinistar, cover: 'Stand-in roar', hook: 'The one that talks. Meet the voice, and the chip behind it.' },
   { game: qbert, cover: 'Q*bert falls', hook: 'A hop, a snake and a flying disc, nearly all from one smooth wave. Our first game that isn’t from Williams.' },
+  { game: pacman, cover: 'Ghosts turn blue', hook: 'Waka, waka, waka. A chip reads tiny waves by itself, and the game just tells it how fast.' },
 ];
 
 /** Ideas that turn up in game after game, with sounds that use each one. The first can be played on the home page. */

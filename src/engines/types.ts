@@ -32,6 +32,8 @@ export interface Engine<P> {
   recipe(params: P): Recipe;
   /** How the sound is made, step by step, in plain words written from these settings. */
   explain(params: P, clock: number): Explanation;
+  /** The highest number its wave can hold, and waves to start from, if they are not the Williams ones. */
+  waves?: { top: number; presets: Record<string, number[]> };
   /** For a sound that starts from a recording, which has to be fetched first. */
   recording?: {
     load(): Promise<void>;

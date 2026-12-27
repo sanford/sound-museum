@@ -8,6 +8,7 @@
 [data-game=robotron] { --near:#9db8ff; --far:#3f7bff; --glow:#2f55ff; --deep:#0d1b63; }
 [data-game=joust] { --near:#ffd23e; --far:#ff5a1f; --glow:#ff4a12; --deep:#4f130b; }
 [data-game=qbert] { --near:#ffe14d; --far:#6a5cff; --glow:#ff7a1f; --deep:#2b1c78; }
+[data-game=pacman] { --near:#ffe600; --far:#2121ff; --glow:#ffb8ae; --deep:#10106b; }
 [data-game=sinistar] { --near:#b9d3e6; --far:#e0103c; --glow:#c20a34; --deep:#3d0619; }
 
 * { box-sizing:border-box; } html { overflow-anchor:none; } body { margin:0; overflow-x:hidden; } [hidden] { display:none !important; }

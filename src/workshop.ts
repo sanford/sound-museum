@@ -15,10 +15,10 @@ import { WORDS } from './recipes/runtime.ts';
 /** The most to play of a sound, in seconds. */
 export const LONGEST = 30;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const WAVE_NAMES: Record<keyof typeof WAVES, string> = {
-  sine72: 'Sine, 72 samples', sine16: 'Sine, 16 samples', sine8: 'Sine, 8 samples', soft16: 'Soft sine, 16 samples',
-  bright16: 'Bright, 16 samples', square16: 'Square, 16 samples', step8: 'Steps, 8 samples',
-};
+const WILLIAMS = { top: 255, presets: {
+  'Sine, 72 samples': WAVES.sine72, 'Sine, 16 samples': WAVES.sine16, 'Sine, 8 samples': WAVES.sine8, 'Soft sine, 16 samples': WAVES.soft16,
+  'Bright, 16 samples': WAVES.bright16, 'Square, 16 samples': WAVES.square16, 'Steps, 8 samples': WAVES.step8,
+} as Record<string, number[]> };
 
 /** Every control of a sound, and its programs written from those controls, in tabs that share one player. */
 export function createWorkshop(game: Exhibit) {
@@ -57,12 +57,16 @@ export function createWorkshop(game: Exhibit) {
   const slot = () => ($<HTMLInputElement>('slot').checked ? sound.slot : undefined);
   const recipe = (from: Params, t = tab) => sound.recipes(from)[Math.max(0, t - 1)].code;
 
+  /** The waves to start from, and the highest number they hold. */
+  const shelf = () => sound.engine.waves ?? WILLIAMS;
+
   function bars(id: string, values: number[], middle: boolean) {
+    const top = id === 'wave' ? shelf().top : 255;
     const c = $<HTMLCanvasElement>(id);
     if (!c.clientWidth || !values.length) return;
     const { g, w, h } = surface(c), step = w / values.length, base = middle ? h / 2 : h;
     g.fillStyle = '#78dc00';
-    values.forEach((v, i) => { const y = h - (v / 255) * h; g.fillRect(i * step, Math.min(y, base), Math.max(1, step - 1), Math.max(2, Math.abs(base - y))); });
+    values.forEach((v, i) => { const y = h - (v / top) * h; g.fillRect(i * step, Math.min(y, base), Math.max(1, step - 1), Math.max(2, Math.abs(base - y))); });
   }
   const drawEditors = () => { bars('wave', list('wave'), true); bars('pattern', list('pattern'), false); };
 
@@ -71,7 +75,7 @@ export function createWorkshop(game: Exhibit) {
     let last: { i: number; v: number } | undefined;
     const move = (e: PointerEvent) => {
       const values = list(id), r = c.getBoundingClientRect(), keep = (n: number, max: number) => Math.max(0, Math.min(max, n));
-      const i = keep(Math.floor(((e.clientX - r.left) / r.width) * values.length), values.length - 1), v = Math.round(keep(1 - (e.clientY - r.top) / r.height, 1) * 255);
+      const i = keep(Math.floor(((e.clientX - r.left) / r.width) * values.length), values.length - 1), v = Math.round(keep(1 - (e.clientY - r.top) / r.height, 1) * (id === 'wave' ? shelf().top : 255));
       const from = last ?? { i, v }, span = Math.abs(i - from.i);
       for (let k = 0; k <= span; k++) values[from.i + Math.sign(i - from.i) * k] = span ? Math.round(from.v + ((v - from.v) * k) / span) : v;
       last = { i, v };
@@ -110,7 +114,7 @@ export function createWorkshop(game: Exhibit) {
     drawEditors();
     if (document.activeElement !== $('pattern-text')) $<HTMLInputElement>('pattern-text').value = list('pattern').join(' ');
     const wave = list('wave');
-    $<HTMLSelectElement>('wave-preset').value = (Object.keys(WAVES) as (keyof typeof WAVES)[]).find((k) => WAVES[k].length === wave.length && WAVES[k].every((v, i) => v === wave[i])) ?? 'custom';
+    $<HTMLSelectElement>('wave-preset').value = Object.entries(shelf().presets).find(([, w]) => w.length === wave.length && w.every((v, i) => v === wave[i]))?.[0] ?? 'custom';
     knobs.forEach((k) => k());
     ready = Promise.resolve(true);
   }
@@ -168,6 +172,7 @@ export function createWorkshop(game: Exhibit) {
       return b;
     }));
     $('wave-editor').hidden = !params.wave;
+    $('wave-preset').replaceChildren(...Object.keys(shelf().presets).map((name) => new Option(name)), Object.assign(new Option('Custom', 'custom'), { disabled: true }));
     $('pattern-editor').hidden = !params.pattern;
     $('slot-label').hidden = !next.slot;
     if (next.slot) $('slot-text').textContent = `Stop where the game would (${slotSeconds(next.slot).toFixed(2)} s${next.slot.repeats > 1 ? `, ${next.slot.repeats} plays` : ''})`;
@@ -197,9 +202,7 @@ export function createWorkshop(game: Exhibit) {
   }
 
   const waves = $<HTMLSelectElement>('wave-preset');
-  for (const [value, name] of Object.entries(WAVE_NAMES)) waves.add(new Option(name, value));
-  waves.add(Object.assign(new Option('Custom', 'custom'), { disabled: true }));
-  waves.onchange = () => { params.wave = [...WAVES[waves.value as keyof typeof WAVES]]; update(); void changed(); };
+  waves.onchange = () => { params.wave = [...shelf().presets[waves.value]]; update(); void changed(); };
   const text = $<HTMLInputElement>('pattern-text');
   text.oninput = () => {
     const values = text.value.split(/[\s,]+/).filter(Boolean).map(Number), ok = values.length > 0 && values.length <= 64 && values.every((v) => Number.isInteger(v) && v >= 0 && v <= 255);
