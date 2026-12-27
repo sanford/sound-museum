@@ -119,7 +119,7 @@ export function wavetableRecipe(p: GWaveParams): Recipe {
     '',
     '  // Shift every delay, then start again from a fresh copy of the wave.',
     '  // Delays that go out of range drop out of the list.',
-    `  delays = shift(delays, step${p.quickShift ? ', 3)  // Joust’s player is 3 ticks quicker at this' : ')'}`,
+    `  delays = shift(delays, step${p.quickShift ? `, ${p.quickShift})  // This game’s player is ${p.quickShift} ticks quicker at this` : ')'}`,
     '  if (amount && delays.length) wave = fade(original, start)',
     '}',
     '',

@@ -31,8 +31,10 @@ export interface GWaveParams {
   sweepCount: number;
   /** 1 to play the waveform as a continuous curve instead of coarse 8-bit steps. */
   smooth?: number;
-  /** 1 for Joust's version of the player, which skips one check before each pitch shift and so is 3 cycles quicker. */
+  /** Cycles saved at each pitch shift. Later versions of the player skip some checks: 3 for Joust, 7 for Sinistar. */
   quickShift?: number;
+  /** 1 for Sinistar's version, which halves every sample on its way out. That takes 2 more cycles. */
+  half?: number;
 }
 
 const SMOOTH: SliderDef<GWaveParams> = {
@@ -82,6 +84,7 @@ function begin(dac: Dac, p: GWaveParams): GWaveState {
 function playPasses(dac: Dac, s: GWaveState, p: GWaveParams, until: number): boolean {
   dac.t += 7;
   let passes = p.echoes || 256;
+  const halve = p.half ? 2 : 0;
   do {
     dac.t += 9;
     for (let step = s.first; step < s.end; step++) {
@@ -90,16 +93,16 @@ function playPasses(dac: Dac, s: GWaveState, p: GWaveParams, until: number): boo
       for (let cycle = p.cycles; ;) {
         dac.t += 3;
         if (s.curve) {
-          const slice = (s.buffer.length * (25 + wait)) / SMOOTH_POINTS;
+          const slice = (s.buffer.length * (25 + halve + wait)) / SMOOTH_POINTS;
           for (const v of s.curve) {
             if (dac.t > until) return false;
-            dac.write(wrap(v - s.faded * Math.floor(v / 16)));
+            dac.write(wrap(v - s.faded * Math.floor(v / 16)) / (p.half ? 2 : 1));
             dac.t += slice;
           }
         } else for (const v of s.buffer) {
-          dac.t += 13 + wait;
+          dac.t += 13 + halve + wait;
           if (dac.t > until) return false;
-          dac.write(v);
+          dac.write(p.half ? v >> 1 : v);
           dac.t += 12;
         }
         dac.t += 6;
@@ -137,7 +140,7 @@ export function keepInRange(dac: Dac, delays: number[], amount: number): [first:
 
 /** Shift the whole pattern in pitch. Returns false when the sound is over. */
 function shiftPitch(dac: Dac, s: GWaveState, p: GWaveParams): boolean {
-  dac.t += p.quickShift ? 11 : 14;
+  dac.t += 14 - (p.quickShift ?? 0);
   if (!p.sweepStep) return false;
   dac.t += 10;
   s.shiftsLeft = (s.shiftsLeft - 1) & 0xff;
