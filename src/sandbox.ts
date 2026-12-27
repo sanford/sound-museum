@@ -165,20 +165,18 @@ function obey({ name, text }: NonNullable<ReturnType<typeof command>>, { from, t
   }
 }
 
-/** Return plays the line it is pressed on. At the end of a line it also moves on, and anywhere else it stays, ready for another change. */
+/** Return starts a new line, as in any editor. LOAD, NEW and RUN are the exception: they are done at once. */
 function enter() {
-  const at = box.selectionStart, line = lineAt(at), before = box.value.slice(line.from, at), after = box.value.slice(at, line.to);
-  if (box.selectionEnd !== at || (!before.trim() && after.trim()) || (/[{([]\s*$/.test(before) && /^\s*[})\]]/.test(after))) { write('\n', at, box.selectionEnd); return; }
-  const asked = command(line.text);
+  const from = box.selectionStart, to = box.selectionEnd, line = lineAt(from), before = box.value.slice(line.from, from), after = box.value.slice(to, lineAt(to).to);
+  const asked = from === to && command(line.text);
   if (asked) { obey(asked, line); return; }
-  const code = asCode(line.text);
-  if (code !== line.text) write(code, line.from, line.to);
-  if (after.trim()) { box.setSelectionRange(at, at); void play(line.number); return; }
-  const end = line.from + code.length, next = end < box.value.length ? lineAt(end + 1) : undefined;
-  const indent = /^\s*/.exec(code)![0] + (/[{([]\s*$/.test(code) ? '  ' : '');
-  if (next && !next.text.trim()) { if (next.text !== indent) write(indent, next.from, next.to); else { box.setSelectionRange(next.to, next.to); reveal(next.to); } }
-  else write(`\n${indent}`, end, end);
-  if (code.trim()) void play(line.number);
+  // A finished line may be written the BASIC way
+  const code = after.trim() ? before : asCode(before);
+  const indent = /^\s*/.exec(before)![0], opens = /[{([]\s*$/.test(code), closes = /^\s*[})\]]/.test(after);
+  write(`${code}\n${indent}${opens ? '  ' : ''}`, line.from, to);
+  // Between two brackets, the closing one gets a line of its own
+  if (opens && closes) { const at = box.selectionEnd; write(`\n${indent}`, at, at); box.setSelectionRange(at, at); }
+  touched();
 }
 box.addEventListener('beforeinput', (e) => {
   if (mine || (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph')) return;
