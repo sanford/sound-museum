@@ -54,6 +54,20 @@ export function nextRise(audio: Float32Array, from: number, within = Infinity): 
   return -1;
 }
 
+/**
+ * Where to loop a part of a sound: from its first upward zero crossing to its last, so that it holds whole waves
+ * and joins up without a click. A part with no whole wave in it loops as it is.
+ */
+export function loopPoints(audio: Float32Array, from: number, to: number): [from: number, to: number] {
+  const first = nextRise(audio, from, to - from);
+  let last = -1;
+  for (let i = Math.min(audio.length - 1, Math.floor(to)); first >= 0 && i > first + 2; i--) {
+    const a = audio[i - 1], b = audio[i];
+    if (a < 0 && b >= 0) { last = i - 1 + a / (a - b); break; }
+  }
+  return last > first ? [first, last] : [from, to];
+}
+
 /** 16-bit mono PCM. */
 export function encodeWav(audio: Float32Array, rate: number): ArrayBuffer {
   const buf = new ArrayBuffer(44 + audio.length * 2);

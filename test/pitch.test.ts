@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exhibits } from '../src/exhibits/index.ts';
-import { streamToAudio } from '../src/lib/audio.ts';
+import { loopPoints, streamToAudio } from '../src/lib/audio.ts';
 import { pitchedShare, tooQuick, trackPitch } from '../src/lib/pitch.ts';
 import { measurePeaks } from '../src/lib/scope.ts';
 
@@ -67,4 +67,13 @@ test('a siren too quick for the view says so, and shows its slides once zoomed i
   assert.ok(tooQuick(trackPitch(audio, RATE, 0, audio.length, 500)));
   const near = trackPitch(audio, RATE, RATE, 1.5 * RATE, 500);
   assert.ok(!tooQuick(near) && near.length > 400);
+});
+
+test('a loop holds whole waves, so it joins up and keeps its pitch', () => {
+  const audio = tone(440);
+  const [from, to] = loopPoints(audio, 5000, 5700);
+  assert.ok(from >= 5000 && to <= 5700);
+  const waves = ((to - from) * 440) / RATE;
+  assert.ok(waves > 4 && Math.abs(waves - Math.round(waves)) < 0.01, `${waves}`);
+  assert.deepEqual(loopPoints(audio, 5000, 5060), [5000, 5060]); // less than one wave
 });

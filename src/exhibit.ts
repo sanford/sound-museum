@@ -6,8 +6,8 @@ import type { Params, Sound } from './exhibits/types.ts';
 import { run } from './recipes/client.ts';
 import { newIssue } from './lib/github.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
-import { encodeWav, nextRise, peakOf, streamToAudio } from './lib/audio.ts';
-import { seconds, times, type Dial, type Step, type Try } from './analysis/kit.ts';
+import { encodeWav, loopPoints, nextRise, peakOf, streamToAudio } from './lib/audio.ts';
+import { rough, seconds, times, type Dial, type Step, type Try } from './analysis/kit.ts';
 import { pitchedShare, tooQuick, trackPitch, type Heard as Pitch } from './lib/pitch.ts';
 import { drawClose, drawMap, drawPeaks, drawPitch, drawPitchLine, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 
@@ -38,8 +38,14 @@ const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) 
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
 let context: AudioContext | undefined;
 /** `from` is the sample at which it was at time `started`. */
-let playing: { node: AudioBufferSourceNode; started: number; from: number; speed: number; stage: Heard; length: number; gain: GainNode; heard: Float32Array; until?: number } | undefined;
-const position = () => (playing && context ? playing.from + (context.currentTime - playing.started) * RATE * playing.speed : -1);
+let playing: { node: AudioBufferSourceNode; started: number; from: number; speed: number; stage: Heard; length: number; gain: GainNode; heard: Float32Array; until?: number; loop?: [from: number, to: number] } | undefined;
+const position = () => {
+  if (!playing || !context) return -1;
+  const at = playing.from + (context.currentTime - playing.started) * RATE * playing.speed;
+  if (!playing.loop) return at;
+  const [from, to] = playing.loop;
+  return from + ((at - from) % (to - from));
+};
 /** The part of the sound on show, in samples, when zoomed in. */
 let look: { from: number; to: number } | undefined;
 /** Where the view was when playing began. It drifts along with the sound, and goes back when the sound ends by itself. */
@@ -113,7 +119,13 @@ function handOver(stage: number) {
 /** Fade in and out over the first and last moments of a part, because cutting into the middle of a wave makes a click. */
 function softenEnds() {
   if (!playing?.until || !context) return;
-  const { gain, until } = playing, now = context.currentTime;
+  const { gain, until, loop } = playing, now = context.currentTime;
+  if (loop) {
+    if (playing.started !== now) return;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(VOLUME, now + 0.002);
+    return;
+  }
   const left = (until - position()) / (RATE * playing.speed), edge = Math.min(0.002, left / 8);
   if (left <= 0) return;
   gain.gain.cancelScheduledValues(now);
@@ -133,15 +145,21 @@ function play(stage: Heard = 'after') {
   // Zoomed in, only the part on show plays, unless the visitor asks for all of it. Only the finished sound can be slowed down.
   const main = stage === 'after';
   const part = main && !$<HTMLInputElement>('full').checked ? look : undefined;
-  const from = part?.from ?? 0;
+  const loop = part && looping() ? loopPoints(audio, part.from, part.to) : undefined;
+  const from = loop?.[0] ?? part?.from ?? 0;
   home = look && { ...look };
   following = main && !part;
   // Follow the full wave from its start, if the view is wide enough to follow at this speed
   if (following && look && canFollow(look.to - look.from, speed)) { look = { from: 0, to: look.to - look.from }; measureLook(); }
   node.playbackRate.value = main ? speed : 1;
   node.onended = () => { if (main && following) look = home; stop(); if (main) lookChanged(); };
-  if (part) node.start(0, from / RATE, (part.to - part.from) / RATE); else node.start();
-  playing = { node, started: context.currentTime, from, until: part?.to, speed: main ? speed : 1, stage, length: heard.length, gain, heard };
+  if (loop) {
+    node.loop = true;
+    node.loopStart = loop[0] / RATE;
+    node.loopEnd = loop[1] / RATE;
+    node.start(0, from / RATE);
+  } else if (part) node.start(0, from / RATE, (part.to - part.from) / RATE); else node.start();
+  playing = { node, started: context.currentTime, from, until: part?.to, loop, speed: main ? speed : 1, stage, length: heard.length, gain, heard };
   softenEnds();
   if (stage === 'after') $('play').textContent = 'Stop';
   $(`play-${stage}`).textContent = 'Stop';
@@ -160,6 +178,14 @@ const LEAST = 0.002 * RATE;
 function measureLook() { peaks = measurePeaks(audio, canvas('scope').clientWidth, look?.from, look?.to); }
 
 /** Keep the marker in the middle once it gets there, unless it would rush by too fast to see. */
+const looping = () => !!look && $<HTMLInputElement>('loop').checked && !$<HTMLInputElement>('full').checked;
+let relooping = 0;
+/** Keep a loop on the part on show while the visitor zooms or drags. */
+function loopSoon() {
+  if (!playing?.loop || relooping) return;
+  relooping = window.setTimeout(() => { relooping = 0; if (playing?.loop) play(); }, 60);
+}
+
 function canFollow(span: number, speed: number) { return span / (RATE * speed) >= 0.4; }
 function drift() {
   if (!look || !following || !playing || playing.stage !== 'after') return;
@@ -213,6 +239,9 @@ function lookChanged() {
   slider.value = String(most > 1 ? Math.round((1000 * Math.log(audio.length / (s * RATE))) / Math.log(most)) : 0);
   slider.setAttribute('aria-valuetext', look ? `${across(s)} across` : 'The whole sound');
   $<HTMLInputElement>('full').disabled = !look;
+  $('loop-label').style.visibility = look ? 'visible' : 'hidden';
+  $<HTMLInputElement>('loop').disabled = $<HTMLInputElement>('full').checked;
+  loopSoon();
   noteLook();
   trackSoon();
 }
@@ -225,7 +254,13 @@ function noteLook() {
   const width = look ? `${across(s)} across` : '';
   const on = $<HTMLInputElement>('pitch').checked && track.audio === audio;
   const noted = !on ? '' : !track.steady ? 'No pitch to draw. This wave never settles into a repeat long enough to make a note.' : tooQuick(track.shown.filter((p) => !look || (p.at >= look.from && p.at <= look.to))) ? 'The pitch moves too quickly to follow from here. Zoom in to see it.' : 'Each dot is the pitch at that moment.';
-  $('look-note').textContent = [width && width[0].toUpperCase() + width.slice(1), noted].filter(Boolean).join('. ');
+  let round = '';
+  if (look && looping()) {
+    const [from, to] = loopPoints(audio, look.from, look.to);
+    const rate = (RATE * speed) / (to - from);
+    if (rate >= 25) round = `On repeat, this part comes around ${rough(rate)} times a second, which makes a note of its own`;
+  }
+  $('look-note').textContent = [width && width[0].toUpperCase() + width.slice(1), round, noted].filter(Boolean).join('. ');
 }
 
 /** The pitch of the sound on show. It takes a moment to work out, so it waits until the view has settled. */
@@ -258,6 +293,7 @@ function lookAway() {
   look = home = undefined;
   speed = 1;
   $<HTMLSelectElement>('speed').value = '1';
+  $<HTMLInputElement>('loop').checked = false;
 }
 
 function setUpLook() {
@@ -266,6 +302,7 @@ function setUpLook() {
   for (const [part, name] of [[1, 'Full'], [2, '1/2'], [4, '1/4'], [10, '1/10'], [30, '1/30'], [100, '1/100']] as const) speeds.add(new Option(name, String(part)));
   speeds.onchange = () => {
     speed = 1 / Number(speeds.value);
+    noteLook();
     if (playing?.stage !== 'after' || !context) return;
     Object.assign(playing, { from: position(), started: context.currentTime, speed });
     playing.node.playbackRate.value = speed;
@@ -281,7 +318,11 @@ function setUpLook() {
     // Every step of the slider zooms by the same factor
     zoom((audio.length * (least / audio.length) ** (Number($<HTMLInputElement>('zoom').value) / 1000)) / (to - from));
   };
-  $('full').onchange = () => { if (!playing) $('play').textContent = playName(); };
+  $('full').onchange = $('loop').onchange = () => {
+    const again = playing?.stage === 'after';
+    if (again) play();
+    lookChanged();
+  };
   $('pitch').onchange = lookChanged;
 
   const span = () => (look ? look.to - look.from : audio.length);
