@@ -1,3 +1,4 @@
+import { Dac, FRAMES_PER_SECOND } from './dac.ts';
 import type { DacStream, SliderDef } from './types.ts';
 
 /**
@@ -38,101 +39,145 @@ export const GWAVE_SLIDERS: SliderDef<GWaveParams>[] = [
   { key: 'sweepCount', label: 'Shift limit', hint: 'Ends the sound when it counts down to zero', min: 1, max: 256 },
 ];
 
-/**
- * Render to DAC writes. The constants added to `t` are the cycle counts of the original
- * instructions, so pitch and the tiny gaps between cycles match the hardware exactly.
- */
-export function renderGWave(p: GWaveParams, maxCycles: number): DacStream {
-  const { wave, pattern } = p;
-  const times: number[] = [];
-  const values: number[] = [];
-  const size = wave.length;
-  let buffer = wave.slice();
-  let t = 0;
-  let first = 0; // the slice of the pattern still in range after shifting
-  let end = pattern.length;
-  let offset = 0;
-  let shiftsLeft = p.sweepCount;
+/** What the player remembers between passes. */
+interface GWaveState {
+  buffer: number[];
+  /** The slice of the pattern still in range after shifting. */
+  first: number;
+  end: number;
+  offset: number;
+  shiftsLeft: number;
+}
 
-  const finish = (truncated: boolean): DacStream => ({ times, values, length: t, truncated });
+// The constants added to `dac.t` are the cycle counts of the original instructions, so
+// pitch and the tiny gaps between cycles match the hardware exactly.
 
-  const fade = (sixteenths: number) => {
-    if (!sixteenths) { t += 11; return; }
-    buffer = buffer.map((v, i) => (v - sixteenths * (wave[i] >> 4)) & 0xff);
-    t += 27 + size * (65 + 12 * sixteenths);
-  };
+function fade(dac: Dac, s: GWaveState, wave: number[], sixteenths: number) {
+  if (!sixteenths) { dac.t += 11; return; }
+  s.buffer = s.buffer.map((v, i) => (v - sixteenths * (wave[i] >> 4)) & 0xff);
+  dac.t += 27 + wave.length * (65 + 12 * sixteenths);
+}
 
-  fade(p.preDecay);
-  t = 0;
+function begin(dac: Dac, p: GWaveParams): GWaveState {
+  const s = { buffer: p.wave.slice(), first: 0, end: p.pattern.length, offset: 0, shiftsLeft: p.sweepCount };
+  fade(dac, s, p.wave, p.preDecay);
+  return s;
+}
 
-  if (!size || !pattern.length) return finish(false);
-
-  for (;;) {
-    t += 7;
-    let passes = p.echoes || 256;
-    do {
-      t += 9;
-      for (let step = first; step < end; step++) {
-        t += 36;
-        const wait = 6 * (((pattern[step] + offset) & 0xff) || 256);
-        for (let cycle = p.cycles; ;) {
-          t += 3;
-          for (let i = 0; i < size; i++) {
-            t += 13 + wait;
-            times.push(t);
-            values.push(buffer[i]);
-            t += 12;
-          }
-          t += 6;
-          if (t > maxCycles) return finish(true);
-          if (--cycle <= 0) break;
-          t += 40;
+/** Play every pass at the current pitch. Returns false if it ran into `until`. */
+function playPasses(dac: Dac, s: GWaveState, p: GWaveParams, until: number): boolean {
+  dac.t += 7;
+  let passes = p.echoes || 256;
+  do {
+    dac.t += 9;
+    for (let step = s.first; step < s.end; step++) {
+      dac.t += 36;
+      const wait = 6 * (((p.pattern[step] + s.offset) & 0xff) || 256);
+      for (let cycle = p.cycles; ;) {
+        dac.t += 3;
+        for (const v of s.buffer) {
+          dac.t += 13 + wait;
+          if (dac.t > until) return false;
+          dac.write(v);
+          dac.t += 12;
         }
+        dac.t += 6;
+        if (--cycle <= 0) break;
+        dac.t += 40;
       }
-      t += 24 + 11;
-      fade(p.echoDecay);
-      t += 10;
-    } while (--passes);
-
-    t += 14;
-    if (!p.sweepStep) return finish(false);
-    t += 10;
-    shiftsLeft = (shiftsLeft - 1) & 0xff;
-    if (!shiftsLeft) return finish(false);
-    offset = (offset + p.sweepStep) & 0xff;
-    t += 7 + 6;
-
-    // Keep only the first run of pattern steps whose shifted delay hasn't wrapped.
-    let newFirst = -1;
-    let newEnd = end;
-    for (let i = first; i < end; i++) {
-      const sum = offset + pattern[i];
-      let inRange: boolean;
-      t += 13 + 9;
-      if (p.sweepStep > 0) {
-        inRange = sum <= 0xff;
-        if (inRange) t += 4;
-      } else {
-        inRange = sum > 0x100;
-        if (sum !== 0x100) t += 4;
-      }
-      t += 6;
-      if (inRange && newFirst < 0) { newFirst = i; t += 7; }
-      if (!inRange && newFirst >= 0) { newEnd = i; t += 4; break; }
-      t += 12;
-      if (i === end - 1) t += 6;
     }
-    if (newFirst < 0) return finish(false);
-    first = newFirst;
-    end = newEnd;
+    dac.t += 24 + 11;
+    fade(dac, s, p.wave, p.echoDecay);
+    dac.t += 10;
+  } while (--passes);
+  return true;
+}
 
-    t += 12;
-    if (p.echoDecay) {
-      buffer = wave.slice();
-      t += 8 + 57 + 43 * size;
-      t += 11;
-      fade(p.preDecay);
+/** Shift the whole pattern in pitch. Returns false when the sound is over. */
+function shiftPitch(dac: Dac, s: GWaveState, p: GWaveParams): boolean {
+  dac.t += 14;
+  if (!p.sweepStep) return false;
+  dac.t += 10;
+  s.shiftsLeft = (s.shiftsLeft - 1) & 0xff;
+  if (!s.shiftsLeft) return false;
+  s.offset = (s.offset + p.sweepStep) & 0xff;
+  dac.t += 7 + 6;
+
+  // Keep only the first run of pattern steps whose shifted delay hasn't wrapped.
+  let newFirst = -1;
+  let newEnd = s.end;
+  for (let i = s.first; i < s.end; i++) {
+    const sum = s.offset + p.pattern[i];
+    let inRange: boolean;
+    dac.t += 13 + 9;
+    if (p.sweepStep > 0) {
+      inRange = sum <= 0xff;
+      if (inRange) dac.t += 4;
+    } else {
+      inRange = sum > 0x100;
+      if (sum !== 0x100) dac.t += 4;
     }
-    t += 3;
+    dac.t += 6;
+    if (inRange && newFirst < 0) { newFirst = i; dac.t += 7; }
+    if (!inRange && newFirst >= 0) { newEnd = i; dac.t += 4; break; }
+    dac.t += 12;
+    if (i === s.end - 1) dac.t += 6;
   }
+  if (newFirst < 0) return false;
+  s.first = newFirst;
+  s.end = newEnd;
+
+  dac.t += 12;
+  if (p.echoDecay) {
+    s.buffer = p.wave.slice();
+    dac.t += 8 + 57 + 43 * p.wave.length + 11;
+    fade(dac, s, p.wave, p.preDecay);
+  }
+  dac.t += 3;
+  return true;
+}
+
+export function renderGWave(p: GWaveParams, maxCycles: number): DacStream {
+  const dac = new Dac();
+  if (!p.wave.length || !p.pattern.length) return dac.finish(false);
+  const s = begin(dac, p);
+  dac.t = 0;
+  do {
+    if (!playPasses(dac, s, p, maxCycles)) return dac.finish(true);
+  } while (shiftPitch(dac, s, p));
+  return dac.finish(false);
+}
+
+/**
+ * The wavetable player's retrigger mode: the game restarts the sound every few video frames,
+ * and each restart shifts the pitch and cuts off whatever was playing.
+ */
+export interface RetriggerParams extends GWaveParams {
+  slowHits: number;
+  slowFrames: number;
+  fastHits: number;
+  fastFrames: number;
+}
+
+export const RETRIGGER_SLIDERS: SliderDef<RetriggerParams>[] = [
+  { key: 'slowHits', label: 'Slow triggers', hint: 'Restarts in the first half', min: 1, max: 128 },
+  { key: 'slowFrames', label: 'Slow spacing', hint: 'Video frames between them', min: 1, max: 12 },
+  { key: 'fastHits', label: 'Fast triggers', hint: 'Restarts in the second half', min: 0, max: 192 },
+  { key: 'fastFrames', label: 'Fast spacing', hint: 'Video frames between them', min: 1, max: 12 },
+  ...GWAVE_SLIDERS.filter((s) => ['cycles', 'sweepStep', 'preDecay'].includes(s.key)),
+];
+
+export function renderRetriggered(p: RetriggerParams, maxCycles: number, clock: number): DacStream {
+  const dac = new Dac();
+  if (!p.wave.length || !p.pattern.length) return dac.finish(false);
+  const s = begin(dac, p);
+  let end = 0;
+  for (let hit = 0; hit < p.slowHits + p.fastHits; hit++) {
+    dac.t = Math.max(dac.t, end);
+    end += ((hit < p.slowHits ? p.slowFrames : p.fastFrames) * clock) / FRAMES_PER_SECOND;
+    if (end > maxCycles) return dac.finish(true);
+    if (hit === 0 || shiftPitch(dac, s, p)) playPasses(dac, s, p, end);
+  }
+  dac.t = Math.max(dac.t, end);
+  return dac.finish(false);
 }

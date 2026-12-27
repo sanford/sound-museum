@@ -1,5 +1,4 @@
-import { GWAVE_SLIDERS, renderGWave, type GWaveParams } from './engines/gwave.ts';
-import { stargate, type Sound } from './exhibits/stargate.ts';
+import { stargate, type Params, type Sound } from './exhibits/stargate.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
 
@@ -14,7 +13,8 @@ const WAVE_NAMES: Record<keyof typeof WAVES, string> = {
 };
 
 let sound: Sound = stargate.sounds[0];
-let params: GWaveParams = structuredClone(sound.params);
+let params: Params = structuredClone(sound.params);
+const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) ?? [];
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
 let truncated = false;
 let context: AudioContext | undefined;
@@ -104,6 +104,12 @@ function drawBars(id: string, values: number[], fromMiddle: boolean) {
   });
 }
 
+function drawEditors() {
+  if (!params.wave) return;
+  drawBars('wave', list('wave'), true);
+  drawBars('pattern', list('pattern'), false);
+}
+
 /** Drag across a canvas to set values, filling in any columns the pointer skipped. */
 function drawable(id: string, get: () => number[]) {
   const c = canvas(id);
@@ -134,23 +140,22 @@ function sameWave(a: number[], b: number[]) { return a.length === b.length && a.
 /** Re-render the sound and refresh the page to match `params`. */
 function update() {
   stop();
-  const stream = renderGWave(params, MAX_SECONDS * stargate.clock);
+  const stream = sound.engine.render(params, MAX_SECONDS * stargate.clock, stargate.clock);
   truncated = stream.truncated;
   audio = streamToAudio(stream, stargate.clock, RATE);
   measurePeaks();
   drawScope();
-  drawBars('wave', params.wave, true);
-  drawBars('pattern', params.pattern, false);
+  drawEditors();
 
   const original = JSON.stringify(params) === JSON.stringify(sound.params);
   $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${truncated ? ` (cut off at ${MAX_SECONDS})` : ''}, ${original ? 'original settings' : 'modified'}`;
   $<HTMLButtonElement>('reset').disabled = original;
 
   const text = $<HTMLInputElement>('pattern-text');
-  if (document.activeElement !== text) text.value = params.pattern.join(' ');
-  const match = (Object.keys(WAVES) as (keyof typeof WAVES)[]).find((k) => sameWave(WAVES[k], params.wave));
+  if (document.activeElement !== text) text.value = list('pattern').join(' ');
+  const match = (Object.keys(WAVES) as (keyof typeof WAVES)[]).find((k) => sameWave(WAVES[k], list('wave')));
   $<HTMLSelectElement>('wave-preset').value = match ?? 'custom';
-  for (const s of GWAVE_SLIDERS) {
+  for (const s of sound.engine.sliders) {
     const value = params[s.key] as number;
     $<HTMLInputElement>(`s-${s.key}`).value = String(value);
     $(`o-${s.key}`).textContent = s.format ? s.format(value) : String(value);
@@ -160,9 +165,25 @@ function update() {
 /** Call once a tweak is finished, so dragging doesn't retrigger the sound constantly. */
 function changed() { if ($<HTMLInputElement>('auto').checked) play(); }
 
+function buildSliders() {
+  $('sliders').replaceChildren();
+  for (const s of sound.engine.sliders) {
+    const div = document.createElement('div');
+    div.className = 'slider';
+    div.innerHTML = `<label for="s-${s.key}">${s.label}</label><output id="o-${s.key}" for="s-${s.key}"></output>
+      <input type="range" id="s-${s.key}" min="${s.min}" max="${s.max}" aria-describedby="h-${s.key}"><p class="hint" id="h-${s.key}">${s.hint}</p>`;
+    $('sliders').append(div);
+    const input = div.querySelector('input')!;
+    input.oninput = () => { params[s.key] = input.valueAsNumber; update(); };
+    input.onchange = changed;
+  }
+}
+
 function select(next: Sound) {
   sound = next;
   params = structuredClone(next.params);
+  $('wave-editor').hidden = $('pattern-editor').hidden = !params.wave;
+  buildSliders();
   $('sound-name').textContent = next.name;
   $('note').textContent = next.note;
   document.querySelectorAll('#sounds button').forEach((b, i) => b.setAttribute('aria-current', String(stargate.sounds[i] === next)));
@@ -186,17 +207,6 @@ custom.disabled = true;
 waves.add(custom);
 waves.onchange = () => { params.wave = [...WAVES[waves.value as keyof typeof WAVES]]; update(); changed(); };
 
-for (const s of GWAVE_SLIDERS) {
-  const div = document.createElement('div');
-  div.className = 'slider';
-  div.innerHTML = `<label for="s-${s.key}">${s.label}</label><output id="o-${s.key}" for="s-${s.key}"></output>
-    <input type="range" id="s-${s.key}" min="${s.min}" max="${s.max}" aria-describedby="h-${s.key}"><p class="hint" id="h-${s.key}">${s.hint}</p>`;
-  $('sliders').append(div);
-  const input = div.querySelector('input')!;
-  input.oninput = () => { params[s.key as 'cycles'] = input.valueAsNumber; update(); };
-  input.onchange = changed;
-}
-
 const patternText = $<HTMLInputElement>('pattern-text');
 patternText.oninput = () => {
   const values = patternText.value.split(/[\s,]+/).filter(Boolean).map(Number);
@@ -206,8 +216,8 @@ patternText.oninput = () => {
 };
 patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 
-drawable('wave', () => params.wave);
-drawable('pattern', () => params.pattern);
+drawable('wave', () => list('wave'));
+drawable('pattern', () => list('pattern'));
 $('play').onclick = () => (playing ? stop() : play());
 $('reset').onclick = () => { params = structuredClone(sound.params); patternText.setCustomValidity(''); update(); changed(); };
 $('download').onclick = () => {
@@ -218,5 +228,5 @@ $('download').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measurePeaks(); drawScope(); drawBars('wave', params.wave, true); drawBars('pattern', params.pattern, false); }).observe(document.body);
+new ResizeObserver(() => { measurePeaks(); drawScope(); drawEditors(); }).observe(document.body);
 select(sound);

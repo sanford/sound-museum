@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { stargate } from '../src/exhibits/stargate.ts';
+
+const golden = JSON.parse(readFileSync(new URL('./stargate-special-golden.json', import.meta.url), 'utf8'));
+const byName = (name: string) => stargate.sounds.find((s) => s.name === name)!;
+
+for (const [name, command] of [['Coin', 0x19], ['Fire', 0x14], ['Thrust', 0x16], ['Thrust released', 0x0f], ['Appear', 0x15]] as const) {
+  test(`${name} matches the original DAC writes`, () => {
+    const { engine, params } = byName(name);
+    const s = engine.render('hold' in params ? { ...params, hold: 110 } : params, 12 * stargate.clock, stargate.clock);
+    const g = golden[command];
+    const h = createHash('sha256');
+    for (let i = 0; i < g.hashed; i++) h.update(`${s.times[i] - s.times[0]},${s.values[i]};`);
+    assert.equal(h.digest('hex'), g.sha256);
+    if (g.writes !== null) assert.equal(s.values.length, g.writes);
+  });
+}
+
+test('every sound survives every slider at both ends', () => {
+  for (const { name, engine, params } of stargate.sounds) {
+    for (const s of engine.sliders) for (const v of [s.min, s.max]) {
+      const out = engine.render({ ...params, [s.key]: v }, 2 * stargate.clock, stargate.clock);
+      assert.ok(out.length <= 2.5 * stargate.clock, `${name}: ${s.key}=${v} ran too long`);
+      assert.ok(out.values.every((x) => x >= 0 && x <= 255), `${name}: ${s.key}=${v} out of range`);
+    }
+  }
+});
+
+test('the Warp restarts 128 times and lasts 160 video frames', () => {
+  const { engine, params } = byName('Warp');
+  const s = engine.render(params, 30 * stargate.clock, stargate.clock);
+  assert.equal(s.truncated, false);
+  assert.ok(Math.abs(s.length / stargate.clock - 160 / 60.096) < 0.001);
+});

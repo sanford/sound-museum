@@ -1,0 +1,214 @@
+import { Dac, FRAMES_PER_SECOND, ShiftRegister } from './dac.ts';
+import type { DacStream, SliderDef } from './types.ts';
+
+// In all of these, the constants added to `dac.t` are the original instruction timings.
+
+const onOff = (v: number) => (v ? 'On' : 'Off');
+const signed = (v: number) => (v > 0 ? `+${v}` : String(v));
+
+// ---- crackle: flip the output between full on and full off at random
+
+export interface CrackleParams {
+  startDelay: number;
+  delayStep: number;
+  /** Random decisions made at each delay setting. */
+  count: number;
+  seed: number;
+}
+
+export const CRACKLE_SLIDERS: SliderDef<CrackleParams>[] = [
+  { key: 'startDelay', label: 'Starting delay', hint: 'Longer delays make a lower, slower crackle', min: 1, max: 255 },
+  { key: 'delayStep', label: 'Delay change', hint: 'Positive falls in pitch, negative rises', min: -16, max: 16, format: signed },
+  { key: 'count', label: 'Flips per step', hint: 'Chances to flip before the delay changes', min: 1, max: 128 },
+  { key: 'seed', label: 'Random seed', hint: 'A different crackle each time', min: 1, max: 65535 },
+];
+
+export function crackle(dac: Dac, random: ShiftRegister, p: CrackleParams, until: number): boolean {
+  dac.t += 11;
+  dac.write(0xff);
+  dac.t += 4;
+  for (let delay = p.startDelay; delay > 0 && delay < 256; delay += p.delayStep) {
+    dac.t += 3;
+    for (let i = 0; i < p.count; i++) {
+      dac.t += 30;
+      if (random.next()) {
+        dac.t += 6;
+        dac.write(dac.level ^ 0xff);
+      }
+      dac.t += 9 + 6 * delay;
+      if (dac.t > until) return false;
+    }
+    dac.t += 14;
+  }
+  return true;
+}
+
+export function renderCrackle(p: CrackleParams, maxCycles: number): DacStream {
+  const dac = new Dac();
+  return dac.finish(!crackle(dac, new ShiftRegister(p.seed), p, maxCycles));
+}
+
+// ---- burst: random on/off noise that gets quieter and slower
+
+export interface BurstParams {
+  level: number;
+  fade: number;
+  startDelay: number;
+  delayStep: number;
+  count: number;
+  seed: number;
+}
+
+export const BURST_SLIDERS: SliderDef<BurstParams>[] = [
+  { key: 'level', label: 'Starting level', hint: 'Height of the first noise pulses', min: 1, max: 255 },
+  { key: 'fade', label: 'Fade per step', hint: 'Taken off the level after each step', min: 1, max: 32 },
+  { key: 'startDelay', label: 'Starting delay', hint: 'Longer delays make rougher, lower noise', min: 1, max: 255 },
+  { key: 'delayStep', label: 'Delay change', hint: 'How fast the noise slows down', min: 0, max: 16, format: signed },
+  { key: 'count', label: 'Samples per step', hint: 'Random samples before the level drops', min: 1, max: 128 },
+  { key: 'seed', label: 'Random seed', hint: 'Different noise each time', min: 1, max: 65535 },
+];
+
+export function renderBurst(p: BurstParams, maxCycles: number): DacStream {
+  const dac = new Dac();
+  const random = new ShiftRegister(p.seed);
+  let delay = p.startDelay;
+  for (let level = p.level; level > 0; level -= p.fade) {
+    dac.t += 12;
+    for (let i = 0; i < p.count; i++) {
+      const on = random.next();
+      dac.t += on ? 40 : 37;
+      dac.write(on ? level : 0);
+      dac.t += 10 + 8 * delay;
+      if (dac.t > maxCycles) return dac.finish(true);
+    }
+    dac.t += 29;
+    delay += p.delayStep;
+  }
+  return dac.finish(false);
+}
+
+// ---- rumble: glide towards one random level after another
+
+export interface RumbleParams {
+  /** How far the output moves per sample. Slow glides cut the treble. */
+  speed: number;
+  /** 1 to pick a random speed, up to `speed`, for every glide. */
+  randomSpeed: number;
+  /** 1 to slow down over time and stop. 0 to run until interrupted. */
+  slows: number;
+  /** Samples between each slow-down. */
+  segment: number;
+  /** How gently it slows: speed loses 1/2^n each time. */
+  slowShift: number;
+  /** Length in tenths of a second when it doesn't slow down by itself. */
+  hold: number;
+  seed: number;
+}
+
+export const RUMBLE_SLIDERS: SliderDef<RumbleParams>[] = [
+  { key: 'speed', label: 'Speed', hint: 'Slower glides sound duller and deeper', min: 1, max: 255 },
+  { key: 'randomSpeed', label: 'Random speed', hint: 'Vary the speed of every glide', min: 0, max: 1, format: onOff },
+  { key: 'slows', label: 'Die away', hint: 'Slow down over time, then stop', min: 0, max: 1, format: onOff },
+  { key: 'hold', label: 'Hold time', hint: 'Used when Die away is off; the original runs until interrupted', min: 1, max: 100, format: (v) => `${(v / 10).toFixed(1)} s` },
+  { key: 'segment', label: 'Slow-down interval', hint: 'Samples between slow-downs, when Die away is on', min: 50, max: 4000 },
+  { key: 'slowShift', label: 'Slow-down amount', hint: 'Fraction of the speed lost each time', min: 1, max: 6, format: (v) => `1/${2 ** v}` },
+  { key: 'seed', label: 'Random seed', hint: 'Different noise each time', min: 1, max: 65535 },
+];
+
+export function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 'seed'>, until: number): boolean {
+  let speed = p.speed << 8; // 8.8 fixed point
+  dac.t += 19 + 8;
+  let left = p.segment;
+  let level = dac.level;
+  for (;;) {
+    random.next(level);
+    const target = random.low;
+    let step = speed;
+    dac.t += 38;
+    if (p.randomSpeed) {
+      step = (((speed >> 8) & random.high) << 8) | (speed & 0xff);
+      dac.t += 3;
+    }
+    dac.t += 10 + 4;
+    // Glide to the target; the fraction starts at the low byte of the speed, as on the original.
+    let position = (level << 8) | (speed & 0xff);
+    const up = level <= target;
+    let expired = false;
+    for (;;) {
+      dac.t += 8;
+      left = (left - 1) & 0xffff;
+      if (!left) { expired = true; break; }
+      dac.t += 5;
+      dac.write(level);
+      position += up ? step : -step;
+      dac.t += 10;
+      if (position < 0 || position > 0xffff) { level = (position >> 8) & 0xff; break; }
+      level = position >> 8;
+      dac.t += 7;
+      if (up ? level > target : level <= target) { if (up) dac.t += 4; break; }
+      if (dac.t > until) return false;
+    }
+    if (!expired) {
+      level = target;
+      dac.t += 8;
+      dac.write(level);
+      dac.t += 4;
+    } else {
+      dac.t += 7;
+      if (p.slows) {
+        speed -= speed >> p.slowShift;
+        dac.t += 42 + (speed >> 8 ? 0 : 6);
+        if (!(speed >> p.slowShift)) return true; // too slow to slow down any further
+        dac.t += 8;
+        left = p.segment;
+        level = dac.level;
+      }
+    }
+    if (dac.t > until) return false;
+  }
+}
+
+export function renderRumble(p: RumbleParams, maxCycles: number, clock: number): DacStream {
+  const dac = new Dac();
+  const held = !p.slows && (p.hold / 10) * clock < maxCycles;
+  const ended = rumble(dac, new ShiftRegister(p.seed), p, held ? (p.hold / 10) * clock : maxCycles);
+  return dac.finish(!ended && !held);
+}
+
+// ---- smart bomb: a run of interrupted crackles, then a rumble that dies away
+
+export interface BombParams {
+  zaps: number;
+  /** Video frames between zaps. */
+  zapFrames: number;
+  zapDelayStep: number;
+  zapCount: number;
+  speed: number;
+  segment: number;
+  slowShift: number;
+  seed: number;
+}
+
+export const BOMB_SLIDERS: SliderDef<BombParams>[] = [
+  { key: 'zaps', label: 'Zaps', hint: 'Crackles before the explosion', min: 0, max: 24 },
+  { key: 'zapFrames', label: 'Zap length', hint: 'Video frames before the next one cuts in', min: 1, max: 30 },
+  { key: 'zapDelayStep', label: 'Zap pitch drop', hint: 'How fast each crackle falls', min: 1, max: 16 },
+  { key: 'zapCount', label: 'Zap flips per step', hint: 'Chances to flip before the pitch drops', min: 1, max: 32 },
+  { key: 'speed', label: 'Explosion speed', hint: 'Slower sounds duller and deeper', min: 1, max: 255 },
+  { key: 'segment', label: 'Slow-down interval', hint: 'Longer makes the explosion last longer', min: 50, max: 4000 },
+  { key: 'slowShift', label: 'Slow-down amount', hint: 'Fraction of the speed lost each time', min: 1, max: 6, format: (v) => `1/${2 ** v}` },
+  { key: 'seed', label: 'Random seed', hint: 'A different explosion each time', min: 1, max: 65535 },
+];
+
+export function renderBomb(p: BombParams, maxCycles: number, clock: number): DacStream {
+  const dac = new Dac();
+  const random = new ShiftRegister(p.seed);
+  for (let i = 0; i < p.zaps; i++) {
+    const end = ((i + 1) * p.zapFrames * clock) / FRAMES_PER_SECOND;
+    crackle(dac, random, { startDelay: 1, delayStep: p.zapDelayStep, count: p.zapCount, seed: 0 }, end);
+    dac.t = Math.max(dac.t, end);
+    if (dac.t > maxCycles) return dac.finish(true);
+  }
+  const ended = rumble(dac, random, { speed: p.speed, randomSpeed: 1, slows: 1, segment: p.segment, slowShift: p.slowShift }, maxCycles);
+  return dac.finish(!ended);
+}

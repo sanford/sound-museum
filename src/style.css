@@ -1,6 +1,6 @@
 :root { --wall:#e4e8e9; --ink:#14191c; --dim:#526067; --line:#b8c2c5; --screen:#07090a; --hot:#ff5000; --green:#78dc00;
   font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif; color:var(--ink); background:var(--wall); }
-* { box-sizing:border-box; } body { margin:0; } h1,h2,p { margin:0; }
+* { box-sizing:border-box; } body { margin:0; } [hidden] { display:none; } h1,h2,p { margin:0; }
 header { padding:18px 32px; border-bottom:1px solid var(--line); } .museum { font-weight:600; }
 main { display:grid; grid-template-columns:200px minmax(0,1fr); gap:28px 40px; max-width:1180px; margin:0 auto; padding:36px 32px 64px; }
 .label { grid-column:1/-1; } h1 { font-size:44px; line-height:1.1; font-weight:700; letter-spacing:-.02em; } .label p { color:var(--dim); }

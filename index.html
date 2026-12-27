@@ -26,17 +26,17 @@
         <button id="download">Download .wav</button>
       </div>
       <div class="controls">
-        <fieldset><legend>Waveform</legend>
+        <fieldset id="wave-editor"><legend>Waveform</legend>
           <label class="row" for="wave-preset">Start from <select id="wave-preset"></select></label>
           <canvas id="wave" class="draw" aria-label="Waveform editor: drag to draw"></canvas>
           <p class="hint">Drag to draw one cycle of the wave.</p>
         </fieldset>
-        <fieldset><legend>Pitch pattern</legend>
+        <fieldset id="pattern-editor"><legend>Pitch pattern</legend>
           <label class="row" for="pattern-text">Delays <input id="pattern-text" spellcheck="false" autocomplete="off"></label>
           <canvas id="pattern" class="draw" aria-label="Pitch pattern editor: drag to draw"></canvas>
           <p class="hint">Drag the bars, or type numbers from 0 to 255. Longer delays sound lower.</p>
         </fieldset>
-        <fieldset class="wide"><legend>Playback</legend><div id="sliders"></div></fieldset>
+        <fieldset class="wide"><legend>Settings</legend><div id="sliders"></div></fieldset>
       </div>
     </section>
   </main>

@@ -17,3 +17,9 @@ export interface SliderDef<P> {
   /** Text for the value readout; defaults to the number itself. */
   format?: (value: number) => string;
 }
+
+/** A synthesis routine plus everything the page needs to show controls for it. */
+export interface Engine<P> {
+  sliders: SliderDef<P>[];
+  render(params: P, maxCycles: number, clock: number): DacStream;
+}

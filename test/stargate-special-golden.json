@@ -1,0 +1,37 @@
+{
+ "15": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "c8ac123df9ea26263e2d061f65cf4e55fa89c84cf907dc494393164397374aab"
+ },
+ "17": {
+  "writes": 386,
+  "hashed": 386,
+  "sha256": "00cb9e3c78cef25df848b9ee63789719a23d34841ffe4e5e69c2d1bac53f16b0"
+ },
+ "20": {
+  "writes": 8160,
+  "hashed": 8160,
+  "sha256": "037c6e8d98d42b487fa4f71c24bf7f80626eee1714bfbfb2bbd61637c43e3dbf"
+ },
+ "21": {
+  "writes": 764,
+  "hashed": 764,
+  "sha256": "678ad36ad868a1265860cd3e6708c4b384014a8ee3ef875c899d1b8962660633"
+ },
+ "22": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "4284884cf76b2154f79240571736e0cd0bddcbdb4edc2c807617895ac30529e1"
+ },
+ "23": {
+  "writes": 74040,
+  "hashed": 20000,
+  "sha256": "298a1fec422cc87cffe6bb2b9c4daf22d0695c34efe976867db4ae2a0d6c7942"
+ },
+ "25": {
+  "writes": 257,
+  "hashed": 257,
+  "sha256": "3b38b6b4c88eea31290298e566707af6af32874bd468928a7d1078ba09e859f1"
+ }
+}

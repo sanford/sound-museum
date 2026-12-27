@@ -26,3 +26,6 @@ export const STARGATE_GWAVE: { command: number; params: GWaveParams }[] = [
   { command: 0x0c, params: { wave: WAVES.sine8, cycles: 10, echoes: 6, echoDecay: 1, preDecay: 2, sweepStep: 0, sweepCount: 2, pattern: [23, 24, 25, 26, 27, 28] } },
   { command: 0x0d, params: { wave: WAVES.sine16, cycles: 15, echoes: 1, echoDecay: 1, preDecay: 0, sweepStep: -1, sweepCount: 16, pattern: [64, 16, 8, 1] } },
 ];
+
+/** Preset 14 can't be played directly; only the retrigger command ($12) uses it. */
+export const WARP_PRESET: GWaveParams = { wave: WAVES.step8, cycles: 1, echoes: 3, echoDecay: 1, preDecay: 0, sweepStep: -1, sweepCount: 256, pattern: [160, 152, 144, 136, 128, 120, 112, 104, 96, 88, 80, 68, 64] };
