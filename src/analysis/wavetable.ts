@@ -1,6 +1,6 @@
 import { Dac } from '../engines/dac.ts';
 import { keepInRange, renderGWave, renderRetriggered, type GWaveParams, type RetriggerParams } from '../engines/gwave.ts';
-import { count, frames, hz, movement, play, rough, seconds, sixteenths, some, times, type Explain, type Note, type Step, type Try } from './kit.ts';
+import { count, dial, frames, hz, movement, play, rough, seconds, sixteenths, some, times, type Explain, type Note, type Step, type Try } from './kit.ts';
 
 /** How many times a wave repeats inside its own list. Some hold two copies of the same shape. */
 function copies(wave: number[]): number {
@@ -71,6 +71,9 @@ export function shapes(p: GWaveParams): string {
     : `Everything grows out of one little wave: ${look.looks}. It is just a list of ${n} numbers, and each number tells the speaker how far to push out.`;
 }
 
+/** Seconds that one round of passes lasts. */
+const renderLength = (p: GWaveParams, clock: number) => renderGWave({ ...p, sweepStep: 0, sweepCount: 1 }, 60 * clock).length / clock;
+
 export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   if (!p.wave.length || !p.pattern.length) return { gist: 'silence', steps: [], tries: [] };
   const plain: GWaveParams = { ...p, preDecay: 0, echoDecay: 0, echoes: 1, sweepStep: 0, sweepCount: 1 };
@@ -94,11 +97,23 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
     picture: close, render: play(renderGWave, held),
   });
 
+  /** The wave after some sixteenths have been shaved off, with a few words on what is left of it. */
+  const shaved = (sixteenths: number, from = 0) => {
+    const range = (wave: number[]) => Math.max(...wave) - Math.min(...wave);
+    const over = p.wave.filter((v) => v - sixteenths * (v >> 4) < 0).length;
+    const left = Math.min(100, Math.round((100 * range(p.wave.map((v) => v - sixteenths * (v >> 4)))) / (range(p.wave.map((v) => v - from * (v >> 4))) || 1)));
+    return {
+      note: sixteenths === from ? 'the whole wave' : (sixteenths - from) % 256 === 0 ? 'the whole wave is back!' : over ? `${count(over)} of the ${p.wave.length} numbers ${over === 1 ? 'has' : 'have'} rolled over` : `${left}% of the wave is left`,
+      picture: close, render: play(renderGWave, { ...held, preDecay: sixteenths }),
+    };
+  };
+  const original = play(renderGWave, held);
+
   // 2. Fading so far before the start that the wave breaks. A gentle fade only makes it softer.
   if (smashed) steps.push({
     title: 'Break the wave',
-    text: `Before it starts, the program ${p.preDecay > 32 ? `takes the wave away from itself about ${times(Math.round(p.preDecay / 16))}` : 'takes a little more off every number than there is to take'}. ${ROLL}`,
-    picture: close, render: play(renderGWave, { ...held, preDecay: p.preDecay }),
+    text: `Now shave a sliver off every number, a sixteenth of its size, and then another. Move the slider and watch the green wave shrink inside the gray one. Then keep going! ${ROLL} This sound takes ${count(p.preDecay)} slivers off before it even starts.`,
+    ...dial('Slivers shaved off', 0, p.preDecay, 1, shaved), before: original,
   });
 
   // 3. The pitch pattern, slowed down if it is too quick to follow
@@ -106,11 +121,20 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   const more = passes > 1 || all.length > 1;
   const list: GWaveParams = { ...plain, preDecay: p.preDecay };
   if (tune) {
+    const waits = [Math.min(...p.pattern.map((d) => d || 256)), Math.max(...p.pattern.map((d) => d || 256))] as const;
+    steps.push({
+      title: 'Wait a little',
+      text: 'How do you change the pitch? Wait a little between the numbers. A longer wait makes slower waves, and a lower note. Try it.',
+      ...dial('Wait', waits[0], waits[1], Math.min(waits[1], Math.max(waits[0], middle || 256)), (d) => ({
+        note: `${rough(pitchOf(p, d, clock))} waves a second`, picture: close,
+        render: play(renderGWave, { ...list, pattern: [d & 255], cycles: Math.max(1, Math.round((0.8 * clock) / cycleTicks(p, d))) }),
+      })),
+    });
     const down = moves.shape === 'falls';
     const waves = `The program has a list of ${some(p.pattern.length, 'wait')}, and plays the wave ${times(p.cycles)} at each`;
     steps.push({
       title: moves.runs > 1 ? `Run ${down ? 'down' : 'up'}, again and again` : { falls: 'Slide it down', rises: 'Slide it up', jumps: 'Make it jump', turns: 'Bend it there and back', steady: '' }[moves.shape],
-      text: `To change the pitch, wait a little between the numbers. A longer wait makes slower waves, and a lower note. ${waves}. The pitch ${moves.verb}. ${quick
+      text: `Now let the program do the waiting. ${waves.replace('The program', 'It')}. The pitch ${moves.verb}. ${quick
         ? `The whole list takes ${once < 0.0095 ? '' : 'only '}${seconds(once)}, far too quick to follow, so we have slowed it down for you here.`
         : `Going through the list takes ${seconds(once)}. Low notes last longer than high ones, because slow waves take more time.`}`,
       picture: { pitch: notes(p, clock, [p.pattern], 1) },
@@ -125,11 +149,39 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   const fades = `After each go, the program shaves ${sixteenths(p.echoDecay)}${p.echoDecay % 16 === 0 ? '' : ' of the wave'} away. ${smashed ? 'That scrambles the broken wave a bit more each time.' : broken ? `At first that makes it quieter. ${ROLL}` : 'Each go is a little quieter than the last, like an echo.'}`;
   const flash = passes > 1 && all.length > 1 && once * passes < 0.15;
   if (passes > 1 && !flash) {
+    const each = `shaves ${sixteenths(p.echoDecay)}${p.echoDecay % 16 === 0 ? '' : ' of it'} away`;
+    // 256 sixteenths take every number all the way around, back to where it started
+    let around = 1;
+    while (p.echoDecay && (around * p.echoDecay) % 256) around++;
+    const early = !p.echoDecay || p.preDecay % p.echoDecay ? 0 : p.preDecay / p.echoDecay;
+    const shaves = passes - 1 + early;
+    const trips = p.echoDecay ? Math.floor(shaves / around) : 0;
+    const breaks = Array.from({ length: passes }, (_, n) => n).find((n) => wraps(p.wave, p.preDecay + n * p.echoDecay)) ?? passes;
+    if (p.echoDecay && !smashed) {
+      // A first shave of the same size counts as one of these. Any other just makes the wave start out smaller.
+      const base = early ? 0 : p.preDecay;
+      const by = (n: number) => shaved(base + n * p.echoDecay, base);
+      const whole = by(0).render;
+      if (!tune) steps.push({
+        title: 'Shave off one sliver', text: `After playing the wave, the program ${each}. The gray line is the wave before, and the green line is after. The pushes are a little smaller, so it sounds a little quieter.`,
+        picture: close, render: by(1).render, before: whole,
+      });
+      steps.push({
+        title: tune ? 'Shave a little off' : 'Keep shaving',
+        text: `${tune ? `Each time it gets to the end of the list, the program takes the wave and ${each}. Do it yourself with the slider.` : 'Now you do it. Every step of the slider shaves off one more sliver.'} The wave shrinks${broken ? ` until there is hardly anything left. What do you think happens after ${some(breaks + early - 1, 'shave')}? Keep going and find out!${trips ? ' There is a surprise at the very end.' : ''}` : ', and the sound gets quieter.'}`,
+        ...dial('Times shaved', 0, Math.min(shaves, around), 1, by), before: whole,
+      });
+      if (broken) steps.push({
+        title: 'Why did it break?', text: `Look at the wave a few shaves after it broke. ${ROLL}${trips ? ` After ${count(around)} shaves, every number has rolled all the way around to where it began, and the wave is whole again.` : ''}`,
+        picture: close, render: by(Math.min(shaves, breaks + early + 2)).render, before: whole,
+      });
+    }
     const thinking = 27 + p.wave.length * (65 + 12 * p.echoDecay);
-    const gap = p.echoDecay && thinking > passTicks * 0.3 ? ` Working that out takes the little computer ${rough((thinking / clock) * 1000)} thousandths of a second every time, and the speaker has to wait. Those gaps are part of the sound too.` : '';
+    const gap = p.echoDecay && thinking > passTicks * 0.3 ? ` Each shave takes the little computer ${rough((thinking / clock) * 1000)} thousandths of a second to work out, and the speaker has to wait. Those gaps are part of the sound too.` : '';
     steps.push({
       title: broken ? 'Let it fall apart' : p.echoDecay ? 'Echo it' : 'Say it again',
-      text: `Now play ${thing} ${times(passes)}${quick && tune ? ', at full speed' : ''}. ${p.echoDecay ? fades : 'Nothing changes from one go to the next, so the repeats run together into one sound.'}${gap}`,
+      text: `${p.echoDecay && !smashed ? `Now let the program do it. Play ${thing}, shave, and play again, ${times(passes)} in a row${once * passes < 60 ? `, all in ${seconds(renderLength(p, clock))}` : ''}.` : `Now play ${thing} ${times(passes)}${quick && tune ? ', at full speed' : ''}.`} ${
+        !p.echoDecay ? 'Nothing changes from one go to the next, so the repeats run together into one sound.' : smashed ? fades : broken ? `First it fades, and then it breaks.${trips > 1 ? ` It breaks and mends, ${times(trips)} over.` : shaves === around ? ' On the very last go, the wave is whole again.' : ''}` : 'Each go is a little quieter than the last, like an echo.'}${gap}`,
       picture: 'whole', render: play(renderGWave, { ...p, sweepStep: 0, sweepCount: 1 }, all.length > 1 ? 8 : Infinity),
     });
   }
@@ -138,14 +190,25 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   if (all.length > 1) {
     const up = p.sweepStep < 0;
     const lost = all.some((x) => x.length < p.pattern.length);
+    // With no list to follow, take the first few shifts by hand
+    if (!tune && passes === 1) steps.push({
+      title: up ? 'Climb by hand' : 'Sink by hand',
+      text: `To change the pitch, wait a little between the numbers. A ${up ? 'shorter wait makes quicker waves, and a higher' : 'longer wait makes slower waves, and a lower'} note. Each step of the slider ${up ? 'takes' : 'adds'} ${count(Math.abs(p.sweepStep))} ${up ? 'off' : 'to'} the wait.`,
+      ...dial('Steps', 0, all.length - 1, Math.min(1, all.length - 1), (n) => ({
+        note: `${rough(pitchOf(p, all[n][0], clock))} waves a second`, picture: close,
+        render: play(renderGWave, { ...held, preDecay: p.preDecay, pattern: [all[n][0] & 255], cycles: Math.max(1, Math.round((0.8 * clock) / cycleTicks(p, all[n][0]))) }),
+      })),
+    });
     const start = tune || passes > 1 ? '' : ` It plays the wave ${times(p.cycles * p.pattern.length)}, which takes ${seconds(once)}.`;
     steps.push({
       title: up ? 'Climb, and climb again' : 'Sink, and sink again',
-      text: `${start ? `The real sound hurries.${start}` : `${flash ? `Play ${thing} ${times(passes)}, at full speed. ${p.echoDecay ? fades : ''}` : quick && tune && passes === 1 ? 'Play the list at full speed.' : ''}`} Then the program ${up ? 'takes' : 'adds'} ${count(Math.abs(p.sweepStep))} ${up ? 'off' : 'to'} every wait and goes again, a bit ${up ? 'higher' : 'lower'}. It goes round ${times(all.length)} in all.${lost ? ' Along the way, notes that no longer fit drop off the list.' : ''}${p.echoDecay && passes > 1 ? ' Each round begins with a fresh copy of the wave.' : ''}`.trim(),
+      text: `${start ? `Now let the program do it, and hurry.${start}` : `${flash ? `Play ${thing} ${times(passes)}, at full speed. ${p.echoDecay ? fades : ''}` : quick && tune && passes === 1 ? 'Play the list at full speed.' : ''}`} Then the program ${up ? 'takes' : 'adds'} ${count(Math.abs(p.sweepStep))} ${up ? 'off' : 'to'} every wait and goes again, a bit ${up ? 'higher' : 'lower'}. It goes round ${times(all.length)} in all.${lost ? ' Along the way, notes that no longer fit drop off the list.' : ''}${p.echoDecay && passes > 1 ? ' Each round begins with a fresh copy of the wave.' : ''}`.trim(),
       picture: { pitch: notes(p, clock, all, passes) }, render: play(renderGWave, p),
     });
   } else if (!tune && passes === 1) steps.push({ title: 'Keep it short', text: `The real sound plays the wave only ${times(p.cycles * p.pattern.length)}. It is over in ${seconds(once)}.`, picture: 'whole', render: play(renderGWave, p) });
-  steps[steps.length - 1].render = play(renderGWave, p);
+  const last = steps[steps.length - 1];
+  last.render = play(renderGWave, p);
+  if (p.preDecay && !smashed && !(passes > 1 && p.preDecay === p.echoDecay)) last.text += ` The program shaves ${sixteenths(p.preDecay)} off before it starts, so the whole sound is softer.`;
 
   const tries: Try[] = [];
   const backward = [...p.pattern].reverse();

@@ -7,7 +7,7 @@ import { run } from './recipes/client.ts';
 import { newIssue } from './lib/github.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
-import { seconds, times, type Step } from './analysis/kit.ts';
+import { seconds, times, type Dial, type Step } from './analysis/kit.ts';
 import { drawClose, drawPeaks, drawPitch, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 
 const RATE = 48000;
@@ -122,7 +122,7 @@ function drawEditors() {
 
 // ---- the explanation
 
-interface Shown { step: Step; canvas: HTMLCanvasElement; stream?: DacStream; audio?: Float32Array<ArrayBuffer>; peaks?: Peaks; wide?: number }
+interface Shown { step: Step; canvas: HTMLCanvasElement; stream?: DacStream; before?: DacStream; audio?: Float32Array<ArrayBuffer>; peaks?: Peaks; wide?: number }
 let shown: Shown[] = [];
 let explained = '';
 const CAPTIONS = { close: 'A close look at the first few moments', loudest: 'A close look at the loudest moment', pitch: 'Pitch from start to end, high at the top', whole: 'The whole step, from start to end' };
@@ -140,7 +140,7 @@ function drawStep(i: number) {
   const heard = hearStep(i);
   const done = playing?.stage === i && context ? ((context.currentTime - playing.started) * RATE) / playing.length : -1;
   const { picture } = s.step;
-  if (typeof picture !== 'string' && 'close' in picture) drawClose(s.canvas, s.stream!, picture.close, picture.loudest);
+  if (typeof picture !== 'string' && 'close' in picture) drawClose(s.canvas, s.stream!, picture.close, picture.loudest, s.before ??= s.step.before?.(longest() * game.clock, game.clock));
   else if (typeof picture !== 'string') drawPitch(s.canvas, picture.pitch, done);
   else {
     if (s.wide !== s.canvas.clientWidth) { s.wide = s.canvas.clientWidth; s.peaks = measurePeaks(heard, s.wide); }
@@ -151,6 +151,34 @@ function drawStep(i: number) {
 const nearby = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { nearby.unobserve(e.target); drawStep(shown.findIndex((s) => s.canvas === e.target)); }
 }, { rootMargin: '200px' });
+
+/** The slider of a step. Moving it redraws the step, and plays it unless playing after changes is off. */
+function dialFor(i: number, { label, min, max, start, at }: Dial) {
+  const row = document.createElement('label');
+  row.className = 'dial';
+  row.innerHTML = '<span></span> <output></output><input type="range">';
+  row.querySelector('span')!.textContent = label;
+  const input = row.querySelector('input')!, output = row.querySelector('output')!;
+  Object.assign(input, { min: String(min), max: String(max), value: String(start) });
+  const show = () => {
+    const { note, ...step } = at(Number(input.value));
+    output.textContent = `${input.value}: ${note}`;
+    input.setAttribute('aria-valuetext', output.textContent);
+    return step;
+  };
+  show();
+  let frame = 0;
+  input.oninput = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const s = shown[i];
+      if (!s || !row.isConnected) return;
+      Object.assign(s, { step: { ...s.step, ...show() }, stream: undefined, audio: undefined, wide: undefined });
+      if ($<HTMLInputElement>('auto').checked) play(i); else { stop(); drawStep(i); }
+    });
+  };
+  return row;
+}
 
 let waiting = 0;
 /** Rewrite the explanation once the controls have settled. */
@@ -174,6 +202,7 @@ function explain() {
     canvas.setAttribute('aria-label', `${CAPTIONS[kind]}: ${step.title}`);
     canvas.onclick = li.querySelector('button')!.onclick = () => void togglePlay(i);
     shown.push({ step, canvas });
+    if (step.dial) li.querySelector('button')!.before(dialFor(i, step.dial));
     return li;
   }));
   for (const { canvas } of shown) nearby.observe(canvas);

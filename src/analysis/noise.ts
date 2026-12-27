@@ -1,6 +1,6 @@
 import { LASER, renderBurst, renderCrackle, renderExplosion, renderRumble, type BurstParams, type CrackleParams, type ExplosionParams, type RumbleParams } from '../engines/noise.ts';
 import { renderFlap, renderFlutter, type FlapParams, type FlutterParams } from '../engines/flutter.ts';
-import { clampTo, count, frames, hz, play, seconds, times, type Explain, type Step } from './kit.ts';
+import { clampTo, count, dial, frames, hz, play, rough, seconds, times, type Explain, type Step } from './kit.ts';
 
 const COIN = 'Imagine flipping a coin, over and over.';
 const FAST = 9000; // coin flips a second that already sound like a hiss
@@ -42,8 +42,14 @@ export const explainCrackle: Explain<CrackleParams> = (p, clock) => {
     picture: { close: (clock / rate(middle)) * 50 }, render: play(renderCrackle, { ...p, startDelay: middle, delayStep: 0 }, 0.6),
   }];
   if (p.delayStep) steps.push({
+    title: 'Change the speed',
+    text: 'Wait longer between flips and the hiss breaks up into separate crackles. Wait less and the crackles close up into a hiss. Find the place where one turns into the other.',
+    ...dial('Wait between flips', Math.min(p.startDelay, end), Math.max(p.startDelay, end), middle, (v) => ({
+      note: `${rough(rate(v))} flips a second`, picture: { close: (clock / rate(middle)) * 50 }, render: play(renderCrackle, { ...p, startDelay: v, delayStep: 0 }, 0.6),
+    })),
+  }, {
     title: down ? 'Slow down' : 'Speed up',
-    text: `The coin flips start out coming ${hz(rate(p.startDelay))} and end up at ${hz(rate(end))}. ${down ? 'So it begins as a hiss and crumbles into a slow crackle, like something breaking apart.' : 'So it begins as a slow crackle and closes up into a hiss, like something coming together.'} It takes ${seconds(length)}.`,
+    text: `Now let the program move the slider. The coin flips start out coming ${hz(rate(p.startDelay))} and end up at ${hz(rate(end))}. ${down ? 'So it begins as a hiss and crumbles into a slow crackle, like something breaking apart.' : 'So it begins as a slow crackle and closes up into a hiss, like something coming together.'} It takes ${seconds(length)}.`,
     picture: 'whole', render: play(renderCrackle, p),
   });
   else steps[0].render = play(renderCrackle, p);
@@ -66,7 +72,10 @@ export const explainRumble: Explain<RumbleParams> = (p, clock) => {
     text: 'The program picks a random spot, slides the speaker over to it, then picks another. With big, fast slides like these, you hear a hiss.',
     picture: { close: clock * 0.012 }, render: play(renderRumble, { ...still, speed: Math.max(p.speed, 128) }),
   });
-  if (!quick) steps.push({ title: 'Go there slowly', text: `Now take much smaller steps on the way, ${count(p.speed)} at a time in place of ${count(Math.max(p.speed, 128))}. The speaker can’t wiggle quickly any more, so the hiss disappears and only a deep rumble is left. It is like hearing a party through a wall.`, picture: { close: clock * 0.06 }, render: play(renderRumble, still) });
+  if (!quick) steps.push({
+    title: 'Slow the slides down', text: 'Now take smaller steps on the way. Move the slider down and listen to the hiss drain out.',
+    ...dial('Size of each step', p.speed, 128, 40, (v) => ({ note: v > 60 ? 'a hiss' : v > 15 ? 'a roar' : 'a rumble', picture: { close: clock * 0.03 }, render: play(renderRumble, { ...still, speed: v }) })),
+  }, { title: 'Go there slowly', text: `The real sound takes tiny steps, just ${count(p.speed)} at a time. The speaker can’t wiggle quickly any more, so the hiss disappears and only a deep rumble is left. It is like hearing a party through a wall.`, picture: { close: clock * 0.06 }, render: play(renderRumble, still) });
   if (p.randomSpeed) steps.push({ title: 'Mix fast and slow', text: 'Roll the dice for the speed of every slide too. Some are quick and hissy, some are slow and rumbly. The mix sounds rough and natural, like fire or falling rocks.', picture: { close: clock * 0.05 }, render: play(renderRumble, { ...p, slows: 0, hold: 8 }) });
   if (p.slows) {
     const length = renderRumble(p, 30 * clock, clock).length / clock;
@@ -115,7 +124,8 @@ export const explainFlutter: Explain<FlutterParams> = (p, clock) => ({
   gist: `a quick burst of random clicks that gets ${gets(p.levelStep)}`,
   steps: [
     { title: 'Start by flipping a coin', text: `${COIN} Heads, push the speaker out. Tails, let it rest. At ${hz(flips(p.delay, clock))}, that makes a soft, rustling crackle.`, picture: { close: (clock / flips(p.delay, clock)) * 50 }, render: play(renderFlutter, { ...p, level: 200, levelStep: 1, count: 1e6, delayStep: 0 }, 0.6) },
-    { title: 'Keep it very short', text: `Make each push a little ${p.levelStep > 0 ? 'bigger' : 'smaller'} as it goes, so it gets ${gets(p.levelStep)}, and stop after only ${seconds(renderFlutter(p, 30 * clock).length / clock)}.${moves(p.delayStep)} Short bursts of noise are all around you: footsteps, rustling leaves, the flick of a wing.`, picture: 'whole', render: play(renderFlutter, p) },
+    { title: p.levelStep > 0 ? 'Let it swell' : 'Let it fade', text: `Make each push a little ${p.levelStep > 0 ? 'bigger' : 'smaller'} as it goes, so it gets ${gets(p.levelStep)}. We have stretched it out here so you can hear it happen.`, picture: 'whole', render: play(renderFlutter, { ...p, count: p.count * 10 }, 3) },
+    { title: 'Keep it very short', text: `Now do it in a hurry, and stop after only ${seconds(renderFlutter(p, 30 * clock).length / clock)}.${moves(p.delayStep)} Short bursts of noise are all around you: footsteps, rustling leaves, the flick of a wing.`, picture: 'whole', render: play(renderFlutter, p) },
   ],
   tries: [
     { text: 'Give the bird enormous feathers. Raise “Samples per step” to 60.', set: { count: p.count === 60 ? 30 : 60 } },

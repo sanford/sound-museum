@@ -14,6 +14,20 @@ export interface Step {
   text: string;
   picture: Picture;
   render(maxCycles: number, clock: number): DacStream;
+  /** What to draw faintly behind a close look, to compare with. */
+  before?: Step['render'];
+  /** A slider that lets you do by hand what the program does by itself. */
+  dial?: Dial;
+}
+
+export interface Dial { label: string; min: number; max: number; start: number; at(value: number): Setting }
+/** One position of a dial: a few words about it, and what it looks and sounds like. */
+export type Setting = Pick<Step, 'picture' | 'render'> & { note: string };
+
+/** The parts of a step that has a dial. It opens at `start`. */
+export function dial(label: string, min: number, max: number, start: number, at: Dial['at']): Pick<Step, 'picture' | 'render' | 'dial'> {
+  const { picture, render } = at(start);
+  return { picture, render, dial: { label, min, max, start, at } };
 }
 
 /** Something to try, and settings that do it. */
@@ -115,3 +129,11 @@ export function movement(pitches: number[]): { verb: string; shape: Shape; runs:
   return { verb: `${moves[0] < 0 ? 'dips' : 'climbs'} and turns back, ${range}`, shape: 'turns', runs: 1 };
 }
 export const clampTo = (v: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(v)));
+
+/** Hold one pitch from a list, chosen with a slider, before the program runs through them all. */
+export const byHand = (text: string, pitches: number[], wave: (hz: number) => Step['render'], clock: number): Step => ({
+  title: 'Move it by hand', text,
+  ...dial('Step', 1, Math.max(1, pitches.length), Math.min(2, pitches.length), (n) => ({
+    note: `${rough(pitches[n - 1])} waves a second`, picture: { close: (clock / pitches[pitches.length >> 1]) * 4 }, render: wave(pitches[n - 1]),
+  })),
+});

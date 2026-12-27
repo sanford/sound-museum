@@ -9,13 +9,13 @@ import type { DacStream } from '../src/engines/types.ts';
 const sounds = exhibits.flatMap(({ game }) => game.sounds.map((s) => ({ ...s, id: `${game.id} ${s.name}`, clock: game.clock })));
 for (const { engine } of sounds) engine.recording?.use(robotVoice(48000));
 const same = (a: DacStream, b: DacStream) => a.values.length === b.values.length && a.length === b.length && a.values.every((v, i) => v === b.values[i] && a.times[i] === b.times[i]);
-const words = (e: ReturnType<(typeof sounds)[number]['engine']['explain']>) => [e.gist, e.how ?? '', ...e.steps.flatMap((s) => [s.title, s.text]), ...e.tries.map((t) => t.text)];
+const words = (e: ReturnType<(typeof sounds)[number]['engine']['explain']>) => [e.gist, e.how ?? '', ...e.steps.flatMap((s) => [s.title, s.text, ...(s.dial ? [s.dial.min, s.dial.start, s.dial.max].map((v) => s.dial!.at(v).note) : [])]), ...e.tries.map((t) => t.text)];
 const BROKEN = /undefined|NaN|Infinity|\[object| {2}|\$\{|\.\.| ,|once times|every about| \.(?!\d)/;
 
 test('every sound is explained, and the last step is the sound itself', () => {
   for (const { id, engine, params, clock } of sounds) {
     const { steps, tries } = engine.explain(params, clock);
-    assert.ok(steps.length >= 2 && steps.length <= 7, `${id}: ${steps.length} steps`);
+    assert.ok(steps.length >= 3 && steps.length <= 9, `${id}: ${steps.length} steps`);
     assert.ok(tries.length, `${id} has nothing to try`);
     assert.ok(same(steps[steps.length - 1].render(30 * clock, clock), engine.render(params, 30 * clock, clock)), id);
   }
@@ -107,4 +107,33 @@ test('the shape of a tune is described correctly', () => {
   assert.equal(movement([900, 500, 100, 300, 800]).shape, 'turns');
   assert.deepEqual([movement([9, 5, 1, 9, 5, 1, 9, 5, 1].map((v) => v * 100))].map(({ shape, runs }) => [shape, runs]), [['falls', 3]]);
   assert.equal(movement([400, 400]).shape, 'steady');
+});
+
+test('every slider in an explanation can be heard and seen from end to end', () => {
+  let dials = 0;
+  for (const { id, engine, params, clock } of sounds) {
+    const { steps } = engine.explain(params, clock);
+    assert.ok(!steps[steps.length - 1].dial, `${id} ends on a slider`);
+    for (const { title, dial, render } of steps) {
+      if (!dial) continue;
+      dials++;
+      assert.ok(dial.min < dial.max && dial.start >= dial.min && dial.start <= dial.max, `${id}: ${title} ${dial.min} ${dial.start} ${dial.max}`);
+      assert.ok(same(dial.at(dial.start).render(clock, clock), render(clock, clock)), `${id}: ${title}`);
+      const [a, b] = [dial.min, Math.ceil((dial.min + dial.max) / 2)].map((v) => dial.at(v).render(clock, clock));
+      assert.ok(a.length && b.length && !same(a, b), `${id}: ${title} does nothing`);
+    }
+  }
+  assert.ok(dials > 100, `only ${dials}`);
+});
+
+test('shaving Start by hand gives the very waves the sound plays', () => {
+  const start = sounds.find((s) => s.id === 'defender Start')!;
+  const steps = start.engine.explain(start.params, start.clock).steps;
+  assert.deepEqual(steps.map((s) => s.title), ['Start with one tiny wave', 'Shave off one sliver', 'Keep shaving', 'Why did it break?', 'Let it fall apart']);
+  const { values } = start.engine.render(start.params, 30 * start.clock, start.clock);
+  const { dial } = steps[2];
+  assert.equal(dial!.max, 256);
+  assert.ok(same(dial!.at(0).render(start.clock, start.clock), dial!.at(256).render(start.clock, start.clock)), 'the wave comes back whole');
+  // The program shaves the wave once before it plays it at all
+  for (const n of [1, 2, 16, 17, 18, 100, 256]) assert.deepEqual(dial!.at(n).render(start.clock, start.clock).values.slice(0, 72), values.slice((n - 1) * 72, n * 72), `after ${n}`);
 });

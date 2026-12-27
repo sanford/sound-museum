@@ -56,7 +56,7 @@ export function drawBits(c: HTMLCanvasElement, bits: ArrayLike<number>, wave: nu
 }
 
 /** A few moments of a sound, close enough to see each push of the speaker: its first ones, or the loudest scaled to fit. */
-export function drawClose(c: HTMLCanvasElement, stream: { times: number[]; values: number[] }, ticks: number, loudest = false) {
+export function drawClose(c: HTMLCanvasElement, stream: { times: number[]; values: number[] }, ticks: number, loudest = false, before?: { times: number[]; values: number[] }) {
   const { g, w, h } = surface(c);
   const { times, values } = stream;
   let first = 0, low = 0, high = 255;
@@ -68,19 +68,23 @@ export function drawClose(c: HTMLCanvasElement, stream: { times: number[]; value
     high = Math.max(...near, low + 1);
   }
   const y = (v: number) => h - 10 - ((v - low) / (high - low)) * (h - 20);
-  g.strokeStyle = '#78dc00';
-  g.lineWidth = 2;
-  g.beginPath();
-  let last = values[first] ?? 128;
-  for (let i = first; i < times.length; i++) {
-    const x = ((times[i] - times[first]) / ticks) * w;
-    g.lineTo(Math.min(x, w), y(last));
-    if (x > w) break;
-    last = values[i];
-    g.lineTo(x, y(last));
-  }
-  g.lineTo(w, y(last));
-  g.stroke();
+  const line = ({ times, values }: { times: number[]; values: number[] }, color: string) => {
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.beginPath();
+    let last = values[first] ?? 128;
+    for (let i = first; i < times.length; i++) {
+      const x = ((times[i] - times[first]) / ticks) * w;
+      g.lineTo(Math.min(x, w), y(last));
+      if (x > w) break;
+      last = values[i];
+      g.lineTo(x, y(last));
+    }
+    g.lineTo(w, y(last));
+    g.stroke();
+  };
+  if (before) line(before, '#5f6d73');
+  line(stream, '#78dc00');
 }
 
 /** Pitch over time, high at the top. A pitch of 0 is a pause. Each octave takes the same height, as it does to the ear. */

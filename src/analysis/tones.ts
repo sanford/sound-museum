@@ -1,7 +1,7 @@
 import type { PulseParams } from '../engines/pulse.ts';
 import { renderPulse } from '../engines/pulse.ts';
 import { renderRiser, renderRisingSquare, renderScream, renderSquare, type RiserParams, type RisingSquareParams, type ScreamParams, type SquareParams } from '../engines/tones.ts';
-import { clampTo, count, frames, hz, movement, play, seconds, some, steady, times, type Explain, type Note, type Step, type Try } from './kit.ts';
+import { byHand, clampTo, count, dial, frames, hz, movement, play, rough, seconds, some, steady, times, type Explain, type Note, type Step, type Try } from './kit.ts';
 
 const SQUARE = 'The speaker has only two places to be: pushed out, or let back in. Flip between them';
 
@@ -13,7 +13,11 @@ export const explainPulse: Explain<PulseParams> = (p, clock) => {
     steps: [
       { title: 'Start with out and in', text: `${SQUARE} ${hz(clock / cycle)} and you hear a steady, buzzy note. This is a square wave, with the same time out as in.`, picture: { close: cycle * 3 }, render: steady(cycle) },
       { title: 'Make it lopsided', text: 'Now spend much less time on one side than the other. The note is just as high, but it sounds thin and pinched, like someone talking through their nose.', picture: { close: cycle * 3 }, render: steady(cycle, 0.06) },
-      { title: 'Slide from one side to the other', text: `Each wave is counted out in ${count(p.steps)} ticks. In the first wave the flip comes right at the start. In the next it comes one tick later, and so on until it reaches the end. The tone goes from thin to full to thin again in ${seconds(length)}, and the pitch never moves.`, picture: 'whole', render: play(renderPulse, p) },
+      {
+        title: 'Move the flip', text: `Count ${count(p.steps)} ticks for each wave, and choose the tick where the speaker flips. The wave always takes the same time, so the note stays put. Only the tone changes. Where does it sound fullest?`,
+        ...dial('Flip on tick', 1, Math.max(2, p.steps - 1), Math.max(1, Math.round(p.steps / 8)), (n) => ({ note: `${Math.round((100 * n) / p.steps)}% on one side`, picture: { close: cycle * 3 }, render: steady(cycle, n / p.steps) })),
+      },
+      { title: 'Slide from one side to the other', text: `Now let the program move the slider. In the first wave the flip comes right at the start. In the next it comes one tick later, and so on until it reaches the end. The tone goes from thin to full to thin again in ${seconds(length)}, and the pitch never moves.`, picture: 'whole', render: play(renderPulse, p) },
     ],
     tries: [
       { text: 'Slow the sweep down. Raise “Steps”, and listen for the tone filling out in the middle.', set: { steps: clampTo(p.steps * 2, 8, 256) === p.steps ? 64 : clampTo(p.steps * 2, 8, 256) } },
@@ -50,13 +54,25 @@ export const explainSquare: Explain<SquareParams> = (p, clock) => {
   ];
   const lengthens = p.secondStep > 0;
   if (sweep.length > 1) steps.push({
+    title: 'Move it by hand',
+    text: `Each step of the slider makes ${p.firstStep ? 'the two halves of the wave longer or shorter' : `one half of the wave ${lengthens ? 'longer' : 'shorter'}`}. Watch the shape and listen to the pitch.`,
+    ...dial('Step', 1, sweep.length, Math.min(2, sweep.length), (n) => {
+      const [a, b] = sweep[n - 1];
+      return { note: `${rough(pitches[n - 1])} waves a second`, picture: { close: first * 3 }, render: steady(pair(a, b), (a || 256) / ((a || 256) + (b || 256))) };
+    }),
+  }, {
     title: `Stretch ${p.firstStep ? 'both halves' : 'one half'}`,
-    text: `Every so often the program makes ${p.firstStep ? 'the two halves of the wave longer or shorter' : `one half of the wave a little ${lengthens ? 'longer' : 'shorter'} and leaves the other half alone`}. That changes the pitch and the tone together. In ${seconds(length)} the pitch ${move.verb}.`,
+    text: `Now let the program do it. Every so often it makes ${p.firstStep ? 'the two halves of the wave longer or shorter' : `one half of the wave a little ${lengthens ? 'longer' : 'shorter'} and leaves the other half alone`}. That changes the pitch and the tone together. In ${seconds(length)} the pitch ${move.verb}.`,
     picture: { pitch: notes }, render: play(renderSquare, { ...p, restartStep: 0 }),
+  });
+  if (rounds > 5) steps.push({
+    title: 'Do it again, slightly changed',
+    text: `Start the sweep over. This time, the half that stayed still is a tiny bit ${p.restartStep < 0 ? 'shorter' : 'longer'}, so everything is slightly ${p.restartStep < 0 ? 'higher' : 'lower'}. Here are the first few.`,
+    picture: 'whole', render: play(renderSquare, p, length * 4),
   });
   if (rounds > 1) steps.push({
     title: `Do it ${times(rounds)}`,
-    text: `Start the sweep again, ${times(rounds)} in all. Each time, the half that stayed still gets a tiny bit ${p.restartStep < 0 ? 'shorter' : 'longer'}, so each sweep starts slightly ${p.restartStep < 0 ? 'higher' : 'lower'} than the one before. The sweeps are so quick that you hear them as a flutter ${p.restartStep < 0 ? 'climbing' : 'sinking'}.`,
+    text: `${rounds > 5 ? 'Now keep going,' : 'Start the sweep again,'} ${times(rounds)} in all. Each time, the half that stayed still gets a tiny bit ${p.restartStep < 0 ? 'shorter' : 'longer'}, so each sweep starts slightly ${p.restartStep < 0 ? 'higher' : 'lower'} than the one before. The sweeps are so quick that you hear them as a flutter ${p.restartStep < 0 ? 'climbing' : 'sinking'}.`,
     picture: 'whole', render: play(renderSquare, p),
   });
   else steps[steps.length - 1].render = play(renderSquare, p);
@@ -89,7 +105,11 @@ export const explainRiser: Explain<RiserParams> = (p, clock) => {
     gist: 'a wave that plays faster and faster',
     steps: [
       { title: 'Start with one tiny wave', text: `This shape is a list of ${p.wave.length} numbers, and each one tells the speaker how far to push out. The program runs through the list again and again, ${hz(start)}, which makes a steady note.`, picture: { close: (clock / start) * 3 }, render: play(renderRiser, { ...p, rise: 0 }, 0.8) },
-      { title: 'Never stop speeding up', text: `After every sixteen waves, the program goes a tiny bit faster. And going faster means the next sixteen are over sooner, so the speeding up speeds up too! That is why it creeps at first and then rockets away.${p.speed < 256 ? ' Near the end it moves so fast that it skips most of the list and trips over its own feet. You can hear strange new notes in the mess.' : ''}`, picture: 'whole', render: play(renderRiser, p) },
+      { title: 'Go faster', text: 'Take bigger and bigger hops through the list, and you get around it sooner. The note climbs, and the shape gets rougher as more numbers are skipped.', ...dial('Speed', 1, 16, 2, (v) => {
+        const speed = Math.min(65535, p.speed * v);
+        return { note: `${rough((clock / 60) * (speed / 4096))} waves a second`, picture: { close: (clock / start) * 3 }, render: play(renderRiser, { ...p, speed, rise: 0 }, 0.8) };
+      }) },
+      { title: 'Never stop speeding up', text: `Now let the program do it. After every sixteen waves, the program goes a tiny bit faster. And going faster means the next sixteen are over sooner, so the speeding up speeds up too! That is why it creeps at first and then rockets away.${p.speed < 256 ? ' Near the end it moves so fast that it skips most of the list and trips over its own feet. You can hear strange new notes in the mess.' : ''}`, picture: 'whole', render: play(renderRiser, p) },
     ],
     tries: [
       { text: 'Launch it like a rocket. Raise “Rise” to 20.', set: { rise: p.rise === 20 ? 60 : 20 } },
@@ -104,16 +124,21 @@ export const explainScream: Explain<ScreamParams> = (p, clock) => {
   const fall = (p.pitch * p.hold * sample) / clock;
   const steps: Step[] = [
     { title: 'Start with one voice', text: `${SQUARE} ${hz(pitch(p.pitch))} and you hear a hard, buzzy note.`, picture: { close: (clock / pitch(p.pitch)) * 3 }, render: steady(clock / pitch(p.pitch)) },
-    { title: 'Let it fall', text: `Lower the pitch a notch, wait a moment, and do it again, all the way down to nothing. That takes ${seconds(fall)}. Our ears know this one: it is what a yell sounds like as it drops away.`, picture: { pitch: Array.from({ length: p.pitch }, (_, i): Note => [pitch(p.pitch - i), p.hold * sample]) }, render: play(renderScream, { ...p, voices: 1 }) },
+    byHand('Each step of the slider lowers the pitch a notch.', Array.from({ length: p.pitch }, (_, i) => pitch(p.pitch - i)), (v) => steady(clock / v), clock),
+    { title: 'Let it fall', text: `Now let the program do it. Lower the pitch a notch, wait a moment, and do it again, all the way down to nothing. That takes ${seconds(fall)}. Our ears know this one: it is what a yell sounds like as it drops away.`, picture: { pitch: Array.from({ length: p.pitch }, (_, i): Note => [pitch(p.pitch - i), p.hold * sample]) }, render: play(renderScream, { ...p, voices: 1 }) },
   ];
-  if (p.voices > 1 && p.joinAt < p.pitch) steps.push({
-    title: 'Add echoes',
-    text: `When the first voice has fallen to ${hz(pitch(p.joinAt))}, a second one starts to fall behind it, half as loud. Then another starts behind that. With up to ${count(p.voices)} voices falling one after another, it sounds as if the scream is bouncing off canyon walls.`,
+  if (p.voices > 1 && p.joinAt < p.pitch) steps.push(...(p.voices > 2 ? [{
+    title: 'Add one echo',
+    text: `When the first voice has fallen to ${hz(pitch(p.joinAt))}, a second one starts to fall behind it, half as loud. Now there are two of them, a little apart, the way a shout comes back from a wall.`,
+    picture: 'whole' as const, render: play(renderScream, { ...p, voices: 2 }),
+  }] : []), {
+    title: 'Add the rest',
+    text: `${p.voices > 2 ? 'Each new voice sets off another behind it, half as loud again.' : `When the first voice has fallen to ${hz(pitch(p.joinAt))}, a second one starts to fall behind it, half as loud.`} With up to ${count(p.voices)} voices falling one after another, it sounds as if the scream is bouncing off canyon walls.`,
     picture: 'whole', render: play(renderScream, p),
   });
-  else steps[1].render = play(renderScream, p);
+  else steps[steps.length - 1].render = play(renderScream, p);
   return {
-    gist: `a square wave sliding down${steps.length > 2 ? ', with echoes' : ''}`, steps,
+    gist: `a square wave sliding down${p.voices > 1 && p.joinAt < p.pitch ? ', with echoes' : ''}`, steps,
     tries: [
       { text: 'Fall from higher up. Raise “Starting pitch” to 120.', set: { pitch: p.pitch === 120 ? 90 : 120 } },
       { text: p.voices > 1 ? 'Take the canyon away. Set “Voices” to 1.' : 'Add a canyon. Set “Voices” to 4.', set: { voices: p.voices > 1 ? 1 : 4 } },
