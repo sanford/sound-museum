@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stargate } from '../src/exhibits/stargate.ts';
+import { exhibits, wall } from '../src/exhibits/index.ts';
 import { runRecipe } from '../src/recipes/runtime.ts';
 
 const run = (code: string, seconds = 40) => runRecipe(code, seconds * stargate.clock, stargate.clock);
@@ -67,4 +68,10 @@ test('every sound picture exists', async () => {
 
 test('the sound list shows every sound once', () => {
   assert.deepEqual(stargate.groups.flatMap(([, names]) => names).sort(), stargate.sounds.map((s) => s.name).sort());
+});
+
+test('everything on the home page exists', () => {
+  assert.equal(wall.length, 12);
+  for (const { sound } of wall) assert.ok(sound?.icon);
+  for (const { game, shots } of exhibits) for (const name of shots) assert.ok(game.sounds.find((s) => s.name === name)?.picture, name);
 });

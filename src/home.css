@@ -1,0 +1,30 @@
+/* The home page: a black wall you can play, then a marquee for each game. */
+.wall { background:#000; color:#fff; padding:28px 32px 36px; }
+.wall > * { max-width:1116px; margin-inline:auto; }
+.masthead { display:flex; justify-content:space-between; align-items:center; gap:16px 32px; padding:0; }
+.masthead h1 { display:flex; align-items:center; gap:14px; font-size:26px; line-height:1.1; letter-spacing:-.01em; }
+.masthead p { color:#b9c5c9; }
+.home #scope { height:200px; margin-top:28px; cursor:default; }
+.caption { display:flex; flex-wrap:wrap; gap:4px 20px; margin-top:12px; min-height:1.5em; color:#dfe7e9; }
+.caption a,.caption a:visited { color:#ff7a3d; font-weight:600; }
+.pads { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin-top:20px; }
+.pads button { position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; padding:18px 8px 14px; background:#101416; border-color:#2b3438; color:#fff; border-radius:6px; line-height:1.2; }
+.pads button:not(:disabled):hover { background:#1a2124; border-color:#5d6c72; }
+.pads button.playing:not(:disabled) { border-color:var(--hot); background:#2a1206; }
+.pads img { width:100px; height:80px; image-rendering:pixelated; mix-blend-mode:screen; }
+.pads kbd { position:absolute; top:8px; left:10px; font:600 13px/1 ui-monospace,Menlo,Consolas,monospace; color:#8d9ca1; }
+.wall :focus-visible { outline-color:#fff; }
+.home main { display:block; padding-top:36px; } .home main h2 { margin-bottom:14px; }
+.marquee { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:36px; padding:0 0 0 32px; background:#000; color:#fff; border-radius:6px; overflow:hidden; text-decoration:none; }
+.marquee h3 { margin:0; line-height:0; } .marquee p { max-width:372px; margin-top:16px; color:#b9c5c9; }
+.marquee img { image-rendering:pixelated; } .marquee h3 img { max-width:100%; height:auto; }
+.shots { display:flex; overflow:hidden; } .shots img { flex:none; width:240px; height:180px; border-left:1px solid #3a4448; }
+.marquee:hover p { color:#fff; } .next { margin-top:18px; color:var(--dim); }
+@media (hover:none) { .keys,.pads kbd { display:none; } }
+@media (max-width:760px) {
+  .keys { display:none; }
+  .wall { padding:18px 16px 24px; } .masthead { display:block; } .masthead h1 { font-size:22px; } .masthead p { margin-top:10px; }
+  .home #scope { height:120px; margin-top:16px; }
+  .pads { grid-template-columns:repeat(3,1fr); gap:8px; } .pads button { padding:12px 4px 10px; font-size:14px; } .pads img { width:80px; height:64px; } .pads kbd { display:none; }
+  .marquee { grid-template-columns:minmax(0,1fr); gap:18px; padding:20px 0 0; } .title { padding:0 16px; }
+}

@@ -1,0 +1,17 @@
+import { stargate, type Sound } from './stargate.ts';
+
+/** The games on show, in the order they appear on the home page, with a few screenshots for each. */
+export const exhibits = [
+  { game: stargate, year: 1981, shots: ['Fire', 'Lander absorbs human', 'Warp', 'Human caught'] },
+];
+
+/** The sounds on the home page's playable wall: two rows of six, like the keys that play them. */
+const WALL: [game: string, sound: string][] = [
+  ['stargate', 'Start'], ['stargate', 'Coin'], ['stargate', 'Fire'], ['stargate', 'Smart Bomb'], ['stargate', 'Warp'], ['stargate', 'Player death'],
+  ['stargate', 'Human scream'], ['stargate', 'Lander pick-up'], ['stargate', 'Mutant shot'], ['stargate', 'Pod hit'], ['stargate', 'Yllabian shot'], ['stargate', 'Phred or Big Red hit'],
+];
+
+export const wall = WALL.map(([id, name]) => {
+  const { game } = exhibits.find((e) => e.game.id === id)!;
+  return { game, sound: game.sounds.find((s) => s.name === name) as Sound };
+});

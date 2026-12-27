@@ -5,6 +5,7 @@ import { WAVES } from './exhibits/stargate-data.ts';
 import { run } from './recipes/client.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 
 const RATE = 48000;
 const MAX_SECONDS = 30;
@@ -67,40 +68,11 @@ function tick() {
 
 // ---- drawing
 
-function surface(c: HTMLCanvasElement) {
-  const scale = window.devicePixelRatio || 1;
-  const w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== Math.round(w * scale) || c.height !== Math.round(h * scale)) {
-    c.width = Math.round(w * scale);
-    c.height = Math.round(h * scale);
-  }
-  const g = c.getContext('2d')!;
-  g.setTransform(scale, 0, 0, scale, 0, 0);
-  g.clearRect(0, 0, w, h);
-  return { g, w, h };
-}
-
-let peaks: [number, number][] = [];
-function measurePeaks() {
-  const w = Math.max(1, canvas('scope').clientWidth);
-  peaks = Array.from({ length: w }, (_, x) => {
-    let lo = 1, hi = -1;
-    const to = Math.max(Math.floor((x * audio.length) / w) + 1, Math.floor(((x + 1) * audio.length) / w));
-    for (let i = Math.floor((x * audio.length) / w); i < to && i < audio.length; i++) {
-      lo = Math.min(lo, audio[i]);
-      hi = Math.max(hi, audio[i]);
-    }
-    return lo > hi ? [0, 0] : [lo, hi];
-  });
-}
+let peaks: Peaks = [];
+const measure = () => { peaks = measurePeaks(audio, canvas('scope').clientWidth); };
 
 function drawScope() {
-  const { g, w, h } = surface(canvas('scope'));
-  const at = playing && context ? ((context.currentTime - playing.started) * RATE / audio.length) * w : -1;
-  peaks.forEach(([lo, hi], x) => {
-    g.fillStyle = x <= at ? '#ff5000' : '#78dc00';
-    g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2));
-  });
+  drawPeaks(canvas('scope'), peaks, playing && context ? ((context.currentTime - playing.started) * RATE) / audio.length : -1);
 }
 
 function drawBars(id: string, values: number[], fromMiddle: boolean) {
@@ -152,7 +124,7 @@ const slotted = () => sound.slot !== undefined && $<HTMLInputElement>('slot').ch
 function show(stream: DacStream, original: boolean) {
   stop();
   audio = streamToAudio(stream, stargate.clock, RATE);
-  measurePeaks();
+  measure();
   drawScope();
   $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${stream.truncated ? ` (cut off at ${MAX_SECONDS})` : ''}, ${original ? 'original settings' : 'modified'}`;
   $<HTMLButtonElement>('reset').disabled = original;
@@ -297,6 +269,7 @@ function select(next: Sound) {
     $('slot-text').textContent = `Stop after the game’s time slot (${slotSeconds(sound.slot).toFixed(2)} s${repeats > 1 ? `, ${repeats} plays` : ''})`;
   }
   buildSliders();
+  document.title = `${next.name} - ${stargate.title} - Digital Sound Museum`;
   $('sound-name').textContent = next.name;
   $('note').textContent = next.note;
   const picture = $<HTMLImageElement>('picture');
@@ -342,7 +315,7 @@ for (const [name, sounds] of stargate.groups) {
     icon.className = 'icon';
     if (icon instanceof HTMLImageElement) { icon.src = import.meta.env.BASE_URL + s.icon; icon.alt = ''; }
     b.append(icon, s.name);
-    b.onclick = async () => { select(s); if (await ready) play(); };
+    b.onclick = async () => { history.replaceState(null, '', `#${s.slug}`); select(s); if (await ready) play(); };
     group.append(b);
   }
   $('sounds').append(group);
@@ -399,5 +372,8 @@ $('download').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measurePeaks(); drawScope(); if (!tab) drawEditors(); }).observe(document.body);
-select(sound);
+new ResizeObserver(() => { measure(); drawScope(); if (!tab) drawEditors(); }).observe(document.body);
+/** The address can name a sound, as in /stargate/#mutant-shot. */
+const fromAddress = () => stargate.sounds.find((s) => s.slug === location.hash.slice(1)) ?? stargate.sounds[0];
+window.addEventListener('hashchange', () => select(fromAddress()));
+select(fromAddress());

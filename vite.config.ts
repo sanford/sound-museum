@@ -1,0 +1,7 @@
+import { defineConfig } from 'vite';
+
+/** Every page of the museum: the home page and one folder per game. */
+export default defineConfig({
+  appType: 'mpa',
+  build: { rollupOptions: { input: ['index.html', 'stargate/index.html'] } },
+});

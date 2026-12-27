@@ -10,7 +10,9 @@ import { STARGATE_GWAVE, WARP_PRESET } from './stargate-data.ts';
 
 /** Parameter values are numbers, or lists for a drawable `wave` and `pattern`. */
 export type Params = Record<string, number | number[]>;
-export interface Sound { name: string; note: string; picture?: string; icon?: string; params: Params; engine: Engine<Params>; slot?: Slot;
+export interface Sound { name: string;
+  /** The sound's place in the page address. */
+  slug: string; note: string; picture?: string; icon?: string; params: Params; engine: Engine<Params>; slot?: Slot;
   /** The sound as recipes, written from the settings given. */
   recipes(params: Params): Recipe[];
 }
@@ -22,7 +24,7 @@ function sound<P extends object>(name: string, note: string, engine: Engine<P>, 
   const file = name.toLowerCase().replaceAll(' ', '-');
   const picture = NO_PICTURE.has(name) ? undefined : `stargate/${file}.png`;
   const icon = name.startsWith('Sound ') ? undefined : `stargate/icon-${file}.png`;
-  return { name, note, picture, icon, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined,
+  return { name, slug: file, note, picture, icon, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined,
     recipes: (p) => [engine.recipe(p as unknown as P)] };
 }
 
@@ -58,6 +60,7 @@ const WAVETABLE_SOUNDS: [command: number, name: string, note: string, frames?: n
  * Start, Coin, Fire, Thrust and Smart Bomb were confirmed by watching the running game send them.
  */
 export const stargate = {
+  id: 'stargate',
   title: 'Stargate',
   /** The game's own title, colors cycling as on screen, and a still for people who prefer less motion. */
   logo: { moving: 'stargate/title.webp', still: 'stargate/title.png' },
