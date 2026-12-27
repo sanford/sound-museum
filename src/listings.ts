@@ -21,11 +21,9 @@ repeat(5, i) {
   laser.quieter(i + 1)
 }`,
     dare: 'Change quieter to faster.', change: ['quieter', 'faster'] },
-  { name: 'POWER UP', story: '`sweep` climbs from 200 to 1200 in 12 steps. Each step is called `hz`, and gets a beep.',
-    code: `sweep(200, 1200, 12, hz) {
-  beep(hz, 0.05)
-}`,
-    dare: 'Change 12 to 100. Can you still hear the steps?', change: ['12,', '100,'] },
+  { name: 'POWER UP', story: '`sweep` makes a list of 12 numbers, climbing from 200 to 1200. The dot gives each one a beep.',
+    code: `sweep(200, 1200, 12).beep(0.05)`,
+    dare: 'Change 12 to 100. Can you still hear the steps?', change: ['12)', '100)'] },
   { name: 'STEAM TRAIN', story: '`gap` is a number with a name. Every puff makes it a little smaller, so the train speeds up.',
     code: `let gap = 0.4
 repeat(16) {
@@ -51,7 +49,7 @@ repeat(16) {
 }`,
     dare: 'Use the year you were born. That’s your tune.', change: ['1980', '2015'] },
   { name: 'STRANGE WAVE', story: 'A sound is a shape, repeated very fast. This one is drawn with math. Zoom in on the wave to see it.',
-    code: `const shape = x => sin(x) * sin(3 * x)
+    code: `shape(x) = sin(x) * sin(3 * x)
 tone(shape, { hz: 110, seconds: 1 })`,
     dare: 'Change 3 to 9, and look at the wave again.', change: ['3 *', '9 *'] },
   { name: 'MARCHING ALIENS', story: '`step` is a word the computer didn’t know. You teach it once, then use it 32 times.',
@@ -60,7 +58,7 @@ tone(shape, { hz: 110, seconds: 1 })`,
   rest(pause)
 }
 sweep(0.4, 0.05, 8, pause) {
-  for (hz of [98, 87, 82, 73]) {
+  [98, 87, 82, 73].each(hz) {
     step(hz, pause)
   }
 }`,

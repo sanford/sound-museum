@@ -9,8 +9,9 @@ export function asCode(line: string): string {
   // REPEAT 10, ready for what to repeat
   const again = /^(\s*)repeat\s*(?:\((\d+)\)|(\d+))\s*\{?(\s*\/\/.*)?$/i.exec(line);
   if (again) return `${again[1]}repeat(${again[2] ?? again[3]}) {${again[4] ?? ''}`;
+  if (/^\s*forever\s*$/i.test(line)) return line.replace(/forever\s*/i, 'forever {');
   // The same after a dot: laser.faster 2, or laser.backwards
-  const dot = new RegExp(`^(.*[\\w$)]\\.(?:play|${CHANGES.map((c) => c.name).join('|')}))(?:\\s+([-\\d.]+))?(\\s*//.*)?$`, 'i').exec(line);
+  const dot = new RegExp(`^(.*[\\w$)\\]]\\.(?:play|${[...CHANGES, ...SIMPLE].map((c) => c.name).join('|')}))(?:\\s+([-\\d.]+))?(\\s*//.*)?$`, 'i').exec(line);
   if (dot && !/['"`]|\/\//.test(dot[1])) return `${dot[1]}(${dot[2] ?? ''})${dot[3] ?? ''}`;
   const word = SIMPLE.find((w) => w.name === typed.toLowerCase())?.name;
   if (!word) return line;

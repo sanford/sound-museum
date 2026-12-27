@@ -24,6 +24,7 @@ export function friendly(message: string, known: string[]): string {
   if (/unexpected end|unexpected token '}'|missing \) after|unexpected eof/i.test(message)) return 'Something is not finished. Is a ) or a } missing?';
   if (/invalid or unexpected token/i.test(message)) return 'Something here does not belong. Does every quote have a partner?';
   if (/constant variable/i.test(message)) return 'This was made with const, so it can’t change. Make it with let.';
+  if (/illegal break|illegal continue|'break' is only valid|unlabeled continue/i.test(message)) return 'break and continue only work inside forever, for and while.';
   const twice = /Identifier '([^']+)' has already been declared/.exec(message);
   if (twice) return `There are two things called “${twice[1]}”. Give one of them another name.`;
   const dotted = /^(.+)\.([\w$]+) is not a function/.exec(message);

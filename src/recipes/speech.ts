@@ -5,7 +5,7 @@ export const SPEECH_RECIPE = `let level = 0     // the output, from -512 to 511
 let loudness = 63 // how strong the nudges are, from 0 to 4032
 let last = [0, 0, 0]
 
-for (let i = 0; i < bits.length; i++) {
+repeat(bits.length, i) {
   const bit = bits[i]
   const up = bit === 0
   last = [last[1], last[2], bit]

@@ -73,7 +73,7 @@ ${counting ? '  cycles = 0\n' : ''}  let early = 0 // time owed to the next wait
     put(wave[place])
   }
   function cycle(step) {
-    for (let i = 0; i < 16; i++) {
+    repeat(16, i) {
       if (i === 3) {
         extraStep = wrap(slide)
         early = step === 'slide' ? -1 : step === 'loop' ? 4 : 0
@@ -83,7 +83,7 @@ ${counting ? '      if (i === 0) cycles++\n' : ''}    }
   }
   count = max(25, floor(delay))
   cycle('opening')
-  for (;;) {
+  forever {
     delay += slide / 256
     count = max(25, floor(delay))
     const step = pitch.next()
@@ -146,7 +146,7 @@ function* mix(changes) {
   }
 }
 function* shape() {
-  for (;;) {
+  forever {
     // Every function swells at once...
     yield* mix(patterns.map(() => strength))
     yield* mix(patterns.map(() => strength))
@@ -202,7 +202,7 @@ function* shape() {
   yield* add(5, ${slider('Sixth function', p.sixth, 0, 127)})
   yield* pause(4)
   yield* add(4, ${slider('Fifth function', p.fifth, 0, 127)})
-  for (;;) yield
+  forever { yield }
 }
 
 delay = start

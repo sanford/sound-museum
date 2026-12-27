@@ -38,7 +38,7 @@ const glideFunction = (vary: boolean, slowest?: number) => `// Pick a random lev
 // Slow ones take longer to reach each level, which rounds it off into a roar.
 let level = output()
 function glide(speed, count) {
-  for (;;) {
+  forever {
     bit(level) // the current level helps to stir the random bits
     const target = random & 255
     const up = target >= level
@@ -46,7 +46,7 @@ function glide(speed, count) {
     let place = level * 256 + speed % 256 // where we are, in 1/256ths of a level
     wait(${52 + (vary ? 3 : 0) + (slowest === undefined ? 0 : 3)})
 
-    for (;;) {
+    forever {
       count--
       if (count === 0) { wait(15); return }
       wait(13)
@@ -90,7 +90,7 @@ export function wavetableRecipe(p: GWaveParams): Recipe {
   const halve = p.half ? ', halve: true' : '';
   const pass = `${single
     ? `  samples(wave, { delay, cycles${halve} })`
-    : `  for (delay of delays) samples(wave, { delay, cycles${halve} })`}
+    : `  delays.each(delay) { samples(wave, { delay, cycles${halve} }) }`}
 
   // Lose some sixteenths of the original. Below zero, it wraps around to 255.
   // The sound waits while the CPU works this out.
@@ -142,7 +142,7 @@ let wave = fade(original, start)
 function restart(frames) {
   cut(frames) {
     repeat(${p.echoes || 256}) {
-      for (delay of delays) samples(wave, { delay, cycles })
+      delays.each(delay) { samples(wave, { delay, cycles }) }
       wave = fade(wave, ${p.echoDecay}, original)
     }
   }
@@ -189,7 +189,7 @@ ${TICKS}
 const count = 15 + 6 * delay
 wait(7)
 put(0, 4)
-for (let off = 0; off < steps; off++) {
+repeat(steps, off) {
   const on = steps - off
   wait(off * count + 15)
   put(255, on * count - 1)
@@ -254,7 +254,7 @@ for (let delay = start; delay > 0 && delay < 256; delay += step) {
 const slowing = (speed: string, count: string, shift: number) => `level = output()
 let speed = ${speed}
 wait(27)
-for (;;) {
+forever {
   glide(speed, ${count})
   // Lose some of the speed, and stop once there is too little left to lose
   speed -= floor(speed / ${2 ** shift})
@@ -280,7 +280,7 @@ ${top}
 cut(seconds * 60.096) {
   wait(27)
   glide(start, ${p.segment})
-  for (;;) glide(start, 65536)
+  forever { glide(start, 65536) }
 }
 `);
   }
@@ -437,11 +437,11 @@ const pitch = [${slider('Starting pitch', p.pitch, 2, 127)}, 0, 0, 0]
 
 ${TICKS}
 const phase = [0, 0, 0, 0] // how far each voice is through its cycle, from 0 to 255
-for (;;) {
+forever {
   repeat(count) {
     let sum = 0
     wait(11)
-    for (let v = 0; v < 4; v++) {
+    repeat(4, v) {
       phase[v] = wrap(phase[v] + pitch[v])
       wait(41)
       // The second half of the cycle is on. Each voice adds half as much as the one before.

@@ -22,38 +22,80 @@ function past(code: string, i: number): number {
   return code.length;
 }
 
+const NAME = '[A-Za-z_$][\\w$]*';
+const FOR = new RegExp(`^for\\s*\\(\\s*(?=(${NAME})\\s+of\\b)`), WORD = /^(repeat|cut|sweep)[ \t]*\(/, DOT = /^\.(each|map)[ \t]*\(/, FOREVER = /^forever[ \t]*\{/;
+const DEFINED = new RegExp(`^(${NAME})\\(([\\w$\\s,=.]*)\\)[ \\t]*=(?![=>])`);
+const NAMES = new RegExp(`^[\\s\\[]*${NAME}[\\s\\]]*(,[\\s\\[]*${NAME}[\\s\\]]*)*$`);
+
 /**
- * Let a program repeat, cut or sweep through a block, without an arrow:
- *   repeat(10) { beep() }        is   repeat(10, () => { beep() });
- *   repeat(10, i) { beep(i) }    is   repeat(10, (i) => { beep(i) });
- *   sweep(200, 900, 5, hz) { beep(hz) }   is   sweep(200, 900, 5).forEach((hz) => { beep(hz) });
- *   for (hz of list) { beep(hz) }         is   for (const hz of list) { beep(hz) }   if hz is a new name
- * JavaScript has no meaning for these, so nothing that worked before is changed. Lines keep their places.
+ * BLIP-64 says a few things more plainly than JavaScript, which has no meaning for any of these:
+ *   repeat(10) { beep() }                 is   repeat(10, () => { beep() });
+ *   repeat(10, i) { beep(i) }             is   repeat(10, (i) => { beep(i) });
+ *   sweep(200, 900, 5, hz) { beep(hz) }   is   sweep(200, 900, 5).each((hz) => { beep(hz) });
+ *   list.each(hz) { beep(hz) }            is   list.each((hz) => { beep(hz) });
+ *   list.map(hz) { hz * 2 }               is   list.map((hz) => { return ( hz * 2 ) });
+ *   forever { beep() }                    is   for (;;) { beep() }
+ *   for (hz of list) { beep(hz) }         is   for (const hz of list) { beep(hz) }     if hz is a new name
+ *   shape(x) = sin(x)                     is   const shape = (x) => sin(x)
+ * A line that starts with a list also stands by itself. Lines keep their places, so mistakes are found on the right one.
  */
 export function blocks(code: string): string {
   let out = '', done = 0;
-  const ends: number[] = [];
-  for (let i = 0; i < code.length;) {
-    if (i === ends.at(-1)) { out += `${code.slice(done, i)}});`; done = ++i; ends.pop(); continue; }
-    const each = /^for\s*\(\s*(?=([A-Za-z_$][\w$]*)\s+of\b)/.exec(code.slice(i, i + 80));
-    // Unless it was made with `let` before, and may be wanted afterwards
-    if (each && !/[\w$.]$/.test(code.slice(0, i)) && !new RegExp(`\\b(let|var)\\s+([\\w$]+\\s*,\\s*)*${each[1].replaceAll('$', '\\$')}(?![\\w$])`).test(code.slice(0, i))) {
-      out += `${code.slice(done, i)}${each[0]}const `;
-      done = i += each[0].length;
-      continue;
+  /** The brackets that are open, and what to put in place of the one that closes each. */
+  const opened: { bracket: string; close?: string }[] = [];
+  /** Swap the code from `from` to `to`. */
+  const swap = (from: number, to: number, text: string) => { out += code.slice(done, from) + text; done = to; };
+  /** The next thing after a place, past any space and comments. */
+  const next = (at: number) => { while (at < code.length && (/\s/.test(code[at]) || /^\/[/*]/.test(code.slice(at, at + 2)))) at = past(code, at); return code[at] ?? ''; };
+
+  for (let i = 0, last = ''; i < code.length;) {
+    const c = code[i];
+    if (/\s/.test(c) || /^\/[/*]/.test(code.slice(i, i + 2))) { i = past(code, i); continue; }
+    const inBlock = !opened.length || opened.at(-1)!.bracket === '{', newLine = !code.slice(code.lastIndexOf('\n', i - 1) + 1, i).trim();
+    const starts = !/[\w$.]/.test(code[i - 1] ?? ''), ahead = code.slice(i, i + 200);
+    if (')]}'.includes(c)) {
+      const close = opened.pop()?.close;
+      // The end of a statement, unless something still follows
+      if (close) swap(i, i + 1, close.endsWith(')') && !'.),]?:&|+-*/%'.includes(next(i + 1) || ';') ? `${close};` : close);
+    } else if ('([{'.includes(c)) {
+      if (c === '[' && inBlock && newLine && /[\w$)\]}'"`]/.test(last)) swap(i, i, ';');
+      opened.push({ bracket: c });
+    } else {
+      let found: RegExpExecArray | null;
+      if (starts && (found = FOREVER.exec(ahead))) {
+        swap(i, i + found[0].length, 'for (;;) {');
+        opened.push({ bracket: '{' });
+        i += found[0].length; last = '{'; continue;
+      }
+      // Unless it was made with `let` before, and may be wanted afterwards
+      if (starts && (found = FOR.exec(ahead)) && !/^(const|let|var)$/.test(found[1]) && !new RegExp(`\\b(let|var)\\s+([\\w$]+\\s*,\\s*)*${found[1].replaceAll('$', '\\$')}(?![\\w$])`).test(code.slice(0, i))) {
+        swap(i, i + found[0].length, `${found[0]}const `);
+        opened.push({ bracket: '(' });
+        i += found[0].length; last = '('; continue;
+      }
+      if (starts && inBlock && newLine && (found = DEFINED.exec(ahead))) {
+        swap(i, i + found[0].length, `const ${found[1]} = (${found[2]}) =>`);
+        i += found[0].length; last = '='; continue;
+      }
+      if ((found = c === '.' ? DOT.exec(ahead) : starts && !/function\s+$/.test(code.slice(Math.max(0, i - 20), i)) ? WORD.exec(ahead) : null)) {
+        const open = i + found[0].length - 1, shut = close(code, open), body = shut < 0 ? null : /^\)[ \t]*\{/.exec(code.slice(shut, shut + 40));
+        const inside = code.slice(open + 1, shut), dot = c === '.', word = found[1];
+        const [, times = '', name = ''] = !dot && word !== 'cut' ? new RegExp(`^([\\s\\S]+),\\s*(${NAME})\\s*$`).exec(inside) ?? [] : [];
+        // `repeat(times = 2) {` is the start of a definition, not a use
+        if (body && (dot ? !inside.trim() || NAMES.test(inside) : (word !== 'sweep' || name) && !/^\s*[\w$]+\s*=[^=]/.test(inside))) {
+          const start = shut + body[0].length, end = close(code, start - 1), what = code.slice(start, end);
+          // A single sum is the answer. Anything longer has to say what it returns.
+          const answer = word === 'map' && end >= 0 && !/\b(return|const|let|if|for)\b|;/.test(what);
+          swap(open + 1, start, `${dot ? `(${inside})` : word === 'sweep' ? `${times}).each((${name})` : `${name ? times : inside}, (${name})`} => {${answer ? ' return (' : ''}`);
+          opened.push({ bracket: '{', close: answer ? ')})' : '})' });
+          i = start; last = '{'; continue;
+        }
+      }
     }
-    const word = /^(repeat|cut|sweep)[ \t]*\(/.exec(code.slice(i, i + 40));
-    if (!word || /[\w$.]$|function\s+$/.test(code.slice(Math.max(0, i - 20), i))) { i = past(code, i); continue; }
-    const open = i + word[0].length - 1, shut = close(code, open), body = shut < 0 ? null : /^\)[ \t]*\{/.exec(code.slice(shut, shut + 40));
-    if (!body) { i = open + 1; continue; }
-    const inside = code.slice(open + 1, shut), [, times, count] = (word[1] !== 'cut' && /^([\s\S]+),\s*([A-Za-z_$][\w$]*)\s*$/.exec(inside)) || [, inside, ''];
-    if (word[1] === 'sweep' && !count) { i = open + 1; continue; }
-    const start = shut + body[0].length;
-    out += `${code.slice(done, open + 1)}${times}${word[1] === 'sweep' ? ').forEach(' : ', '}(${count}) => {`;
-    done = i = start;
-    // A block that is not finished yet stays open, so that the mistake is still found
-    const end = close(code, start - 1);
-    if (end >= 0) ends.push(end);
+    // Whole words are passed at once
+    const whole = /^[\w$]+/.exec(ahead)?.[0].length ?? 0;
+    i = whole ? i + whole : past(code, i);
+    last = code[i - 1];
   }
   return out + code.slice(done);
 }

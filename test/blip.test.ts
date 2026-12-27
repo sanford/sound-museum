@@ -168,7 +168,6 @@ test('everything a sound can do works as shown', () => {
     assert.ok(seconds(example) > 0.1, example);
   }
   same('beep(300).repeat(3)', 'beep(300)\nbeep(300)\nbeep(300)');
-  same('beep(300).loop(2)', 'beep(300).repeat(2)');
   same('beep(300).then(zap()).then(rest(0.1))', 'beep(300)\nzap()\nrest(0.1)');
   assert.ok(Math.abs(seconds('zap(900, 200, 1).faster(4)') - 0.25) < 0.001);
   assert.ok(Math.abs(seconds('zap(900, 200, 1).slower()') - 2) < 0.001);
@@ -210,7 +209,6 @@ test('a sound with a name is quiet until it is used', () => {
 test('lists make sounds too', () => {
   same('[440, 550].map(beep)', 'beep(440)\nbeep(550)');
   same('sweep(200, 400, 3).map(hz => beep(hz, 0.1))', 'beep(200, 0.1)\nbeep(300, 0.1)\nbeep(400, 0.1)');
-  same('zap(900, 100).loop(3, (sound, i) => sound.faster(i + 1))', 'z = zap(900, 100)\nz\nz.faster(2)\nz.faster(3)');
 });
 
 test('mistakes with dots get help on the right line', () => {
@@ -220,7 +218,6 @@ test('mistakes with dots get help on the right line', () => {
   fails('repeat(3, beep())', /put a dot after it/, 1);
   fails('beep().then(3)', /then needs another sound/, 1);
   fails('beep().map(3)', /map needs to know/, 1);
-  fails('beep().loop(3, () => 4)', /gives back a sound/, 1);
   fails('beep().faster(0)', /faster is 0/, 1);
   for (const [typed, code] of [['laser.backwards', 'laser.backwards()'], ['laser.faster 2', 'laser.faster(2)'], ['beep(440).repeat 3 // three', 'beep(440).repeat(3) // three'], ['laser.steps', 'laser.steps'], ['laser.faster(2)', 'laser.faster(2)']]) assert.equal(asCode(typed), code);
 });
@@ -246,4 +243,27 @@ test('repeat and cut take a block', () => {
   fails('beep()\nrepeat(2) {\n  beep()', 'Something is not finished. Is a ) or a } missing?', 2);
   fails('beep()\nrepeat(3)', /repeat needs something to do/, 2);
   for (const [typed, made] of [['repeat 10', 'repeat(10) {'], ['REPEAT(10)', 'repeat(10) {'], ['  repeat 4 { // four', '  repeat(4) { // four'], ['repeat(4) {', 'repeat(4) {'], ['repeat(4, i) {', 'repeat(4, i) {']]) assert.equal(asCode(typed), made);
+});
+
+test('lists and math say things plainly', () => {
+  same('[440, 550].beep(0.1)', 'beep(440, 0.1)\nbeep(550, 0.1)');
+  same('sweep(200, 400, 3).beep(0.1).repeat(2)', '[200, 300, 400, 200, 300, 400].each(hz) { beep(hz, 0.1) }');
+  same("['C', 'E G'].play(0.1)", "play('C E G', 0.1)");
+  same('beep(300)\n[440, 550].beep()\n[300].beep()', '[300, 440, 550, 300].beep()');
+  same('laser = zap()\n[440].beep()\nlaser', 'beep(440)\nzap()');
+  same('repeat(2) {\n  beep()\n  [300].beep()\n}', '[440, 300, 440, 300].beep()');
+  same('[200, 300].each(hz, i) { beep(hz, 0.1 + i) }', 'beep(200, 0.1)\nbeep(300, 1.1)');
+  same('[200, 300].map(hz) { hz * 2 }.beep()', '[400, 600].beep()');
+  same('high = [200, 300].map(hz) {\n  hz * 2 // an octave\n}\nhigh.beep()', '[400, 600].beep()');
+  same('[1, 2].map(n) {\n  const hz = n * 100\n  return hz\n}\n  .beep()', '[100, 200].beep()');
+  same('beep().map(level) { 128 + (level - 128) / 2 }.repeat(2)', 'beep().quieter().repeat(2)');
+  same('n = 0\nforever {\n  beep()\n  n = n + 1\n  if (n === 3) break\n}', 'beep().repeat(3)');
+  assert.ok(run('forever { beep() }').stream.truncated);
+  assert.deepEqual(run('shape(x) = sin(x) * sin(3 * x)\ntone(shape, { hz: 110 })').stream.values, run('tone(x => sin(x) * sin(3 * x), { hz: 110 })').stream.values);
+  same('low(hz) = hz / 2\nboth(a, b) = {\n  beep(a)\n  beep(b)\n}\nboth(low(800), 300)', '[400, 300].beep()');
+  for (const code of ['x = a[0]\ny = [\n  [1],\n  [2]\n]', 'list.map(x => x * 2)', 'list.map(double)', 'if (beep(1) == 2) { }', 'a.each(go)', 'const forever = 1', 'foo(1)\n(2)', "'forever {'", 'x = {\n  a: 1\n}']) assert.equal(blocks(code), code);
+  for (const { code } of [...SIMPLE, ...CHANGES]) assert.ok(!/=>|\bfor\b/.test(code), code);
+  fails('repeat(3) {\n  break\n}', /only work inside forever/, 1);
+  fails('[1, 2].bep()', 'Nothing here can do “.bep”. Did you mean .beep?', 1);
+  for (const [typed, made] of [['[440, 550].beep 0.1', '[440, 550].beep(0.1)'], ['notes.beep', 'notes.beep()'], ['FOREVER', 'forever {']]) assert.equal(asCode(typed), made);
 });

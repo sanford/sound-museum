@@ -71,7 +71,7 @@ const hold = ${slider('Time per step', p.hold, 32, 4096)}
 for (let delay = start; delay < 256; delay += step) {
   let left = hold - 1
   let high = true
-  for (;;) {
+  forever {
     put(high ? 159 : 96, high ? 6 : 5)
     if (left <= delay) { wait(18 * left - (high ? 11 : 10)); break }
     wait(18 * delay + (high ? 0 : 4))
@@ -111,13 +111,13 @@ ${list('delays', p.pattern)}
 ${list('counts', p.pattern.map((_, i) => p.counts[i] ?? 1))}
 const level = ${slider('Level', p.level, 1, 255)}
 
-delays.forEach((delay, i) => {
+delays.each(delay, i) {
   repeat(counts[i]) {
     put(level, 9 + 49 * (delay || 256))
     put(0, 17 + 49 * (delay || 256))
   }
   wait(52)
-})
+}
 `);
 }
 
@@ -290,7 +290,7 @@ function send() {
 function play(volume, change2) {
   let drawn = 0
   wait(32)
-  for (;;) {
+  forever {
     wait(44)
     send()
 

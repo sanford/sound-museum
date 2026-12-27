@@ -46,7 +46,7 @@ let level = low
 let step = 1
 cut(seconds * 60.096) {
   put(level, half)
-  for (;;) {
+  forever {
     put(255 - level, half)
     put(level, 6)
     level += step
@@ -75,9 +75,9 @@ const levels = [${p.pattern.join(', ')}]
 const flips = ${slider('Flips', p.flips, 1, 255)}
 
 ${TICKS}
-levels.forEach((level, n) => {
+levels.each(level, n) {
   put(level, 3)
-  for (let i = 0; i < flips; i++) {
+  repeat(flips) {
     for (let left = roll() || 256; left > 0; left--) {
       roll()
       roll()
@@ -90,7 +90,7 @@ levels.forEach((level, n) => {
     put(level, 8)
   }
   wait(${p.rounds ? 'n % 3 === 2 ? 36 : 31' : '21'})
-})
+}
 `);
 }
 
@@ -184,7 +184,7 @@ function* shape() {
   yield* setTo(2, strength)
   yield* churn(ceil(rounds / 2))
   if (rounds > 1) yield* churn(floor(rounds / 2))
-  for (;;) yield
+  forever { yield }
 }
 
 delay = start
@@ -224,7 +224,7 @@ function* shape() {
   yield* setTo(4, 32)
   yield* setTo(4, 5)
   // ...then heave all of it down and up. Going past the edge wraps around, which makes it rasp
-  for (;;) {
+  forever {
     yield* mix([-heave, 0, 0, 0, 0, 0, 0, 0], passes)
     yield* mix([heave, 0, 0, 0, 0, 0, 0, 0], passes)
     yield* pause(3)

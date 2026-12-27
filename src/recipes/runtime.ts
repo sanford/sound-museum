@@ -58,13 +58,16 @@ export const WORDS: [example: string, meaning: string][] = [
   ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
   ['shift(delays, amount, saved)', 'Add an amount to every delay, dropping any that leave the range 1 to 255. It takes time, as it did on the original CPU; `saved` takes some ticks off.'],
   ['wrap(n)', 'Keep a number between 0 and 255 by wrapping around.'],
-  ['sine, square, saw, pulse(width)', 'Ready-made shapes. Any formula works too: x => sin(x) * sin(3 * x)'],
+  ['sine, square, saw, pulse(width)', 'Ready-made shapes. Any formula of your own works too.'],
   ['table(shape, size)', 'Turn a formula into a list of numbers.'],
   ['repeat(times) { ... }', 'Do something a number of times.'],
   ['repeat(times, i) { ... }', 'The same, and count as you go: `i` is 0, then 1, 2 and so on.'],
   ['sweep(from, to, steps, name) { ... }', 'Go from one number to another in even steps, doing something with each. The number goes by the name you give it.'],
   ['sweep(from, to, steps)', 'The same numbers, as a list.'],
-  ['for (name of list) { ... }', 'Do something with each thing in a list, such as `[98, 87, 82]`.'],
+  ['list.each(name) { ... }', 'Do something with each thing in a list, such as `[98, 87, 82].each(hz) { beep(hz) }`. For just one word, `[98, 87, 82].beep()` is enough.'],
+  ['list.map(name) { ... }', 'Make a new list, by doing some math with each number in the old one.'],
+  ['forever { ... }', 'Do something again and again. `break` gets out.'],
+  ['name(x) = ...', 'Teach it some math of your own, such as `shape(x) = sin(x) * sin(3 * x)`.'],
   ['sound([[level, ticks], ...])', 'Make a sound from a list of levels and how long each lasts. It can do everything `beep` can: `.repeat(3)`, `.backwards()` and so on.'],
   ['slider(label, value, min, max, step)', 'A number you can change with a slider.'],
   ['seed(n)', 'Restart the random numbers from n.'],
@@ -168,22 +171,23 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
     return new Sound(from);
   }
   const simple = new Set<unknown>();
+  /** Give every list something it can do. Programs run in a worker of their own, so nothing else is touched. */
+  const inLists = (name: string, value: (this: unknown[], ...a: never[]) => unknown) => Object.defineProperty(Array.prototype, name, { value, configurable: true, writable: true });
+  inLists('each', function (this: unknown[], act: (v: unknown, i: number) => void) {
+    if (typeof act !== 'function') throw new RecipeError('each needs something to do: [440, 550].each(hz) { beep(hz) }');
+    for (let i = 0; i < this.length; i++) act(this[i], i);
+  });
 
   const words = {
     sound,
-    $teach(changes: Record<string, (this: Sound, by?: unknown, how?: unknown) => Sound>) {
+    $teach(changes: Record<string, (this: Sound, by?: unknown) => Sound>) {
       for (const [name, change] of Object.entries(changes)) {
-        Object.defineProperty(Sound.prototype, name, { value(this: Sound, by?: unknown, how?: unknown) {
+        Object.defineProperty(Sound.prototype, name, { value(this: Sound, by?: unknown) {
           if (name === 'then') { if (!(by instanceof Sound)) throw new RecipeError('then needs another sound: beep(660).then(beep(520))'); }
-          else if (name === 'repeat' || name === 'loop') number(by ?? 2, name, 0, 10000);
-          else if (name === 'map') { if (typeof by !== 'function') throw new RecipeError('map needs to know how to change a level: beep(440).map((level) => level / 2)'); }
+          else if (name === 'repeat') number(by ?? 2, name, 0, 10000);
+          else if (name === 'map') { if (typeof by !== 'function') throw new RecipeError('map needs to know how to change a level: beep(440).map(level) { level / 2 }'); }
           else if (/er$/.test(name)) number(by ?? 2, name, 0.001, 1000);
           if (name === 'map') loud = true;
-          if (name === 'loop' && how !== undefined) return change.call(this, by, (...a: unknown[]) => {
-            const next = typeof how === 'function' ? how(...a) : undefined;
-            if (!(next instanceof Sound)) throw new RecipeError('loop needs a change that gives back a sound: loop(3, (sound, i) => sound.faster(i + 1))');
-            return next;
-          });
           return change.call(this, by);
         } });
       }
@@ -194,6 +198,8 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
         if (a.length === 3 && Array.isArray(a[2])) a.length = 1;
         const from = mark(); make(...a); return new Sound(from); };
       simple.add(word);
+      // [440, 550].beep(0.1) does it with each thing in the list
+      inLists(make.name, function (this: unknown[], ...rest: unknown[]) { const from = mark(); for (const v of this) word(v, ...rest); return new Sound(from); });
       return word;
     },
     /** A sound that is only given a name is not heard yet. */
@@ -367,7 +373,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
     // eslint-disable-next-line no-new-func -- running the visitor's own recipe is the point; the page does it in a worker
     new Function(...Object.keys(words), `"use strict";${SIMPLE_CODE}\n{ ${named(code, line)}\n}`)(...Object.values(words));
   } catch (error) {
-    if (error !== TIME_UP) throw withLine(error, code, [...Object.keys(words), ...[...SIMPLE, ...CHANGES].map((w) => w.name)]);
+    if (error !== TIME_UP) throw withLine(error, code, [...Object.keys(words), ...[...SIMPLE, ...CHANGES].map((w) => w.name), 'each', 'forever']);
     truncated = true;
   }
   const stream = dac.finish(truncated);
