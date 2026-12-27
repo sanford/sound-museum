@@ -58,7 +58,7 @@ export const explainBellow: Explain<BellowParams> = (p, clock) => ({
   steps: [
     { title: 'Start with a rough wave', text: `The program stacks a few simple up-and-down patterns into one lopsided wave. It plays ${hz(clock / (96 * p.delay))}, slow enough to sound like a growl.`, picture: { close: 96 * p.delay * 3 }, render: play(renderBellow, { ...p, slide: 0, heave: 0 }) },
     { title: 'Open the throat', text: 'Slide the pitch up, then let it fall back. Almost every animal that roars does this, and so do you when you yell.', picture: 'whole', render: play(renderBellow, { ...p, heave: 0 }) },
-    { title: 'Heave!', text: `Move the whole wave up a bit at a time, then back down, ${count(p.passes)} pushes each way. When a number goes past the top it rolls around to the bottom, which tears the wave open. That is where the rasp comes from.`, picture: 'whole', render: play(renderBellow, p) },
+    { title: 'Heave!', text: `Move the whole wave up a bit at a time, then back down, ${count(p.passes)} pushes each way. When a number goes past 255, the biggest there is, it rolls around to 0, which tears the wave open. That is where the rasp comes from.`, picture: 'whole', render: play(renderBellow, p) },
   ],
   tries: [
     { text: 'Roar for longer. Raise “Slide length” to 50, and bring “Slide” down to 200.', set: { width: p.width === 50 ? 40 : 50, slide: 200 } },

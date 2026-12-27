@@ -61,7 +61,7 @@ function shape(wave: number[]): { name: string; looks: string; sounds: string } 
 
 /** True if taking this many sixteenths away sends some of the numbers below zero. */
 const wraps = (wave: number[], sixteenths: number) => wave.some((v) => v - sixteenths * (v >> 4) < 0);
-const ROLL = 'Some numbers drop below zero, but the little computer that makes the game’s sounds can’t count below zero. They roll around to the top instead, like a clock hand passing twelve, so the smooth shape shatters into something rougher.';
+const ROLL = 'The little computer that makes the game’s sounds only has the numbers 0 to 255. Take 1 away from 0 and it rolls around to 255, like a clock hand passing twelve. So any number shaved past 0 jumps up to the top, and the smooth shape shatters into something rougher.';
 
 const SHAPING = 'Today this is called waveshaping: put every number in a wave through the same rule, and out comes a new shape with a new sound. This is a very simple kind. Guitar distortion pedals and synthesizers do it too, with other rules.';
 
