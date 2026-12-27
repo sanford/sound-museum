@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bitsPerSecond, encode, pack, SpeechChip, unpack, VOLUME } from '../src/engines/cvsd.ts';
+import { robotVoice, resample } from '../src/lib/voice.ts';
+import { runRecipe } from '../src/recipes/runtime.ts';
+import { SPEECH_RECIPE } from '../src/recipes/speech.ts';
+
+const CLOCK = 3579545 / 4;
+const rate = bitsPerSecond(CLOCK);
+const voice = resample(robotVoice(48000), 48000, rate);
+
+test('the decoder on the speech page does exactly what the chip does', () => {
+  let state = 1;
+  const wild = Uint8Array.from({ length: 20000 }, (_, i) => { state = (state * 16807) % 2147483647; return i % 4000 < 2000 ? state & 1 : Number(i % 60 < 30); });
+  for (const bits of [encode(voice), wild]) {
+    const chip = new SpeechChip();
+    const { stream } = runRecipe(SPEECH_RECIPE, 40 * CLOCK, CLOCK, bits);
+    assert.deepEqual(stream.values, Array.from(bits, (b) => 128 + chip.step(b) / 4));
+    assert.ok(Math.abs(stream.length / CLOCK - bits.length / rate) < 0.001);
+  }
+});
+
+test('a voice survives the trip through single bits', () => {
+  const chip = new SpeechChip();
+  let error = 0, power = 0;
+  encode(voice).forEach((b, i) => { error += (chip.step(b) / 384 / VOLUME - voice[i]) ** 2; power += voice[i] ** 2; });
+  assert.ok(10 * Math.log10(power / error) > 6, `${10 * Math.log10(power / error)} dB`);
+});
+
+test('bits pack into bytes and back', () => {
+  const bits = encode(voice).slice(0, 800);
+  assert.deepEqual(unpack(pack(bits)), bits);
+});

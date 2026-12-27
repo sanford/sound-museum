@@ -1,6 +1,6 @@
 import type { RecipeResult } from './runtime.ts';
 
-export interface RecipeRequest { code: string; maxCycles: number; clock: number }
+export interface RecipeRequest { code: string; maxCycles: number; clock: number; /** A recording, as single bits, for speech recipes. */ bits?: Uint8Array }
 export type RecipeReply = { result: RecipeResult; error?: undefined } | { error: string; line?: number };
 
 const TIMEOUT_MS = 5000;

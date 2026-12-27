@@ -11,6 +11,7 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/engines/`: synthesis routines, with no browser code
 - `src/recipes/`: the small sound language behind the editable recipes
 - `src/exhibits/`: the settings and notes for each game
+- `speech/`, `src/speech.ts`: record a voice and hear it through a 1980s speech chip
 - `src/lib/audio.ts`: DAC output to audio, and `.wav` export
 
 No ROMs belong in this repo. The pictures in the game folders under `public` are screenshots of the games; the scripts that take them, `tools/*-shots.sh`, are in the internal repo.

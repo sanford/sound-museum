@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make a chip talk - Digital Sound Museum</title>
+  <meta name="description" content="Record your voice and hear it through a 1980s speech chip, one bit at a time.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Digital Sound Museum">
+  <meta property="og:title" content="Make a chip talk">
+  <meta property="og:description" content="Record your voice and hear it through a 1980s speech chip, one bit at a time.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff5000'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="speech">
+  <header>
+    <a class="museum" href="../" title="Museum home"><svg class="mark" viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital<br>Sound<br>Museum</span></a>
+    <h1>Make a chip talk</h1>
+    <p id="credit">HC-55516 speech chip</p>
+  </header>
+  <main>
+    <section class="exhibit" aria-labelledby="record-title">
+      <div class="about"><h2 id="record-title">One bit at a time</h2>
+        <p>Early talking arcade games such as Sinistar had no room for ordinary recordings. Their speech chip stores a voice as single bits, and each one only says “go up a little” or “go down a little”. Record something, and hear what the chip makes of it.</p>
+      </div>
+      <div class="transport">
+        <button id="record" class="primary">Record</button>
+        <button id="choose">Choose a sound file</button><input type="file" id="file" accept="audio/*" hidden>
+        <button id="robot">Use our robot voice</button>
+        <span id="source" role="status"></span>
+      </div>
+      <p class="hint">Up to 8 seconds. Your recording stays in this browser and is never uploaded.</p>
+      <div class="pair">
+        <div><h3>Your sound</h3><canvas id="before" class="wave" aria-label="Waveform of the original sound"></canvas><button id="play-before">Play the original</button></div>
+        <div><h3>What the chip says</h3><canvas id="after" class="wave" aria-label="Waveform from the chip"></canvas><button id="play-after" class="primary">Play the chip</button></div>
+      </div>
+      <div>
+        <h3>The bits</h3>
+        <canvas id="bits" aria-label="Close-up of the bits and the wave they draw"></canvas>
+        <label class="row" for="where">Look closer <input type="range" id="where" min="0" max="1000" value="250"></label>
+        <p id="size" class="hint"></p>
+      </div>
+      <div class="controls">
+        <fieldset class="wide"><legend>The decoder</legend>
+          <label for="code" class="hint">This is everything the chip does. Edit the code and the voice changes.</label>
+          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="code-error"></textarea>
+          <p id="code-error" role="alert"></p>
+        </fieldset>
+      </div>
+      <div class="actions">
+        <button id="reset">Reset the decoder</button>
+        <button id="save-bits">Download the bits</button>
+        <button id="save">Download .wav</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/src/speech.ts"></script>
+</body>
+</html>

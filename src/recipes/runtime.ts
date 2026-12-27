@@ -36,6 +36,7 @@ export const WORDS: [example: string, meaning: string][] = [
   ['tone(shape, { hz, cycles })', 'Generate a wave from a formula. Each tone carries on exactly where the last one ended.'],
   ['tone(shape, { delay, size, cycles })', 'The same, at the pitch `samples` would give a list of that size.'],
   ['put(level, ticks)', 'Set the output to a level from 0 to 255, then wait. The sound CPU ticks 895 times a millisecond.'],
+  ['analog(level, ticks)', 'The same, but the level can have a fraction.'],
   ['wait(ticks)', 'Wait without changing the output.'],
   ['output()', 'The level being sent right now, from 0 to 255.'],
   ['bit()', 'A random 0 or 1. Many recipes make their own, to show how the original did it.'],
@@ -58,7 +59,7 @@ function number(value: unknown, name: string, min: number, max: number): number 
   return value;
 }
 
-export function runRecipe(code: string, maxCycles: number, clock: number): RecipeResult {
+export function runRecipe(code: string, maxCycles: number, clock: number, bits: ArrayLike<number> = []): RecipeResult {
   const dac = new Dac();
   let random = new ShiftRegister(POWER_ON_SEED);
   const sliders: RecipeSlider[] = [];
@@ -144,6 +145,13 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       dac.t += number(ticks, 'The wait', 0, 1e9);
       checkTime();
     },
+    analog(level: number, ticks = 0) {
+      starts('put');
+      dac.write(Math.max(0, Math.min(255, number(level, 'The level', -Infinity, Infinity))));
+      dac.t += number(ticks, 'The wait', 0, 1e9);
+      checkTime();
+    },
+    bits,
     wait(ticks: number) {
       dac.t += number(ticks, 'wait', 0, 1e9);
       checkTime();
