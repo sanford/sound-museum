@@ -190,7 +190,7 @@ for (const game of new Set(loadable.map((d) => d.game))) {
 picker.onchange = () => { if (picker.value) { player.stop(); load(loadable[+picker.value]); } picker.value = ''; };
 
 // Buttons leave the cursor where it is
-for (const button of document.querySelectorAll('#taps button, #simple button, .actions button, #run, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
+for (const button of document.querySelectorAll('#taps button, #simple button, .actions button, #run, #new, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
 $('run').onclick = () => void play();
 $('new').onclick = clear;
 $('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say('READY.'); void perform({ quiet: true }); };
