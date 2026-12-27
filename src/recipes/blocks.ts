@@ -33,7 +33,7 @@ const NAMES = new RegExp(`^[\\s\\[]*${NAME}[\\s\\]]*(,[\\s\\[]*${NAME}[\\s\\]]*)
  *   repeat(10, i) { beep(i) }             is   repeat(10, (i) => { beep(i) });
  *   sweep(200, 900, 5, hz) { beep(hz) }   is   sweep(200, 900, 5).each((hz) => { beep(hz) });
  *   list.each(hz) { beep(hz) }            is   list.each((hz) => { beep(hz) });
- *   list.map(hz) { hz * 2 }               is   list.map((hz) => { return ( hz * 2 ) });
+ *   list.map(hz) { hz * 2 }               is   list.map((hz) => hz * 2);
  *   forever { beep() }                    is   for (;;) { beep() }
  *   for (hz of list) { beep(hz) }         is   for (const hz of list) { beep(hz) }     if hz is a new name
  *   shape(x) = sin(x)                     is   const shape = (x) => sin(x)
@@ -56,7 +56,7 @@ export function blocks(code: string): string {
     if (')]}'.includes(c)) {
       const close = opened.pop()?.close;
       // The end of a statement, unless something still follows
-      if (close) swap(i, i + 1, close.endsWith(')') && !'.),]?:&|+-*/%'.includes(next(i + 1) || ';') ? `${close};` : close);
+      if (close) swap(close === ')' ? code.slice(0, i).trimEnd().length : i, i + 1, close.endsWith(')') && !'.),]?:&|+-*/%'.includes(next(i + 1) || ';') ? `${close};` : close);
     } else if ('([{'.includes(c)) {
       if (c === '[' && inBlock && newLine && /[\w$)\]}'"`]/.test(last)) swap(i, i, ';');
       opened.push({ bracket: c });
@@ -86,8 +86,12 @@ export function blocks(code: string): string {
           const start = shut + body[0].length, end = close(code, start - 1), what = code.slice(start, end);
           // A single sum is the answer. Anything longer has to say what it returns.
           const answer = word === 'map' && end >= 0 && !/\b(return|const|let|if|for)\b|;/.test(what);
-          swap(open + 1, start, `${dot ? `(${inside})` : word === 'sweep' ? `${times}).each((${name})` : `${name ? times : inside}, (${name})`} => {${answer ? ' return (' : ''}`);
-          opened.push({ bracket: '{', close: answer ? ')})' : '})' });
+          // On one line it needs no brackets, unless JavaScript would take it for something else
+          let flat = what;
+          for (let was = ''; was !== flat;) { was = flat; flat = flat.replace(/\([^()[\]{}]*\)|\[[^()[\]{}]*\]/g, '_'); }
+          const short = answer && what.trim() && !/[\n,{'"`]|\/\//.test(flat) ? what.length - what.trimStart().length : -1;
+          swap(open + 1, start + Math.max(0, short), `${dot ? `(${inside})` : word === 'sweep' ? `${times}).each((${name})` : `${name ? times : inside}, (${name})`} => ${short >= 0 ? '' : answer ? '(' : '{'}`);
+          opened.push({ bracket: '{', close: short >= 0 ? ')' : answer ? '))' : '})' });
           i = start; last = '{'; continue;
         }
       }

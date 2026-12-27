@@ -5,6 +5,7 @@ import { emacs } from '../src/lib/emacs.ts';
 import { asCode, command } from '../src/lib/typed.ts';
 import { LISTINGS, program } from '../src/listings.ts';
 import { blocks } from '../src/recipes/blocks.ts';
+import { asJavaScript } from '../src/recipes/names.ts';
 import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
 import { CHANGES, SIMPLE } from '../src/recipes/simple.ts';
 import { statements } from '../src/recipes/statements.ts';
@@ -266,4 +267,23 @@ test('lists and math say things plainly', () => {
   fails('repeat(3) {\n  break\n}', /only work inside forever/, 1);
   fails('[1, 2].bep()', 'Nothing here can do “.bep”. Did you mean .beep?', 1);
   for (const [typed, made] of [['[440, 550].beep 0.1', '[440, 550].beep(0.1)'], ['notes.beep', 'notes.beep()'], ['FOREVER', 'forever {']]) assert.equal(asCode(typed), made);
+});
+
+test('every program can be shown as JavaScript that makes the same sound', () => {
+  const plays = (code: string) => { const { times, values, length } = run(code).stream; return { times, values, length }; };
+  for (const [code, js] of [
+    ['repeat(5, i) {\n  beep(i * 100 + 100)\n}', 'repeat(5, (i) => {\n  beep(i * 100 + 100)\n});'],
+    ['laser = zap(900, 100)\nlaser\nlaser.backwards()', 'let laser = zap(900, 100)\nlaser.play()\nlaser.backwards()'],
+    ['shape(x) = sin(x)\nlist = [100, 200].map(hz) { hz * 2 }\nlist.beep()', 'const shape = (x) => sin(x)\nlet list = [100, 200].map((hz) => hz * 2);\nlist.beep()'],
+    ['beep\n[300].beep()', 'beep()\n;[300].beep()'], ['beep(440)', 'beep(440)'],
+    ['a = [1].map(x) { max(x, 200) }.map(x) { [x, 1] }', 'let a = [1].map((x) => max(x, 200)).map((x) => [x, 1]);'],
+  ]) { assert.equal(asJavaScript(code), js); assert.deepEqual(plays(js), plays(code)); }
+  const programs = [...LISTINGS.map(program), ...disk.flatMap(({ sound }) => sound.recipes(sound.params).map((r) => r.code))];
+  for (const code of programs) {
+    const js = asJavaScript(code);
+    assert.doesNotThrow(() => new Function(`"use strict"; { ${js}\n}`), code);
+    assert.equal(js.split('\n').length, code.split('\n').length);
+    assert.equal(asJavaScript(js), js, 'JavaScript stays as it is');
+    if (!code.includes('bits')) assert.deepEqual(plays(js), plays(code), code);
+  }
 });

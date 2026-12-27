@@ -1,4 +1,5 @@
 import { emacs } from './emacs.ts';
+import { asJavaScript } from '../recipes/names.ts';
 import { asCode, command, type Command } from './typed.ts';
 
 export const isMac = /Mac/.test(navigator.platform);
@@ -24,10 +25,11 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
   host.classList.add('computer');
   host.classList.toggle('embedded', embedded);
   // Within a page there is nothing below the program. The line above it says READY. until there is something else to say
+  const swap = '<button class="swap" aria-pressed="false">Show as JavaScript</button>';
   const go = '<button class="go run">Run</button>';
   const says = `<p class="says"><span class="message" role="status"></span> <button class="show-line" hidden></button></p>`;
-  const paper = `<div class="paper"><textarea spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea><i class="cursor" aria-hidden="true"></i>${embedded ? go : ''}</div>`;
-  host.innerHTML = `<p class="boot"><span>BLIP-64 V1${embedded ? '' : '<br>READY.'}</span> <span class="corner"></span></p>${embedded ? says + paper : `${paper}
+  const paper = `<div class="paper"><textarea spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea><i class="cursor" aria-hidden="true"></i><pre class="translated" tabindex="0" aria-label="The program as JavaScript" hidden></pre>${embedded ? go : ''}</div>`;
+  host.innerHTML = `<p class="boot"><span>BLIP-64 V1${embedded ? '' : '<br>READY.'}</span> <span><span class="corner"></span>${embedded ? '' : `<br>${swap}`}</span></p>${embedded ? `<div class="top-row">${says}${swap}</div>${paper}` : `${paper}
     <div class="foot-row"><div class="says-row">${says}<div class="keys">${go}</div></div></div>`}`;
   const find = <T extends Element>(selector: string) => host.querySelector(selector) as T;
   const box = find<HTMLTextAreaElement>('textarea');
@@ -37,6 +39,35 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
   find<HTMLButtonElement>('.run').onclick = run;
   // Buttons leave the cursor where it is
   host.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('button')) e.preventDefault(); });
+
+  // ---- the program as JavaScript
+
+  const swapper = find<HTMLButtonElement>('.swap'), translated = find<HTMLElement>('.translated');
+  /** Fill the screen with the JavaScript. The lines that are different stand out. */
+  function translate() {
+    const mine = box.value.split('\n');
+    translated.replaceChildren(...asJavaScript(box.value).split('\n').map((line, i) => {
+      const span = document.createElement('span');
+      span.textContent = `${line}\n`;
+      span.classList.toggle('new', line !== mine[i]);
+      return span;
+    }));
+  }
+  function showJavaScript(on: boolean) {
+    if (on === !translated.hidden) return;
+    translated.hidden = !on;
+    find('.paper').classList.toggle('swapped', on);
+    swapper.ariaPressed = String(on);
+    swapper.textContent = on ? 'Back to BLIP-64' : 'Show as JavaScript';
+    if (on) { translate(); translated.scrollTop = box.scrollTop; }
+    else { box.scrollTop = translated.scrollTop; blink(); }
+  }
+  swapper.onclick = () => {
+    const on = !!translated.hidden;
+    if (on && asJavaScript(box.value) === box.value) { say(box.value.trim() ? 'This program is already plain JavaScript.' : ''); return; }
+    showJavaScript(on);
+    say(on ? 'The bright lines changed.' : '');
+  };
 
   // ---- where things are
 
@@ -86,6 +117,7 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
   /** Put text into the program. While the visitor is typing, their own Undo can take it back. */
   let mine = false;
   function write(text: string, from: number, to: number) {
+    showJavaScript(false);
     box.setSelectionRange(from, to);
     mine = true;
     if (document.activeElement !== box || !document.execCommand(text ? 'insertText' : 'delete', false, text)) box.setRangeText(text, from, to, 'end');
@@ -100,6 +132,7 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
 
   /** Put another program on the screen, and show its top. */
   function show(code: string) {
+    showJavaScript(false);
     box.value = code;
     box.setSelectionRange(0, 0);
     box.scrollTop = 0;
@@ -112,6 +145,7 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
     box.value = code;
     box.setSelectionRange(at, at);
     box.scrollTop = top;
+    if (!translated.hidden) translate();
     blink();
   }
 
@@ -123,6 +157,7 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
     show.hidden = !line;
     show.textContent = `Show line ${line}`;
     show.onclick = () => {
+      showJavaScript(false);
       const lines = box.value.split('\n'), from = lines.slice(0, line! - 1).join('\n').length + (line! > 1 ? 1 : 0);
       box.focus();
       box.setSelectionRange(from, from + (lines[line! - 1] ?? '').length);
