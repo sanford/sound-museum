@@ -4,8 +4,9 @@ import type { DacStream } from '../engines/types.ts';
  * Turn DAC writes into audio. Each output sample is the average DAC level over its time
  * slot, which tames aliasing. A gentle high-pass then removes the DC offset (the job of the
  * coupling capacitor in a real amplifier), and the result is normalized to just under full scale.
+ * To compare the loudness of several sounds, give them all the same `peak` as the level to call full.
  */
-export function streamToAudio(s: DacStream, clock: number, rate: number): Float32Array<ArrayBuffer> {
+export function streamToAudio(s: DacStream, clock: number, rate: number, peak = 0): Float32Array<ArrayBuffer> {
   if (!s.times.length) return new Float32Array(1);
   const start = s.times[0];
   const step = clock / rate;
@@ -14,7 +15,6 @@ export function streamToAudio(s: DacStream, clock: number, rate: number): Float3
   let next = 0;
   let level = s.values[0];
   let dc = level;
-  let peak = 0;
   for (let i = 0; i < out.length; i++) {
     let t = start + i * step;
     const slotEnd = t + step;
@@ -31,9 +31,27 @@ export function streamToAudio(s: DacStream, clock: number, rate: number): Float3
   }
   const fade = Math.round(rate * 0.01);
   for (let i = 0; i < fade && i < out.length; i++) out[out.length - 1 - i] *= i / fade;
-  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  if (!peak) for (const v of out) peak = Math.max(peak, Math.abs(v));
   if (peak) for (let i = 0; i < out.length; i++) out[i] *= 0.95 / peak;
   return out;
+}
+
+/** The highest level a sound reaches, on the scale `streamToAudio` takes as its `peak`. */
+export function peakOf(s: DacStream, clock: number, rate: number): number {
+  return streamToAudio(s, clock, rate, 0.95).reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+}
+
+/**
+ * The next moment at which the wave crosses zero on its way up, or -1 if there is none within `within` samples.
+ * Two waves joined at such moments run on from each other without a click.
+ */
+export function nextRise(audio: Float32Array, from: number, within = Infinity): number {
+  const end = Math.min(audio.length, from + within);
+  for (let i = Math.max(1, Math.ceil(from) + 1); i < end; i++) {
+    const a = audio[i - 1], b = audio[i];
+    if (a < 0 && b >= 0) return i - 1 + a / (a - b);
+  }
+  return -1;
 }
 
 /** 16-bit mono PCM. */

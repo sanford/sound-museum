@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exhibits } from '../src/exhibits/index.ts';
 import { seconds, sixteenths, movement } from '../src/analysis/kit.ts';
-import { streamToAudio } from '../src/lib/audio.ts';
+import { nextRise, peakOf, streamToAudio } from '../src/lib/audio.ts';
 import { robotVoice } from '../src/lib/voice.ts';
 import type { DacStream } from '../src/engines/types.ts';
 
@@ -136,4 +136,43 @@ test('shaving Start by hand gives the very waves the sound plays', () => {
   assert.ok(same(dial!.at(0).render(start.clock, start.clock), dial!.at(256).render(start.clock, start.clock)), 'the wave comes back whole');
   // The program shaves the wave once before it plays it at all
   for (const n of [1, 2, 16, 17, 18, 100, 256]) assert.deepEqual(dial!.at(n).render(start.clock, start.clock).values.slice(0, 72), values.slice((n - 1) * 72, n * 72), `after ${n}`);
+});
+
+test('moving a slider joins one steady wave to the next without a click', () => {
+  const RATE = 48000;
+  const step = (a: Float32Array | number[]) => { let most = 0; for (let i = 1; i < a.length; i++) most = Math.max(most, Math.abs(a[i] - a[i - 1])); return most; };
+  const start = sounds.find((s) => s.id === 'defender Start')!;
+  const { dial } = start.engine.explain(start.params, start.clock).steps[2];
+  const heard = (n: number) => streamToAudio(dial!.at(n).render(start.clock, start.clock), start.clock, RATE, 255);
+  for (let n = 0; n < 12; n++) {
+    const a = heard(n), b = heard(n + 1);
+    const cut = Math.floor(nextRise(a, 9000 + n * 37)), join = Math.floor(nextRise(b, 4800));
+    const joined = [...a.slice(cut - 2000, cut), ...b.slice(join, join + 2000)];
+    assert.ok(step(joined) <= Math.max(step(a.slice(4800, 30000)), step(b.slice(4800, 30000))) * 1.5, `${n}: a jump of ${step(joined)}`);
+  }
+  assert.equal(nextRise(new Float32Array(100), 0), -1);
+});
+
+test('shaving slivers off really is quieter', () => {
+  const start = sounds.find((s) => s.id === 'defender Start')!;
+  const { steps } = start.engine.explain(start.params, start.clock);
+  const { dial, before } = steps[2];
+  const full = peakOf(before!(start.clock, start.clock), start.clock, 48000);
+  const loud = [0, 4, 8, 12, 15].map((n) => {
+    const a = streamToAudio(dial!.at(n).render(start.clock, start.clock), start.clock, 48000, full).slice(10000, 20000);
+    return Math.sqrt(a.reduce((sum, v) => sum + v * v, 0) / a.length);
+  });
+  for (let i = 1; i < loud.length; i++) assert.ok(loud[i] < loud[i - 1] * 0.85, loud.join(' '));
+});
+
+test('waveshaping is named wherever a wave is broken, and only once', () => {
+  let named = 0;
+  for (const { id, engine, params, clock } of sounds) {
+    const texts = engine.explain(params, clock).steps.map((s) => s.text);
+    const times = texts.filter((t) => t.includes('waveshaping')).length;
+    assert.ok(times <= 1, id);
+    if (texts.some((t) => t.includes('clock hand'))) assert.equal(times, 1, id);
+    named += times;
+  }
+  assert.ok(named > 5, `${named}`);
 });

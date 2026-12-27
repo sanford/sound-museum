@@ -33,8 +33,9 @@
           <canvas id="scope" tabindex="0" role="button" aria-label="Waveform. Enter plays or stops. Plus and minus zoom, and the arrow keys move along." title="Click to play or stop"></canvas>
           <p id="status" role="status"></p>
           <div class="look" role="group" aria-label="Look closer">
-            <span class="zoom"><button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button></span>
+            <span class="zoom"><button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><input type="range" id="zoom" min="0" max="1000" value="0" aria-label="Zoom"><button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button></span>
             <label>Speed <select id="speed"></select></label>
+            <label><input type="checkbox" id="full" disabled> Full wave</label>
             <label><input type="checkbox" id="pitch"> Show pitch</label>
             <span id="look-note" role="status"></span>
           </div>
@@ -85,7 +86,7 @@
         <p id="analysis-edited" class="hint" hidden>This explains the sound as the sliders have it, without the changes you made to the code.</p>
         <ol id="analysis-steps"></ol>
         <p id="analysis-end"></p>
-        <div id="tries" hidden><h3>Things to try</h3><ul id="try-list"></ul><p class="hint">“Show me” moves the sliders for you. “Reset to original” puts them back.</p></div>
+        <div id="tries" hidden><h3>Things to try</h3><ul id="try-list"></ul><p class="hint">“Show me” moves the sliders for you, here and in the controls at the top.</p></div>
       </section>
     </section>
     <section class="notes" aria-labelledby="notes-title">

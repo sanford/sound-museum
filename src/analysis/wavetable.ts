@@ -63,6 +63,8 @@ function shape(wave: number[]): { name: string; looks: string; sounds: string } 
 const wraps = (wave: number[], sixteenths: number) => wave.some((v) => v - sixteenths * (v >> 4) < 0);
 const ROLL = 'Some numbers drop below zero, and this old computer can’t count below zero. They roll around to the top instead, like a clock hand passing twelve, so the smooth shape shatters into something rougher.';
 
+const SHAPING = 'Today this is called waveshaping: put every number in a wave through the same rule, and out comes a new shape with a new sound. This is a very simple kind. Guitar distortion pedals and synthesizers do it too, with other rules.';
+
 export function shapes(p: GWaveParams): string {
   const n = p.wave.length;
   const look = shape(p.wave);
@@ -112,7 +114,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   // 2. Fading so far before the start that the wave breaks. A gentle fade only makes it softer.
   if (smashed) steps.push({
     title: 'Break the wave',
-    text: `Now shave a sliver off every number, a sixteenth of its size, and then another. Move the slider and watch the green wave shrink inside the gray one. Then keep going! ${ROLL} This sound takes ${count(p.preDecay)} slivers off before it even starts.`,
+    text: `Now shave a sliver off every number, a sixteenth of its size, and then another. Move the slider and watch the green wave shrink inside the gray one. Then keep going! ${ROLL} This sound takes ${count(p.preDecay)} slivers off before it even starts. ${SHAPING}`,
     ...dial('Slivers shaved off', 0, p.preDecay, 1, shaved), before: original,
   });
 
@@ -172,7 +174,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
         ...dial('Times shaved', 0, Math.min(shaves, around), 1, by), before: whole,
       });
       if (broken) steps.push({
-        title: 'Why did it break?', text: `Look at the wave a few shaves after it broke. ${ROLL}${trips ? ` After ${count(around)} shaves, every number has rolled all the way around to where it began, and the wave is whole again.` : ''}`,
+        title: 'Why did it break?', text: `Look at the wave a few shaves after it broke. ${ROLL}${trips ? ` After ${count(around)} shaves, every number has rolled all the way around to where it began, and the wave is whole again.` : ''} ${SHAPING}`,
         picture: close, render: by(Math.min(shaves, breaks + early + 2)).render, before: whole,
       });
     }
