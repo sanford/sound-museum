@@ -101,7 +101,7 @@ function watch(mic: MediaStream, current: MediaRecorder) {
     loud.fill(level, last, x + 1);
     last = x + 1;
     const { g, h } = surface(canvas);
-    g.fillStyle = '#ff5000';
+    g.fillStyle = '#ffab40';
     loud.subarray(0, last).forEach((v, i) => {
       const tall = Math.max(1, (v / loudest) * h * 0.9);
       g.fillRect(i, (h - tall) / 2, 1, tall);

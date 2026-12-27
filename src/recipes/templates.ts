@@ -1,6 +1,6 @@
 import type { GWaveParams, RetriggerParams } from '../engines/gwave.ts';
 import type { BlastParams } from '../engines/combo.ts';
-import type { BurstParams, CrackleParams, ExplosionParams, RumbleParams } from '../engines/noise.ts';
+import { slowestSpeed, type BurstParams, type CrackleParams, type ExplosionParams, type RumbleParams } from '../engines/noise.ts';
 import type { PulseParams } from '../engines/pulse.ts';
 import type { RiserParams, RisingSquareParams, ScreamParams, SquareParams } from '../engines/tones.ts';
 
@@ -268,7 +268,7 @@ export function rumbleRecipe(p: RumbleParams): Recipe {
   const top = `${randomBits(p.seed)}
 
 ${TICKS}
-${glideFunction(Boolean(p.randomSpeed), p.slowest)}
+${glideFunction(Boolean(p.randomSpeed), slowestSpeed(p))}
 `;
   if (!p.slows) {
     return original(`// A roar, made from random levels

@@ -82,7 +82,7 @@ export const robotron: Exhibit = {
   sounds: [
     sound('1 Player Start', 'Pressing 1 Player Start. Fourteen notes jump between high and low and close in on each other, fifteen times over, fading as they go.', wavetable, ROBOTRON_GWAVE[0x28], 16),
     sound('2 Player Start', 'Pressing 2 Players Start. Three falling notes, repeated quickly as they fade.', wavetable, ROBOTRON_GWAVE[0x25], 16),
-    sound('Wave start', 'The start of every wave, and the return after losing a life. The game restarts a buzzing sweep 29 times, four video frames apart, higher each time. Stargate uses the same sweep when a Lander absorbs a human.', risingSquare, { triggers: 29, frames: 4, secondStep: 24, secondEnd: 65, hold: 1152 }),
+    sound('Wave start', 'Played at the start of every wave, and when you return after losing a life. The game restarts a buzzing sweep 29 times, four video frames apart, higher each time. Stargate uses the same sweep when a Lander absorbs a human.', risingSquare, { triggers: 29, frames: 4, secondStep: 24, secondEnd: 65, hold: 1152 }),
     reused('Extra man', 'Earning another life, every 25,000 points. Forty quick sweeps, each starting slightly higher than the last. In Defender and Stargate this is a free ship.', 'Free ship', 32),
     sound('High score', 'Taking first place on the high score table. It runs for about 25 seconds in seven parts, starting with a stepped wave that swoops up and falls away, and ending with a long rumble.', chain([
       { ...own('Staircase swoop', stairs, STAIRS), most: 750 }, { ...own('Slow buzz', buzz, { ...BUZZ, hold: 100 }), most: 480 }, { ...own('Fading hum', hum, HUM), most: 130 }, step(CRACKLE, 'Human killed', 2), { ...own('Long rumble', rumble, LONG_RUMBLE, 2), most: 240 },

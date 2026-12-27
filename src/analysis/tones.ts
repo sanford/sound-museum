@@ -3,7 +3,7 @@ import { renderPulse } from '../engines/pulse.ts';
 import { renderRiser, renderRisingSquare, renderScream, renderSquare, type RiserParams, type RisingSquareParams, type ScreamParams, type SquareParams } from '../engines/tones.ts';
 import { byHand, clampTo, count, dial, frames, hz, movement, play, rough, seconds, some, steady, times, type Explain, type Note, type Step, type Try } from './kit.ts';
 
-const SQUARE = 'The speaker has only two places to be: pushed out, or let back in. Flip between them';
+const SQUARE = 'The cone in a speaker glides in and out, and can stop anywhere on the way. But here the program sends it just two numbers, a high one and a low one. Flip between them';
 
 export const explainPulse: Explain<PulseParams> = (p, clock) => {
   const cycle = p.steps * (15 + 6 * p.delay) + 24;
@@ -11,10 +11,10 @@ export const explainPulse: Explain<PulseParams> = (p, clock) => {
   return {
     gist: 'a steady note whose tone sweeps from thin to full and back',
     steps: [
-      { title: 'Start with out and in', text: `${SQUARE} ${hz(clock / cycle)} and you hear a steady, buzzy note. This is a square wave, with the same time out as in.`, picture: { close: cycle * 3 }, render: steady(cycle) },
+      { title: 'Start with two numbers', text: `${SQUARE} ${hz(clock / cycle)} and you hear a steady, buzzy note. This is a square wave, with as much time high as low.`, picture: { close: cycle * 3 }, render: steady(cycle) },
       { title: 'Make it lopsided', text: 'Now spend much less time on one side than the other. The note is just as high, but it sounds thin and pinched, like someone talking through their nose.', picture: { close: cycle * 3 }, render: steady(cycle, 0.06) },
       {
-        title: 'Move the flip', text: `Count ${count(p.steps)} ticks for each wave, and choose the tick where the speaker flips. The wave always takes the same time, so the note stays put. Only the tone changes. Where does it sound fullest?`,
+        title: 'Move the flip', text: `Count ${count(p.steps)} ticks for each wave, and choose the tick where the number flips. The wave always takes the same time, so the note stays put. Only the tone changes. Where does it sound fullest?`,
         ...dial('Flip on tick', 1, Math.max(2, p.steps - 1), Math.max(1, Math.round(p.steps / 8)), (n) => ({ note: `${Math.round((100 * n) / p.steps)}% on one side`, picture: { close: cycle * 3 }, render: steady(cycle, n / p.steps) })),
       },
       { title: 'Slide from one side to the other', text: `Now let the program move the slider. In the first wave the flip comes right at the start. In the next it comes one tick later, and so on until it reaches the end. The tone goes from thin to full to thin again in ${seconds(length)}, and the pitch never moves.`, picture: 'whole', render: play(renderPulse, p) },
@@ -50,7 +50,7 @@ export const explainSquare: Explain<SquareParams> = (p, clock) => {
   const notes: Note[] = pitches.map((v) => [v, p.hold * 14]);
   const length = (sweep.length * (p.hold * 14 + 40)) / clock;
   const steps: Step[] = [
-    { title: 'Start with out and in', text: `${SQUARE} fast enough, and you hear a buzzy note. Here it happens ${hz(clock / first)}.`, picture: { close: first * 3 }, render: steady(first, (p.firstDelay || 256) / ((p.firstDelay || 256) + (p.secondDelay || 256))) },
+    { title: 'Start with two numbers', text: `${SQUARE} fast enough, and you hear a buzzy note. Here it happens ${hz(clock / first)}.`, picture: { close: first * 3 }, render: steady(first, (p.firstDelay || 256) / ((p.firstDelay || 256) + (p.secondDelay || 256))) },
   ];
   const lengthens = p.secondStep > 0;
   if (sweep.length > 1) steps.push({

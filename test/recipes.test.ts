@@ -60,6 +60,23 @@ test('recipes still run when the controls are at their extremes', () => {
   }
 });
 
+test('a random speed never leaves a roar stuck on one level', () => {
+  const clock = stargate.clock;
+  for (const { game } of exhibits) for (const { name, engine, params, recipes } of game.sounds) {
+    if (!('randomSpeed' in params)) continue;
+    for (const slows of [0, 1]) {
+      const p = { ...params, randomSpeed: 1, slows };
+      const e = engine.render(p, 5 * clock, clock), r = run(recipes(p)[0].code, 5).stream;
+      let since = 0, longest = 0;
+      e.values.forEach((v, i) => { if (i && v !== e.values[i - 1]) { longest = Math.max(longest, e.times[i] - since); since = e.times[i]; } });
+      assert.ok(Math.max(longest, e.length - since) < clock / 10, `${game.id} ${name}, slows ${slows}: stuck for ${longest / clock} s`);
+      const same = Math.min(e.values.length, r.values.length);
+      assert.ok(same > 1000);
+      assert.deepEqual(r.values.slice(0, same), e.values.slice(0, same), `${game.id} ${name}: the recipe differs`);
+    }
+  }
+});
+
 test('mistakes give a readable message and a line number', () => {
   assert.throws(() => run('const a = 1\nsamples(5)'), { message: 'samples needs a list of numbers', line: 2 });
   assert.throws(() => run('tone(sine, { hz: 0 })'), /hz is 0, but needs to be from 1 to 20000/);

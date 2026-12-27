@@ -5,7 +5,7 @@ import {
 import { LASER, renderBurst } from '../engines/noise.ts';
 import { byHand, count, dial, hz, loop, movement, play, rough, seconds, some, steady, times, type Explain, type Note, type Step, type Try } from './kit.ts';
 
-const SQUARE = 'Push the speaker out, let it back in, and do it again';
+const SQUARE = 'Send the speaker a high number, then a low one, and do it again';
 
 export const explainSiren: Explain<SirenParams> = (p, clock) => {
   const ticks = (delay: number) => 2 * (30 + 6 * delay);
@@ -17,7 +17,7 @@ export const explainSiren: Explain<SirenParams> = (p, clock) => {
   const long = delays.reduce((sum, d) => sum + ticks(d) * p.cycles, 0) / clock;
   const rounds = p.fade ? Math.min(p.repeats, Math.floor((p.level - 128) / p.fade) + 1) : p.repeats;
   const steps: Step[] = [
-    { title: 'Start with out and in', text: `${SQUARE}, ${hz(pitches[0])}. ${pitches[0] > 8000 ? 'That is so high that many grown-ups can hardly hear it.' : 'Your ear joins the pushes into one buzzy note.'}`, picture: { close: ticks(p.from) * 3 }, render: steady(ticks(p.from)) },
+    { title: 'Start with two numbers', text: `${SQUARE}, ${hz(pitches[0])}. ${pitches[0] > 8000 ? 'That is so high that many grown-ups can hardly hear it.' : 'Your ear joins the pushes into one buzzy note.'}`, picture: { close: ticks(p.from) * 3 }, render: steady(ticks(p.from)) },
     byHand(`Each step of the slider makes the waves a little ${down ? 'quicker' : 'slower'}. Where does it stop being a buzz and start to sound like something else?`, pitches, (v) => steady(clock / v), clock),
     { title: down ? 'Slide up' : 'Slide down', text: `Now let the program do it. Make each wave a little ${down ? 'quicker' : 'slower'} than the last, so the pitch ${move.verb}. There are ${some(delays.length, 'little step')}, and each one lasts for ${some(p.cycles, 'wave')}. Together they take ${seconds(long)}, so it sounds like one smooth slide.${delays.slice(1).some((d) => d <= 5) ? ' Listen closely at the high end: a slip in the old program makes a few of the steps stumble.' : ''}`, picture: { pitch: delays.map((d): Note => [clock / ticks(d), ticks(d) * p.cycles]) }, render: play(renderSiren, { ...p, repeats: 1, back: 0 }) },
   ];
@@ -29,7 +29,7 @@ export const explainSiren: Explain<SirenParams> = (p, clock) => {
   else steps[steps.length - 1].render = play(renderSiren, p);
   return {
     gist: `a square wave sliding ${down ? 'up' : 'down'}${p.back ? ' and back' : ''}${rounds > 1 ? `, ${times(rounds)}` : ''}`,
-    how: `The speaker flips out and in, and each wave is a little ${down ? 'quicker' : 'slower'} than the last.`, steps,
+    how: `The program flips between two numbers, and each wave is a little ${down ? 'quicker' : 'slower'} than the last.`, steps,
     tries: [
       { text: 'Turn it around. Swap the starting and ending delays.', set: { from: p.to, to: p.from } },
       { text: 'Hear the steps. Raise “Step” to 24 and “Cycles per step” to 12, and the smooth slide becomes a staircase.', set: { step: 24, cycles: 12 } },
@@ -62,7 +62,7 @@ export const explainDrop: Explain<DropParams> = (p, clock) => {
   return {
     gist: 'a square wave stepping down in pitch',
     steps: [
-      { title: 'Start with out and in', text: `${SQUARE}, ${hz(clock / ticks(p.from))}. Your ear joins the pushes into one buzzy note.`, picture: { close: ticks(p.from) * 3 }, render: steady(ticks(p.from)) },
+      { title: 'Start with two numbers', text: `${SQUARE}, ${hz(clock / ticks(p.from))}. Your ear joins the pushes into one buzzy note.`, picture: { close: ticks(p.from) * 3 }, render: steady(ticks(p.from)) },
       byHand('Each step of the slider makes the waves a little longer. Longer waves are lower notes.', delays.map((d) => clock / ticks(d)), (v) => steady(clock / v), clock),
       { title: 'Walk down the stairs', text: `Now let the program do it, one step at a time, for ${some(delays.length, 'step')}. The pitch ${movement(delays.map((d) => clock / ticks(d))).verb}. Each step gets the same time, about ${rough((each / clock) * 1000)} thousandths of a second. High notes fit lots of waves into that time and low ones only a few.${each < 3 * ticks(delays[delays.length - 1]) ? ` By the end there is only room for a wave or two, so you start to hear the steps themselves, ticking by ${hz(clock / each)}.` : ''}`, picture: { pitch: delays.map((d): Note => [clock / ticks(d), each]) }, render: play(renderDrop, p) },
     ],
@@ -96,7 +96,7 @@ export const explainClicks: Explain<ClicksParams> = (p, clock) => {
   return {
     gist: 'a quick chirp falling through a list of pitches',
     steps: [
-      { title: 'Start with out and in', text: `${SQUARE}. This is one of the pitches in the middle of the sound, held long enough to hear it: ${hz(clock / ticks(middle))}.`, picture: { close: ticks(middle) * 3 }, render: loop([[p.level, ticks(middle) / 2], [0, ticks(middle) / 2]]) },
+      { title: 'Start with two numbers', text: `${SQUARE}. This is one of the pitches in the middle of the sound, held long enough to hear it: ${hz(clock / ticks(middle))}.`, picture: { close: ticks(middle) * 3 }, render: loop([[p.level, ticks(middle) / 2], [0, ticks(middle) / 2]]) },
       byHand('The program has a list of pitches. Step through it with the slider.', notes.map(([v]) => v), (v) => loop([[p.level, clock / v / 2], [0, clock / v / 2]]), clock),
       { title: 'Race through the list', text: `Now run through a list of ${some(p.pattern.length, 'pitch', 'pitches')}, giving each only a few waves. The pitch ${movement(notes.map(([v]) => v)).verb}, all in ${seconds(total)}. That is quicker than the blink of an eye, so you hear a single “pew”.`, picture: { pitch: notes }, render: play(renderClicks, p) },
     ],
@@ -163,7 +163,7 @@ export const explainTrio: Explain<TrioParams> = (p, clock) => {
   const steps: Step[] = [];
   // One wave on its own needs a simpler place to start
   if (waves.length === 1 && !noisy && !fades && p[`slide${waves[0].n}`]) steps.push({
-    title: 'Start with out and in', text: `${SQUARE}, always at the same speed. Your ear joins the pushes into one steady note.`,
+    title: 'Start with two numbers', text: `${SQUARE}, always at the same speed. Your ear joins the pushes into one steady note.`,
     picture: { close: clock * 0.02 }, render: play(renderTrio, { ...only([waves[0].n]), [`slide${waves[0].n}`]: 0 }, 0.8),
   });
   if (waves.length) steps.push({ title: steps.length ? 'Move the pitch' : 'Start with one wave', text: `${SQUARE}. That is a square wave, and this one ${does(waves[0])}.`, picture: 'whole', render: play(renderTrio, only([waves[0].n]), 6) });

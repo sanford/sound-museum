@@ -9,7 +9,7 @@ import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, peakOf, streamToAudio } from './lib/audio.ts';
 import { seconds, times, type Dial, type Step, type Try } from './analysis/kit.ts';
 import { createPlayer, hush, RATE, type Opening, type Player } from './lib/player.ts';
-import { closeStart, drawClose, drawPitch, surface } from './lib/scope.ts';
+import { closeStart, drawClose, fitPitches, surface } from './lib/scope.ts';
 
 const MAX_SECONDS = 30;
 const longest = () => sound.seconds ?? MAX_SECONDS;
@@ -68,7 +68,7 @@ function drawEditors() {
 interface Shown { step: Step; player: Player; audio?: Float32Array<ArrayBuffer>; opening?: Opening; full?: number }
 let shown: Shown[] = [];
 let explained = '';
-const CAPTIONS = { wave: 'One wave, up close', close: 'A close look at the start', loudest: 'A close look at the loudest part', pitch: 'Pitch, from low to high', whole: 'The whole step' };
+const CAPTIONS = { wave: 'One wave, up close', close: 'A close look at the start', loudest: 'A close look at the loudest part', pitch: 'The white line is the pitch', whole: 'The whole step' };
 
 /** Work a step out the first time it is needed. Some last half a minute, so none are made until they are close to the screen. */
 function hearStep(s: Shown): [Float32Array<ArrayBuffer>, Opening] {
@@ -80,7 +80,7 @@ function hearStep(s: Shown): [Float32Array<ArrayBuffer>, Opening] {
   s.full ??= compare.reduce((most, render) => Math.max(most, peakOf(render(clock, clock), clock, RATE)), 0);
   s.audio = streamToAudio(stream, clock, RATE, s.full);
   s.opening = { caption: CAPTIONS.whole, before: old && streamToAudio(old, clock, RATE, s.full) };
-  if (picture !== 'whole' && 'pitch' in picture) Object.assign(s.opening, { caption: CAPTIONS.pitch, paint: (c: HTMLCanvasElement, done: number) => drawPitch(c, picture.pitch, done) });
+  if (picture !== 'whole' && 'pitch' in picture) Object.assign(s.opening, { caption: CAPTIONS.pitch, pitches: fitPitches(picture.pitch, stream, clock, s.audio.length / RATE) });
   else if (picture !== 'whole' && 'wave' in picture) {
     const { wave } = picture, samples = (wave * RATE) / clock;
     // Every wave is the same, so loop one from a little way in, once the sound has settled
@@ -228,7 +228,7 @@ function rest(row: Trying) {
 
 function tryRow({ text, set }: Try): Trying {
   const li = document.createElement('li');
-  li.innerHTML = `<div><p></p><div class="try-sliders"></div><div class="try-buttons"><button>Show me</button><button disabled>Put it back</button></div></div>
+  li.innerHTML = `<div><p></p><div class="try-sliders"></div><div class="try-buttons"><button>Show me</button><button disabled>Reset</button></div></div>
     <div class="try-player"></div>`;
   li.querySelector('p')!.textContent = text;
   const [showMe, back] = li.querySelectorAll('button');

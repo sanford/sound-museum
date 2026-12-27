@@ -54,14 +54,16 @@ export function measurePeaks(audio: Float32Array, width: number, from = 0, to = 
 /** The wave to compare with. Pink stands out most from the green, for color-blind eyes too. */
 const BEFORE = '#ff5cd6';
 
-/** Draw the wave, with the part already played (up to `done`, from 0 to 1) in orange. Another wave can go faintly behind it. */
-export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false, behind?: Peaks) {
+/** Draw the wave, with the part already played (up to `done`, from 0 to 1) in blue. Another wave can go behind it, or in a strip of its own above it. */
+export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false, other?: Peaks, above = false) {
   const { g, w, h } = surface(c);
+  const strip = other && above ? h * 0.32 : 0;
+  const bar = ([lo, hi]: Peaks[number], x: number, top: number, tall: number) => g.fillRect(x, top + (tall / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * tall) / 2));
   g.fillStyle = BEFORE;
-  behind?.forEach(([lo, hi], x) => g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2)));
-  peaks.forEach(([lo, hi], x) => {
-    g.fillStyle = x <= done * w ? (dim ? '#7a2a06' : '#ff5000') : dim ? '#2c5200' : '#78dc00';
-    g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2));
+  other?.forEach((p, x) => bar(p, x, 0, strip ? strip - 8 : h));
+  peaks.forEach((p, x) => {
+    g.fillStyle = x <= done * w ? (dim ? '#3f7fa8' : '#6cc5ff') : dim ? '#478200' : '#78dc00';
+    bar(p, x, strip, h - strip);
   });
 }
 
@@ -78,7 +80,7 @@ export function drawBits(c: HTMLCanvasElement, bits: ArrayLike<number>, wave: nu
   wave.forEach((v, i) => { g.lineTo(i * step, y(v)); g.lineTo((i + 1) * step, y(v)); });
   g.stroke();
   for (let i = 0; i < bits.length; i++) {
-    g.fillStyle = bits[i] ? '#5d8cff' : '#ff5000';
+    g.fillStyle = bits[i] ? '#5d8cff' : '#ffab40';
     g.fillRect(i * step + 1, bits[i] ? h - 11 : h - 20, Math.max(1, step - 2), 9);
   }
 }
@@ -121,20 +123,35 @@ export function drawClose(c: HTMLCanvasElement, stream: { times: number[]; value
   line(stream, '#78dc00');
 }
 
-/** Pitch over time, high at the top. A pitch of 0 is a pause. Each octave takes the same height, as it does to the ear. */
-export function drawPitch(c: HTMLCanvasElement, notes: [hz: number, ticks: number][], done = -1) {
-  const { g, w, h } = surface(c);
+/** Fit a list of pitches to the sound it describes. The recording runs on a little after the last wave, so that part is a pause. */
+export function fitPitches(notes: [hz: number, ticks: number][], stream: { times: number[]; length: number }, clock: number, seconds: number): [hz: number, ticks: number][] {
   const total = notes.reduce((sum, [, ticks]) => sum + ticks, 0);
-  const pitches = notes.map(([hz]) => Math.log2(hz));
-  const heard = pitches.filter(Number.isFinite);
-  const low = heard.reduce((a, b) => Math.min(a, b), Infinity) - 0.25, high = heard.reduce((a, b) => Math.max(a, b), -Infinity) + 0.25;
-  let x = 0;
-  notes.forEach(([, ticks], i) => {
-    const wide = (ticks / total) * w;
-    g.fillStyle = x <= done * w ? '#ff5000' : '#78dc00';
-    if (notes[i][0]) g.fillRect(x, 8 + (h - 16) * (1 - (pitches[i] - low) / (high - low)) - 2, Math.max(1, wide), 4);
-    x += wide;
-  });
+  const sounding = (stream.length - (stream.times[0] ?? 0)) / clock;
+  return [...notes, [0, total * Math.max(0, seconds / sounding - 1)]];
+}
+
+/** Known pitches drawn over the wave they belong to, high at the top. Each octave takes the same height, as it does to the ear.
+ *  The list fills the whole sound, and `from` and `to` say which part of it is on show, from 0 to 1. A pitch of 0 is a pause. */
+export function drawPitchSteps(c: HTMLCanvasElement, notes: [hz: number, ticks: number][], from = 0, to = 1) {
+  const g = c.getContext('2d')!;
+  const w = c.clientWidth, h = c.clientHeight;
+  const total = notes.reduce((sum, [, ticks]) => sum + ticks, 0);
+  let low = Infinity, high = -Infinity;
+  for (const [hz] of notes) if (hz) { low = Math.min(low, Math.log2(hz)); high = Math.max(high, Math.log2(hz)); }
+  low -= 0.25; high += 0.25;
+  let at = 0;
+  for (const [hz, ticks] of notes) {
+    const left = ((at / total - from) / (to - from)) * w;
+    at += ticks;
+    const right = ((at / total - from) / (to - from)) * w;
+    if (!hz || right < 0 || left > w) continue;
+    const y = 8 + (h - 16) * (1 - (Math.log2(hz) - low) / (high - low)), wide = Math.max(1, right - left);
+    // A dark edge keeps the line clear of the wave
+    g.fillStyle = 'rgb(0 0 0 / .6)';
+    g.fillRect(left, y - 3.5, wide, 7);
+    g.fillStyle = '#fff';
+    g.fillRect(left, y - 1.5, wide, 3);
+  }
 }
 
 const LINES = [50, 100, 200, 500, 1000, 2000, 5000, 10000];

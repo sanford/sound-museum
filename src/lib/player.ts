@@ -1,7 +1,7 @@
 import { rough, seconds } from '../analysis/kit.ts';
 import { loopPoints, nextRise } from './audio.ts';
 import { pitchedShare, tooQuick, trackPitch, type Heard as Pitch } from './pitch.ts';
-import { drawPeaks, drawPitchLine, measurePeaks, type Peaks } from './scope.ts';
+import { drawPeaks, drawPitchLine, drawPitchSteps, measurePeaks, type Peaks } from './scope.ts';
 
 export const RATE = 48000;
 export const VOLUME = 0.4;
@@ -65,14 +65,18 @@ export interface Opening {
   loop?: boolean;
   /** Draw something other than the wave. `done` is how much has played, from 0 to 1, or -1. */
   paint?: (canvas: HTMLCanvasElement, done: number) => void;
+  /** The pitches the program plays, and how long each lasts. They are drawn over the wave, however far in the visitor zooms. */
+  pitches?: [hz: number, ticks: number][];
   /** Another sound to draw faintly behind this one, to compare with. */
   before?: Float32Array;
+  /** Give that sound a strip of its own above the wave instead, when the two would hide each other. */
+  above?: boolean;
 }
 export type Player = ReturnType<typeof createPlayer>;
 
 const LEAST = 0.002 * RATE;
-/** The stops on the speed slider: each plays one part in this many of full speed. */
-const SPEEDS = [100, 30, 10, 4, 2, 1];
+/** The speeds a click steps through, from full speed down, and then around again. */
+const SPEEDS = [1, 0.5, 0.25, 0.1];
 const ICONS = { play: 'M7 4v16l13-8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z' };
 
 const across = (s: number) => (s < 0.0995 ? `${s * 1000 < 9.95 ? Number((s * 1000).toFixed(1)) : Math.round(s * 1000)} thousandths of a second` : seconds(s));
@@ -96,15 +100,15 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
       <button class="player-back" aria-label="Back to the start" title="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
       <span class="player-time"><b></b> / <span></span></span>
       <div class="player-tools" role="group" aria-label="Look closer">
+        <button class="speed" title="Change the speed"></button>
         <label>Zoom <input type="range" class="zoom" min="0" max="1000" value="0"></label>
-        ${small ? '' : `<label>Speed <input type="range" class="speed" min="0" max="${SPEEDS.length - 1}" step="1"><output></output></label>`}
       </div>
     </div>`;
   const find = <T extends Element>(selector: string) => host.querySelector(selector) as T;
   const wave = find<HTMLCanvasElement>('canvas'), seekBar = find<HTMLInputElement>('.seek'), button = find<HTMLButtonElement>('.player-play'), back = find<HTMLButtonElement>('.player-back');
   const icon = find<SVGPathElement>('.player-play path'), clock = find<HTMLElement>('.player-time b'), total = find<HTMLElement>('.player-time span'), noted = find<HTMLElement>('.player-note');
   const loopLabel = find<HTMLElement>('.loop'), loopBox = find<HTMLInputElement>('.loop input');
-  const pitchBox = host.querySelector<HTMLInputElement>('.pitch input'), speedBar = host.querySelector<HTMLInputElement>('.speed');
+  const pitchBox = host.querySelector<HTMLInputElement>('.pitch input'), speedButton = find<HTMLButtonElement>('.speed');
   const zoomBar = find<HTMLInputElement>('.zoom');
   wave.setAttribute('aria-label', `${label}. Enter plays or pauses. Plus and minus zoom, and the arrow keys move along.`);
 
@@ -225,12 +229,8 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
 
   function setSpeed(next: number) {
     speed = next;
-    if (!speedBar) return;
-    const part = Math.round(1 / next);
-    speedBar.value = String(SPEEDS.indexOf(part));
-    speedBar.style.setProperty('--at', String(speedBar.valueAsNumber / (SPEEDS.length - 1)));
-    speedBar.nextElementSibling!.textContent = part === 1 ? 'Full' : `1/${part}`;
-    speedBar.setAttribute('aria-valuetext', part === 1 ? 'Full speed' : `1/${part} speed`);
+    speedButton.textContent = next === 1 ? '1.0x' : `${next}x`;
+    speedButton.ariaLabel = `Speed: ${speedButton.textContent}`;
   }
 
   // ---- looking closer
@@ -239,7 +239,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   function frameOn(from: number, wide: number) {
     wide = Math.max(Math.min(LEAST, audio.length), wide);
     from = Math.max(0, Math.min(from, audio.length - wide));
-    look = wide < audio.length ? { from, to: from + wide } : undefined;
+    look = wide < audio.length - 0.5 ? { from, to: from + wide } : undefined;
     lookChanged();
   }
 
@@ -295,7 +295,9 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     }
     const inView = (p: Pitch) => !look || (p.at >= look.from && p.at <= look.to);
     const pitch = !pitchBox?.checked || track.audio !== audio ? '' : !track.steady ? 'No steady pitch to draw' : tooQuick(track.shown.filter(inView)) ? 'Too quick to follow. Zoom in to see the pitch' : 'Each dot is the pitch at that moment';
-    noted.textContent = lent ? 'Listening' : round || pitch || (untouched() ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message || 'The whole sound');
+    noted.textContent = lent ? 'Listening' : round || pitch || (untouched() || opening?.pitches ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message);
+    // With nothing to say and no buttons, the row above the wave can give the wave its room
+    noted.parentElement!.classList.toggle('empty', small && !look && !noted.textContent);
   }
 
   /** The pitch of the sound on show. It takes a moment to work out, so it waits until the view has settled. */
@@ -331,8 +333,9 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     const from = look?.from ?? 0, at = position();
     if (wave.clientWidth && untouched() && opening!.paint) opening!.paint(wave, at > 0 && audio.length ? at / audio.length : -1);
     else if (wave.clientWidth) {
-      const line = !!pitchBox?.checked && track.audio === audio && track.steady;
-      drawPeaks(wave, peaks, at > from ? (at - from) / span() : -1, line, behind);
+      const line = !!pitchBox?.checked && track.audio === audio && track.steady, steps = !line && opening?.pitches;
+      drawPeaks(wave, peaks, at > from ? (at - from) / span() : -1, line || !!steps, behind, opening?.above);
+      if (steps) drawPitchSteps(wave, steps, from / audio.length, (from + span()) / audio.length);
       if (line) drawPitchLine(wave, track.shown.map((p) => ({ x: (p.at - from) / span(), hz: p.hz })), track.range);
     }
     const share = audio.length ? at / audio.length : 0;
@@ -360,10 +363,10 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
     if (by) { e.preventDefault(); seek(position() + (by * span()) / 50); }
   };
-  if (speedBar) speedBar.oninput = () => {
-    // The speed changes as the slider moves, even in the middle of a sound
+  speedButton.onclick = () => {
+    // The speed changes at once, even in the middle of a sound
     if (playing) Object.assign(playing, { from: position(), started: playing.node.context.currentTime });
-    setSpeed(1 / SPEEDS[speedBar.valueAsNumber]);
+    setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]);
     note();
     if (!playing) return;
     playing.speed = playing.node.playbackRate.value = speed;
@@ -436,8 +439,8 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     lookChanged();
   }
 
-  let wide = 0;
-  new ResizeObserver(() => { if (wave.clientWidth !== wide) { wide = wave.clientWidth; lookChanged(); } }).observe(wave);
+  let wide = 0, tall = 0;
+  new ResizeObserver(() => { if (wave.clientWidth !== wide || wave.clientHeight !== tall) { wide = wave.clientWidth; tall = wave.clientHeight; lookChanged(); } }).observe(wave);
   setSpeed(1);
   lookChanged();
 

@@ -123,6 +123,14 @@ export const RUMBLE_SLIDERS: SliderDef<RumbleParams>[] = [
 ];
 
 /**
+ * What to add to every random speed. A random speed of 0 never reaches its next level. In the games' own sounds that
+ * hardly matters, as they slow down often, which ends the wait. One that keeps going, or rarely slows down, would
+ * stick there and fall silent, so it always gets at least one level per sample. No sound in the games is set up that way.
+ */
+export const slowestSpeed = (p: Pick<RumbleParams, 'randomSpeed' | 'slows' | 'segment' | 'slowest'>) =>
+  p.randomSpeed && (!p.slows || p.segment > 4096) ? Math.max(1, p.slowest ?? 0) : p.slowest;
+
+/**
  * Glide between random levels for `count` samples. `speed` is in 1/256ths of a level per sample.
  * Returns the level it had reached, or undefined if it ran into `until`.
  */
@@ -169,7 +177,7 @@ export function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'h
   let level: number | undefined = dac.level;
   dac.t += 27;
   for (;;) {
-    level = glide(dac, random, speed, p.randomSpeed === 1, count, level, until, p.slowest);
+    level = glide(dac, random, speed, p.randomSpeed === 1, count, level, until, slowestSpeed(p));
     if (level === undefined) return false;
     if (!p.slows) { count = 0x10000; continue; }
     speed -= speed >> p.slowShift;

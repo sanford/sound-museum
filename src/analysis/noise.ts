@@ -38,7 +38,7 @@ export const explainCrackle: Explain<CrackleParams> = (p, clock) => {
   const length = renderCrackle(p, 30 * clock).length / clock;
   const steps: Step[] = [{
     title: 'Start by flipping a coin',
-    text: `${COIN} Heads, the speaker jumps to the other side. Tails, it stays put. At ${rate(middle) > 1000 ? 'thousands' : 'hundreds'} of flips a second, the jumps blur into a ${texture(rate(middle))}.`,
+    text: `${COIN} Heads, it switches between a high number and a low one. Tails, it changes nothing. At ${rate(middle) > 1000 ? 'thousands' : 'hundreds'} of flips a second, the switches blur into a ${texture(rate(middle))}.`,
     picture: { close: (clock / rate(middle)) * 50 }, render: play(renderCrackle, { ...p, startDelay: middle, delayStep: 0 }, 0.6),
   }];
   if (p.delayStep) steps.push({
@@ -55,7 +55,7 @@ export const explainCrackle: Explain<CrackleParams> = (p, clock) => {
   else steps[0].render = play(renderCrackle, p);
   return {
     gist: down ? 'random clicks that start as a hiss and slow down' : p.delayStep ? 'random clicks that speed up into a hiss' : 'a steady crackle',
-    how: `The program flips a coin over and over. Heads, the speaker jumps to the other side. Tails, it stays put.${p.delayStep ? ` The flips get ${down ? 'slower and slower' : 'faster and faster'}.` : ''}`, steps,
+    how: `The program flips a coin over and over. Heads, it switches between a high number and a low one. Tails, it changes nothing.${p.delayStep ? ` The flips get ${down ? 'slower and slower' : 'faster and faster'}.` : ''}`, steps,
     tries: [
       { text: `Run it the other way. ${down ? 'Start with a long delay and make “Delay change” negative.' : 'Start with a short delay and make “Delay change” positive.'}`, set: down ? { startDelay: 200, delayStep: -Math.max(1, p.delayStep) } : { startDelay: 1, delayStep: Math.max(1, -p.delayStep) } },
       { text: 'Stretch it into popcorn. Raise “Flips per step”.', set: { count: clampTo(p.count * 6, 1, 128) === p.count ? 12 : clampTo(p.count * 6, 1, 128) } },
@@ -97,7 +97,7 @@ export const explainExplosion: Explain<ExplosionParams> = (p, clock) => {
   if (p.laserFrames) steps.push({ title: 'A flash of laser', text: `First comes ${frames(p.laserFrames)} of noise: a computer flipping a coin, thousands of times a second, and pushing the speaker out for every heads.`, picture: 'whole', render: play(renderBurst, { ...LASER, seed: p.seed }, p.laserFrames / 60.096) });
   if (p.zaps) steps.push({
     title: `${p.laserFrames ? 'Then crackle' : 'Crackle'}, ${times(p.zaps)}`,
-    text: `Each crackle is a run of coin flips. Heads, the speaker jumps to the other side. Tails, it stays put. The flips slow down, so a hiss turns into a slow crackle. ${p.zaps > 1 ? `The next crackle cuts in after ${frames(p.zapFrames)}, before the last one can finish.` : ''}`,
+    text: `Each crackle is a run of coin flips. Heads, it switches between a high number and a low one. Tails, it changes nothing. The flips slow down, so a hiss turns into a slow crackle. ${p.zaps > 1 ? `The next crackle cuts in after ${frames(p.zapFrames)}, before the last one can finish.` : ''}`,
     picture: 'whole', render: play(renderExplosion, { ...p, laserFrames: 0, blasts: 1 }, (p.zaps * p.zapFrames) / 60.096),
   });
   steps.push({ title: 'The big one', text: `The explosion works differently. The speaker slides to one random spot after another, and the slides get slower and slower. It starts as a roar and sinks into a rumble.`, picture: 'whole', render: play(renderRumble, blast) });

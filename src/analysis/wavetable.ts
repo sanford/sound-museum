@@ -52,7 +52,7 @@ const notes = (p: GWaveParams, clock: number, all: number[][], passes: number): 
 function shape(wave: number[]): { name: string; looks: string; sounds: string } {
   const high = Math.max(...wave), low = Math.min(...wave);
   if (high === low) return { name: 'a flat line', looks: 'a flat line', sounds: 'A flat line makes no sound at all.' };
-  if (new Set(wave).size === 2) return { name: 'a square wave', looks: 'a square wave, which only knows two places: out and in', sounds: 'Those sudden jumps give it a hard, buzzy sound.' };
+  if (new Set(wave).size === 2) return { name: 'a square wave', looks: 'a square wave, which uses only two numbers, one high and one low', sounds: 'Those sudden jumps give it a hard, buzzy sound.' };
   const jump = Math.max(...wave.map((v, i) => Math.abs(v - wave[(i + 1) % wave.length]))) / (high - low);
   if (jump < 0.15) return { name: 'a smooth wave', looks: 'a smooth curve that rolls up and down', sounds: 'Smooth curves sound soft and round, like a whistle.' };
   if (jump < 0.45) return { name: 'a chunky wave', looks: 'a curve drawn in big, chunky steps', sounds: 'The corners of the steps add a little buzz.' };
