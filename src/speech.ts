@@ -133,12 +133,12 @@ async function use(sound: Audio, name: string, thenPlay = false) {
   await decode(thenPlay);
 }
 
-async function useBlob(blob: Blob, name: string, thenPlay = true) {
+async function useBlob(blob: Blob, name: string, thenPlay = true, trimmed = false) {
   try {
     const buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
     const mono = new Float32Array(buffer.length);
     for (let c = 0; c < buffer.numberOfChannels; c++) buffer.getChannelData(c).forEach((v, i) => { mono[i] += v / buffer.numberOfChannels; });
-    await use(prepare(mono, RATE), name, thenPlay);
+    await use(trimmed ? mono : prepare(mono, RATE), name, thenPlay);
   } catch {
     $('source').textContent = 'This browser can’t read that file.';
   }
@@ -243,7 +243,7 @@ async function useLine(button: HTMLButtonElement, name: string, thenPlay: boolea
   pick(button);
   const reply = await fetch(`${import.meta.env.BASE_URL}speech/${name}.mp3`).catch(() => undefined);
   if (button.getAttribute('aria-pressed') !== 'true') return; // another one was chosen meanwhile
-  if (reply?.ok) await useBlob(await reply.blob(), '', thenPlay);
+  if (reply?.ok) await useBlob(await reply.blob(), '', thenPlay, true);
   else $('source').textContent = 'That line did not load. Try again?';
 }
 
