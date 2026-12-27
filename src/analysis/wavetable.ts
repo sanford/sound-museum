@@ -61,7 +61,7 @@ function shape(wave: number[]): { name: string; looks: string; sounds: string } 
 
 /** True if taking this many sixteenths away sends some of the numbers below zero. */
 const wraps = (wave: number[], sixteenths: number) => wave.some((v) => v - sixteenths * (v >> 4) < 0);
-const ROLL = 'Some numbers drop below zero, and this old computer can’t count below zero. They roll around to the top instead, like a clock hand passing twelve, so the smooth shape shatters into something rougher.';
+const ROLL = 'Some numbers drop below zero, but the little computer that makes the game’s sounds can’t count below zero. They roll around to the top instead, like a clock hand passing twelve, so the smooth shape shatters into something rougher.';
 
 const SHAPING = 'Today this is called waveshaping: put every number in a wave through the same rule, and out comes a new shape with a new sound. This is a very simple kind. Guitar distortion pedals and synthesizers do it too, with other rules.';
 
@@ -184,7 +184,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       });
     }
     const thinking = 27 + p.wave.length * (65 + 12 * p.echoDecay);
-    const gap = p.echoDecay && thinking > passTicks * 0.3 ? ` Each shave takes the little computer ${rough((thinking / clock) * 1000)} thousandths of a second to work out, and the speaker has to wait. Those gaps are part of the sound too.` : '';
+    const gap = p.echoDecay && thinking > passTicks * 0.3 ? ` Each shave takes the game’s little sound computer ${rough((thinking / clock) * 1000)} thousandths of a second to work out, and the speaker has to wait. Those gaps are part of the sound too.` : '';
     steps.push({
       title: broken ? 'Let it fall apart' : p.echoDecay ? 'Echo it' : 'Say it again',
       text: `${p.echoDecay && !smashed ? `Now let the program do it. Play ${thing}, shave, and play again, ${times(passes)} in a row${once * passes < 60 ? `, all in ${seconds(renderLength(p, clock))}` : ''}.` : `Now play ${thing} ${times(passes)}${quick && tune ? ', at full speed' : ''}.`} ${

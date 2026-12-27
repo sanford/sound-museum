@@ -193,7 +193,7 @@ export const explainTrio: Explain<TrioParams> = (p, clock) => {
       })),
     });
   }
-  if (fades) steps.push({ title: 'Cut it in half, again and again', text: `Now let the program do it. Every ${count(p.fadeEvery)} random numbers, the program cuts the volume in half. Then half of that, and half again, until there is nothing left${long.truncated ? '' : `, ${seconds(long.length / clock)} after it began`}. Halving a number is one of the few things this little computer can do in a flash.`, picture: 'whole', render: play(renderTrio, p) });
+  if (fades) steps.push({ title: 'Cut it in half, again and again', text: `Now let the program do it. Every ${count(p.fadeEvery)} random numbers, the program cuts the volume in half. Then half of that, and half again, until there is nothing left${long.truncated ? '' : `, ${seconds(long.length / clock)} after it began`}. Halving a number is one of the few things the game’s little sound computer can do in a flash.`, picture: 'whole', render: play(renderTrio, p) });
   else if (steps.length) steps[steps.length - 1] = { ...steps[steps.length - 1], text: `${steps[steps.length - 1].text}${long.truncated ? '' : ` It stops after ${seconds(long.length / clock)}, when the slide reaches its last pitch.`}`, render: play(renderTrio, p) };
   else steps.push({ title: 'Almost nothing', text: 'With these settings, there is nothing loud enough to hear.', picture: 'whole', render: play(renderTrio, p) });
   const tries: Try[] = [];
