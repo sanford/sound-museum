@@ -59,7 +59,7 @@ const WAVETABLE_SOUNDS: [command: number, name: string, note: string, frames?: n
  */
 export const stargate = {
   title: 'Stargate',
-  /** The game's own title, colours cycling as on screen, and a still for people who prefer less motion. */
+  /** The game's own title, colors cycling as on screen, and a still for people who prefer less motion. */
   logo: { moving: 'stargate/title.webp', still: 'stargate/title.png' },
   credit: 'Williams Electronics, 1981',
   clock: 3579545 / 4,
@@ -72,7 +72,7 @@ export const stargate = {
     ['Unassigned', ['Sound 04', 'Sound 1D']],
   ] as [name: string, sounds: string[]][],
   sounds: [
-    sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps round below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
+    sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps around below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
     sound('Coin', 'Inserting a coin. A steady tone whose pulse edge moves along one count each cycle, so it sweeps from thin to full and back to thin without changing pitch.', pulse, { delay: 18, steps: 128 }, 24),
     sound('Fire', 'The laser. Random on/off noise that starts fast and loud, then gets slower and quieter with every step. In play, the next sound usually cuts it off early.', burst, { ...LASER, seed }, 48),
     sound('Thrust', 'Holding Thrust. The output glides from one random level to the next, slowly enough to dull the noise into a roar. It runs until the game sends another sound.', rumble, { speed: 3, randomSpeed: 0, slows: 0, hold: 20, segment: 0xf91c, slowShift: 3, seed }),
@@ -80,7 +80,7 @@ export const stargate = {
     sound('Smart Bomb', 'The game fires six crackles, four video frames apart, each cutting off the last. Then a burst of noise slows down until it stops.', explosion, { ...BLAST, laserFrames: 0, zaps: 6, zapFrames: 4, blasts: 1, blastFrames: 16 }, 40),
     sound('Player death', 'Losing your ship. Two crackles, eight video frames apart, then the same explosion as the Smart Bomb.', explosion, { ...BLAST, laserFrames: 0, zaps: 2, zapFrames: 8, blasts: 1, blastFrames: 32 }, 48),
     sound('Planet explodes', 'The ground blowing up. A flash of laser noise and two crackles, then the explosion starts, and starts again ten video frames later.', explosion, { ...BLAST, laserFrames: 4, zaps: 2, zapFrames: 6, blasts: 2, blastFrames: 10 }, 36),
-    sound('Appear', 'Enemies materialising. Random clicks that speed up into a hiss.', crackle, { startDelay: 192, delayStep: -2, count: 16, seed }, 48),
+    sound('Appear', 'Enemies materializing. Random clicks that speed up into a hiss.', crackle, { startDelay: 192, delayStep: -2, count: 16, seed }, 48),
     sound('Warp', 'Warping ahead through the Stargate. The game restarts one sound 128 times, first every two video frames and then on every frame. Each restart raises the pitch a little.', retriggered, { ...WARP_PRESET, slowHits: 32, slowFrames: 2, fastHits: 96, fastFrames: 1 }),
     sound('Lander absorbs human', 'A Lander pulling its human inside, about to become a Mutant. The game restarts a buzzing sweep on every video frame, higher each time.', risingSquare, { triggers: 10, frames: 1, secondStep: 24, secondEnd: 65, hold: 1152 }),
     sound('Human scream', 'A human falling. A square wave slides down, joined by up to three echoes, each half as loud as the last.', scream, SCREAM, 16),

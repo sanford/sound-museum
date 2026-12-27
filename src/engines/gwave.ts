@@ -10,7 +10,7 @@ import type { DacStream, SliderDef } from './types.ts';
  * shift the whole pattern in pitch and go again.
  *
  * All arithmetic is 8-bit and wraps, as on the original CPU. That matters: much of the
- * character comes from samples wrapping round when they are faded below zero.
+ * character comes from samples wrapping around when they are faded below zero.
  */
 export interface GWaveParams {
   /** One cycle of the waveform, 0-255 per sample. */
@@ -34,13 +34,13 @@ export interface GWaveParams {
 }
 
 const SMOOTH: SliderDef<GWaveParams> = {
-  key: 'smooth', label: 'Smooth maths', hint: 'Play the waveform as a sum of sine waves instead of coarse steps', min: 0, max: 1, toggle: true,
+  key: 'smooth', label: 'Use formulas', hint: 'Play the waveform as a sum of sine waves instead of coarse steps', min: 0, max: 1, toggle: true,
 };
 
 export const GWAVE_SLIDERS: SliderDef<GWaveParams>[] = [
   { key: 'echoes', label: 'Passes', hint: 'Times through the pitch pattern before it shifts', min: 1, max: 256 },
   { key: 'cycles', label: 'Cycles per step', hint: 'Waveform repeats at each pitch', min: 1, max: 32 },
-  { key: 'echoDecay', label: 'Fade per pass', hint: 'Subtracted after each pass; samples wrap round below zero', min: 0, max: 15, format: (v) => `${v}/16` },
+  { key: 'echoDecay', label: 'Fade per pass', hint: 'Subtracted after each pass; samples wrap around below zero', min: 0, max: 15, format: (v) => `${v}/16` },
   { key: 'preDecay', label: 'Fade at start', hint: 'Subtracted before the first pass', min: 0, max: 32, format: (v) => `${v}/16` },
   { key: 'sweepStep', label: 'Pitch shift', hint: 'Added to every delay; positive goes down in pitch', min: -16, max: 16, format: (v) => (v > 0 ? `+${v}` : String(v)) },
   { key: 'sweepCount', label: 'Shift limit', hint: 'Ends the sound when it counts down to zero', min: 1, max: 256 },

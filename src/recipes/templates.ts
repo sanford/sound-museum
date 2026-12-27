@@ -28,7 +28,7 @@ export function wavetableRecipe(p: GWaveParams): Recipe {
     ? '  samples(wave, { delay, cycles })'
     : '  for (const delay of delays) samples(wave, { delay, cycles })'}
 
-  // Lose some sixteenths of the original. Below zero, it wraps round to 255.
+  // Lose some sixteenths of the original. Below zero, it wraps around to 255.
   // The sound waits while the CPU works this out.
   wave = fade(wave, amount, original)`;
   const passes = `repeat(passes, () => {\n${pass}\n})`;

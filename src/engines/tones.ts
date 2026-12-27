@@ -24,9 +24,9 @@ export interface SquareParams {
 
 export const SQUARE_SLIDERS: SliderDef<SquareParams>[] = [
   { key: 'firstDelay', label: 'First half', hint: 'Length of one half of the wave', min: 1, max: 255 },
-  { key: 'firstStep', label: 'First half change', hint: 'Added at every step; wraps round at 256', min: -32, max: 32, format: signed },
+  { key: 'firstStep', label: 'First half change', hint: 'Added at every step; wraps around at 256', min: -32, max: 32, format: signed },
   { key: 'secondDelay', label: 'Second half', hint: 'Length of the other half', min: 1, max: 255 },
-  { key: 'secondStep', label: 'Second half change', hint: 'Added at every step; wraps round at 256', min: -32, max: 32, format: signed },
+  { key: 'secondStep', label: 'Second half change', hint: 'Added at every step; wraps around at 256', min: -32, max: 32, format: signed },
   { key: 'secondEnd', label: 'Sweep end', hint: 'The sweep ends when the second half lands exactly here', min: 0, max: 255 },
   { key: 'restartStep', label: 'Change per sweep', hint: 'Added to the first half before each new sweep; 0 plays one sweep', min: -32, max: 32, format: signed },
   { key: 'hold', label: 'Time per step', hint: 'How long each setting lasts', min: 32, max: 2048 },
@@ -97,7 +97,7 @@ export interface RisingSquareParams {
 export const RISING_SQUARE_SLIDERS: SliderDef<RisingSquareParams>[] = [
   { key: 'triggers', label: 'Restarts', hint: 'Each one is higher in pitch than the last', min: 1, max: 31 },
   { key: 'frames', label: 'Spacing', hint: 'Video frames between restarts', min: 1, max: 12 },
-  { key: 'secondStep', label: 'Second half change', hint: 'Added at every step; wraps round at 256', min: -32, max: 32, format: signed },
+  { key: 'secondStep', label: 'Second half change', hint: 'Added at every step; wraps around at 256', min: -32, max: 32, format: signed },
   { key: 'secondEnd', label: 'Sweep end', hint: 'The sweep restarts when the second half lands exactly here', min: 0, max: 255 },
   { key: 'hold', label: 'Time per step', hint: 'How long each setting lasts', min: 32, max: 4096 },
 ];

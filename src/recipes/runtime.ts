@@ -47,7 +47,7 @@ export const WORDS: [example: string, meaning: string][] = [
   ['hold(ms)', 'Freeze the output where it is.'],
   ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
   ['shift(delays, amount)', 'Add an amount to every delay, dropping any that leave the range 1 to 255.'],
-  ['wrap(n)', 'Keep a number between 0 and 255 by wrapping round.'],
+  ['wrap(n)', 'Keep a number between 0 and 255 by wrapping around.'],
   ['sine, square, saw, pulse(width)', 'Ready-made shapes. Any formula works too: x => sin(x) * sin(3 * x)'],
   ['table(shape, size)', 'Turn a formula into a list of numbers.'],
   ['repeat(times, i => { ... })', 'Do something a number of times.'],

@@ -3,7 +3,7 @@ import type { DacStream } from '../engines/types.ts';
 /**
  * Turn DAC writes into audio. Each output sample is the average DAC level over its time
  * slot, which tames aliasing. A gentle high-pass then removes the DC offset (the job of the
- * coupling capacitor in a real amplifier), and the result is normalised to just under full scale.
+ * coupling capacitor in a real amplifier), and the result is normalized to just under full scale.
  */
 export function streamToAudio(s: DacStream, clock: number, rate: number): Float32Array<ArrayBuffer> {
   if (!s.times.length) return new Float32Array(1);
