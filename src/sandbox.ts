@@ -1,4 +1,4 @@
-import { asCode, command, disk, find, listing, loadable, type OnDisk } from './basic.ts';
+import { asCode, command, disk, find, listing, loadable, receive, type OnDisk } from './basic.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
 import { programKnobs, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
@@ -28,6 +28,43 @@ function save() {
   try { localStorage.setItem('sandbox', JSON.stringify(kept)); } catch { /* private windows may refuse */ }
 }
 
+/** A copy of the screen’s text, out of sight, to measure where things are. */
+const copy = document.createElement('div'), mark = document.createElement('span');
+copy.setAttribute('aria-hidden', 'true');
+mark.textContent = '|';
+$('code').parentElement!.append(copy);
+/** Where a place in the program is on the screen, before any scrolling. */
+function spot(at: number) {
+  const style = getComputedStyle(box);
+  copy.style.cssText = `position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;box-sizing:border-box;width:${box.clientWidth}px;padding:${style.padding};font:${style.font};white-space:pre-wrap;overflow-wrap:break-word`;
+  copy.replaceChildren(box.value.slice(0, at), mark);
+  return { top: mark.offsetTop, left: mark.offsetLeft, tall: mark.offsetHeight };
+}
+
+/** Scroll the screen so that a place in the program shows. */
+function reveal(at: number) {
+  const { top, tall } = spot(at);
+  if (top < box.scrollTop) box.scrollTop = top;
+  else if (top + 2 * tall > box.scrollTop + box.clientHeight) box.scrollTop = top + 2 * tall - box.clientHeight;
+  blink();
+}
+
+/** Put the cursor where the next letter goes. It is lit for a moment whenever it moves. */
+const cursor = $('cursor');
+let cursorAt = '';
+function blink() {
+  const at = box.selectionEnd, { top, left, tall } = spot(at), place = `translate(${left}px,${top - box.scrollTop}px)`;
+  cursor.hidden = box.selectionStart !== at;
+  cursor.classList.toggle('over', at < box.value.length && box.value[at] !== '\n');
+  cursor.style.height = `${tall}px`;
+  if (place === cursorAt) return;
+  cursorAt = cursor.style.transform = place;
+  for (const a of cursor.getAnimations()) a.currentTime = 0;
+}
+document.addEventListener('selectionchange', blink);
+for (const event of ['input', 'scroll', 'select', 'focus', 'blur', 'keyup', 'pointerup']) box.addEventListener(event, blink);
+new ResizeObserver(blink).observe(box);
+
 /** Put text into the program. While the visitor is typing, their own Undo can take it back. */
 let mine = false;
 function write(text: string, from: number, to: number) {
@@ -35,6 +72,7 @@ function write(text: string, from: number, to: number) {
   mine = true;
   if (document.activeElement !== box || !document.execCommand(text ? 'insertText' : 'delete', false, text)) box.setRangeText(text, from, to, 'end');
   mine = false;
+  reveal(box.selectionEnd);
   save();
 }
 
@@ -69,6 +107,7 @@ function say(message: string, line?: number) {
     const lines = box.value.split('\n'), from = lines.slice(0, line! - 1).join('\n').length + (line! > 1 ? 1 : 0);
     box.focus();
     box.setSelectionRange(from, from + (lines[line! - 1] ?? '').length);
+    reveal(from);
   };
 }
 
@@ -98,9 +137,13 @@ const lineAt = (at: number) => {
   return { from, to, text: box.value.slice(from, to), number: box.value.slice(0, from).split('\n').length - 1 };
 };
 
-function load(found: OnDisk) {
-  replace(listing(found));
-  say(`Loaded ${found.game.title}: ${found.sound.name}. Press Run.`);
+function load(found: OnDisk, changed?: string) {
+  replace(changed ?? listing(found));
+  // Changes from the workshop are the visitor's own work, so they are kept like any other
+  if (changed) { kept.base = ''; save(); }
+  box.setSelectionRange(0, 0); // a program is read from the top
+  box.scrollTop = 0;
+  say(`Loaded ${changed ? 'your ' : ''}${found.game.title}: ${found.sound.name}. Press Run.`);
   void perform({ quiet: true });
 }
 
@@ -132,7 +175,7 @@ function enter() {
   if (after.trim()) { box.setSelectionRange(at, at); void play(line.number); return; }
   const end = line.from + code.length, next = end < box.value.length ? lineAt(end + 1) : undefined;
   const indent = /^\s*/.exec(code)![0] + (/[{([]\s*$/.test(code) ? '  ' : '');
-  if (next && !next.text.trim()) { if (next.text !== indent) write(indent, next.from, next.to); else box.setSelectionRange(next.to, next.to); }
+  if (next && !next.text.trim()) { if (next.text !== indent) write(indent, next.from, next.to); else { box.setSelectionRange(next.to, next.to); reveal(next.to); } }
   else write(`\n${indent}`, end, end);
   if (code.trim()) void play(line.number);
 }
@@ -209,5 +252,14 @@ $('download').onclick = async () => {
 box.value = kept.code;
 box.setSelectionRange(box.value.length, box.value.length);
 box.focus({ preventScroll: true });
+reveal(box.value.length);
 save();
-void perform({ quiet: true });
+/** Open the sound the address asks for, then forget it, so that a reload brings back the visitor's program and not the sound again. */
+function arrive() {
+  const asked = receive(location.hash);
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (asked) { player.stop(); load(asked.found, asked.changed); }
+  return !!asked;
+}
+window.addEventListener('hashchange', arrive);
+if (!arrive()) void perform({ quiet: true });

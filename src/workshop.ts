@@ -1,3 +1,4 @@
+import { place, send } from './basic.ts';
 import { fillSlot, renderSlot, slotCycles, slotSeconds } from './engines/slot.ts';
 import type { DacStream } from './engines/types.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
@@ -133,6 +134,9 @@ export function createWorkshop(game: Exhibit) {
     player.reset();
     for (const { player } of chain) player.reset();
     $('chain').hidden = !next.engine.recording;
+    // A spoken line is a recording, so it has no program to open
+    $('to-sandbox').hidden = !!next.engine.recording;
+    $<HTMLAnchorElement>('to-sandbox').href = `../sandbox/${place({ game, sound })}`;
     $('views').replaceChildren(...['All controls', ...next.recipes(params).map((r) => r.name)].map((name, i) => {
       const b = document.createElement('button');
       b.textContent = name;
@@ -188,6 +192,9 @@ export function createWorkshop(game: Exhibit) {
   for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; dd.textContent = meaning; $('words').append(dt, dd); }
   $('slot').onchange = () => { update(); void changed(); };
   $('reset').onclick = () => { params = structuredClone(sound.params); text.setCustomValidity(''); drafts = new Map(); view(tab); void changed(); };
+  const pass = () => send({ game, sound }, tab ? code : recipe(params));
+  $('to-sandbox').onclick = pass;
+  $('to-sandbox').onauxclick = pass;
   $('download').onclick = () => {
     const url = URL.createObjectURL(new Blob([encodeWav(audio, RATE)], { type: 'audio/wav' })), a = document.createElement('a');
     a.href = url;

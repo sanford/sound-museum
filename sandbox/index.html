@@ -22,15 +22,16 @@
       <a href="../#tricks">Tricks</a>
       <a href="../#map">Sound map</a>
       <a href="../speech/">Speech chip</a>
+      <a href="../sandbox/">Sandbox</a>
     </div>
   </nav>
   <main class="wrap">
     <h1>Make your own sound</h1>
-    <p class="lead">Press Return to hear a line. Change its number, and press Return again. Or tap a word to add it.</p>
+    <p class="lead">Press Return to hear your code. Change a value and press Return to listen.</p>
     <div class="desk">
       <section class="computer" aria-label="Your program">
         <p class="boot">DIGITAL SOUND MUSEUM<br><span id="on-disk"></span> SOUNDS ON DISK</p>
-        <textarea id="code" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Your program" aria-describedby="says"></textarea>
+        <div class="paper"><textarea id="code" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Your program" aria-describedby="says"></textarea><i id="cursor" aria-hidden="true"></i></div>
         <div class="foot-row">
           <div class="says-row"><p id="says"><span id="message" role="status">READY.</span> <button id="show-line" hidden></button></p><div class="keys"><button class="go quiet" id="new">New</button><button class="go" id="run">Run</button></div></div>
           <div id="taps" role="group" aria-label="Add a line"></div>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asCode, command, disk, find, listing, loadable } from '../src/basic.ts';
+import { asCode, command, disk, find, listing, loadable, place, receive, send } from '../src/basic.ts';
 import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
 import { SIMPLE } from '../src/recipes/simple.ts';
 import { statements } from '../src/recipes/statements.ts';
@@ -88,4 +88,20 @@ test('every sound but the spoken lines loads, and plays as it does on its own pa
   assert.equal(find('WARP')?.game.id, 'stargate');
   assert.equal(find('nonsense'), undefined);
   assert.equal(find('defender'), undefined, 'a game is not one sound');
+});
+
+test('a sound goes from its page to the sandbox, with any changes, once', () => {
+  const kept = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) } });
+  assert.equal(new Set(loadable.map(place)).size, loadable.length, 'every sound has an address of its own');
+  const [warp, fire] = [find('WARP')!, find('defender fire')!];
+  send(warp, 'beep()');
+  assert.deepEqual(receive(place(warp)), { found: warp, changed: '// Stargate: Warp\nbeep()' });
+  assert.equal(receive(place(warp))!.changed, undefined);
+  send(warp, 'beep()');
+  assert.equal(receive(place(fire))!.changed, undefined, 'changes to one sound never reach another');
+  send(warp, warp.sound.recipes(warp.sound.params)[0].code);
+  assert.equal(kept.size, 0);
+  assert.equal(receive('#stargate/nothing'), undefined);
+  assert.equal(receive('#sinistar/i-hunger'), undefined);
 });
