@@ -1,0 +1,19 @@
+/** A stream of writes to a DAC. `times` are in CPU cycles, `values` are raw DAC codes (0-255). */
+export interface DacStream {
+  times: number[];
+  values: number[];
+  /** Total length in cycles. */
+  length: number;
+  /** True if the sound was still going when it hit the time limit. */
+  truncated: boolean;
+}
+
+export interface SliderDef<P> {
+  key: keyof P & string;
+  label: string;
+  hint: string;
+  min: number;
+  max: number;
+  /** Text for the value readout; defaults to the number itself. */
+  format?: (value: number) => string;
+}

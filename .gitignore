@@ -1,0 +1,9 @@
+roms/
+*.zip
+*.7z
+*.rom
+*.ic12
+*.snd
+node_modules/
+dist/
+.DS_Store

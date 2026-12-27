@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Digital Sound Museum</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header><p class="museum">Digital Sound Museum</p></header>
+  <main>
+    <div class="label"><h1 id="title"></h1><p id="credit"></p></div>
+    <nav id="sounds" aria-label="Sounds"></nav>
+    <section class="exhibit" aria-labelledby="sound-name">
+      <div class="about"><h2 id="sound-name"></h2><p id="note"></p></div>
+      <div class="screen">
+        <canvas id="scope" aria-label="Waveform of the whole sound"></canvas>
+        <p id="status" role="status"></p>
+      </div>
+      <div class="transport">
+        <button id="play" class="primary">Play</button>
+        <label><input type="checkbox" id="auto" checked> Play after each change</label>
+        <span class="gap"></span>
+        <button id="reset">Reset to original</button>
+        <button id="download">Download .wav</button>
+      </div>
+      <div class="controls">
+        <fieldset><legend>Waveform</legend>
+          <label class="row" for="wave-preset">Start from <select id="wave-preset"></select></label>
+          <canvas id="wave" class="draw" aria-label="Waveform editor: drag to draw"></canvas>
+          <p class="hint">Drag to draw one cycle of the wave.</p>
+        </fieldset>
+        <fieldset><legend>Pitch pattern</legend>
+          <label class="row" for="pattern-text">Delays <input id="pattern-text" spellcheck="false" autocomplete="off"></label>
+          <canvas id="pattern" class="draw" aria-label="Pitch pattern editor: drag to draw"></canvas>
+          <p class="hint">Drag the bars, or type numbers from 0 to 255. Longer delays sound lower.</p>
+        </fieldset>
+        <fieldset class="wide"><legend>Playback</legend><div id="sliders"></div></fieldset>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
