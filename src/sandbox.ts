@@ -142,7 +142,7 @@ async function perform({ line, quiet = false }: { line?: number; quiet?: boolean
   const { stream, sliders } = reply.result;
   if (line === undefined) knobs.show(sliders);
   stale = false;
-  if (!quiet) say(stream.times.length || line !== undefined ? 'READY.' : 'That ran, but it made no sound.');
+  if (!quiet) say(stream.times.length || line !== undefined ? '' : 'That ran, but it made no sound.');
   if (!stream.times.length) { if (line === undefined) player.load(new Float32Array(1)); return false; }
   player.load(streamToAudio(stream, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : 'What the program sounds like' });
   return true;
@@ -268,7 +268,7 @@ function add(example: string) {
   if (kept.waiting) say(READ_FIRST);
   else void play(lineAt(box.selectionEnd).number);
 }
-function clear() { player.stop(); replace(''); say('READY.'); void perform({ quiet: true }); }
+function clear() { player.stop(); replace(''); say(''); void perform({ quiet: true }); }
 
 // ---- the page
 
@@ -316,7 +316,7 @@ picker.onchange = () => { if (picker.value) { player.stop(); load(loadable[+pick
 for (const button of document.querySelectorAll('#taps button, #simple button, .actions button, #run, #new, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
 $('run').onclick = () => void play();
 $('new').onclick = clear;
-$('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say('READY.'); void perform({ quiet: true }); };
+$('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say(''); void perform({ quiet: true }); };
 $('share').onclick = async () => {
   if (!box.value.trim()) { say('There is no program to send yet.', 0); return; }
   if (box.value.length > LONGEST_PROGRAM) { say('This program is too long for a link.', 0); return; }
