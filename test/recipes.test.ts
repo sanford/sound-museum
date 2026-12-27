@@ -66,8 +66,9 @@ test('every sound picture exists', async () => {
   }
 });
 
-test('every game has its own page', async () => {
-  const { readFileSync } = await import('node:fs');
+test('every game has its own page and link preview', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  for (const { game } of exhibits) assert.ok(existsSync(new URL(`../public/${game.id}/card.png`, import.meta.url)), game.id);
   for (const { game } of exhibits) assert.match(readFileSync(new URL(`../${game.id}/index.html`, import.meta.url), 'utf8'), new RegExp(`data-game="${game.id}"`));
 });
 

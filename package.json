@@ -1,6 +1,7 @@
 {
   "name": "sound-museum",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

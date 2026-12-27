@@ -1,5 +1,7 @@
 # Digital Sound Museum
 
+**[Visit the museum](https://sanford.github.io/sound-museum/)**
+
 Sound algorithms from games and devices, rebuilt as readable code you can tweak, play and save as `.wav`.
 
     npm install
@@ -13,4 +15,8 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 
 No ROMs belong in this repo. The pictures in `public/stargate` and `public/defender` are screenshots of the games; the scripts that take them, `tools/*-shots.sh`, are in the internal repo.
 
-To add a game: describe it in `src/exhibits/`, list it in `src/exhibits/index.ts`, copy `stargate/index.html` to a folder named after it, and add that page to `vite.config.ts`.
+To add a game: describe it in `src/exhibits/`, list it in `src/exhibits/index.ts`, copy `stargate/index.html` to a folder named after it and change the game's name in it, and add that page to `vite.config.ts`.
+
+## License
+
+The code is under the [MIT License](LICENSE). That does not cover the game screenshots, sprites and logos in `public/`, or the waveforms and settings that come from the original sound ROMs. Those belong to their owners, and the game names are their trademarks. This is a fan project with no connection to them.
