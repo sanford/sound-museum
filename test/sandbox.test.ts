@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { asCode, command, disk, find, listing, loadable } from '../src/basic.ts';
+import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
+import { SIMPLE } from '../src/recipes/simple.ts';
+import { statements } from '../src/recipes/statements.ts';
+
+const CLOCK = 3579545 / 4;
+const run = (code: string, line?: number) => runRecipe(code, 30 * CLOCK, CLOCK, [], line);
+const seconds = (code: string, line?: number) => run(code, line).stream.length / CLOCK;
+const fails = (code: string, message: string | RegExp, line?: number, at?: number) => assert.throws(() => run(code, at), (e: RecipeError) => {
+  if (typeof message === 'string') assert.equal(e.message, message); else assert.match(e.message, message);
+  assert.equal(e.line, line);
+  return true;
+});
+
+test('every simple word works as shown, and with nothing in its brackets', () => {
+  for (const { name, example } of SIMPLE) {
+    assert.ok(example.startsWith(`${name}(`));
+    for (const code of [example, name === 'play' ? "play('C')" : `${name}()`]) assert.ok(seconds(code) > 0.1, code);
+  }
+  assert.ok(Math.abs(seconds('beep(440, 0.5)') - 0.5) < 0.001);
+  assert.ok(Math.abs(seconds('zap(1600, 100, 0.5)') - 0.5) < 0.01);
+  assert.ok(Math.abs(seconds('boom(2)') - 2) < 0.1);
+  assert.ok(seconds('tone(square, { hz: 440 })') > 0.2, 'a note with no length can be heard');
+});
+
+test('play is in tune', () => {
+  const rises = ({ stream: { values } }: ReturnType<typeof run>) => values.filter((v, i) => i && v > values[i - 1]).length;
+  assert.equal(rises(run("play('A', 1)")), 439); // 440 waves, and the first starts high
+  assert.ok(Math.abs(rises(run("play('C5', 1)")) - 522) <= 1);
+  assert.equal(run("play('c - c')").stream.length, run("play('C - C')").stream.length);
+});
+
+test('one line can be heard by itself, with everything before it still true', () => {
+  const code = 'const high = 900\nbeep(200, 1)\nzap(high, 100, 0.5)\nbeep(300, 2)';
+  const { stream } = run(code, 2);
+  assert.ok(Math.abs((stream.length - stream.times[0]) / CLOCK - 0.5) < 0.01);
+  assert.equal(run(code, 0).stream.times.length, 0, 'a line that makes no sound');
+  const loop = 'for (const hz of [200, 300]) {\n  beep(hz)\n}\nbeep(100)';
+  for (const line of [0, 1, 2]) assert.ok(Math.abs(seconds(loop, line) - 0.4) < 0.001, `line ${line} plays the whole loop`);
+  assert.throws(() => run('beep()\nrepeat(3, () => {', 1), { unfinished: true });
+});
+
+test('a program is divided where it should be', () => {
+  const parts = (code: string) => statements(code).map((s) => `${s.from}-${s.to}${s.error ? '!' : ''}`).join(' ');
+  assert.equal(parts('beep()\n\nzap()'), '0-0 2-2');
+  assert.equal(parts('for (const a of [1])\n  beep()\nzap()'), '0-1 2-2');
+  assert.equal(parts('if (1) {\n  beep()\n}\nelse {\n  zap()\n}'), '0-5');
+  assert.equal(parts("play('( (')\nbeep() // {"), '0-0 1-1');
+  assert.equal(parts('beep()\nbeep 440 5\nzap()'), '0-0 1-1! 2-2');
+});
+
+test('mistakes get help', () => {
+  fails('beep()\nzpa(3)', 'I don’t know “zpa”. Did you mean zap?', 2);
+  fails('wobbleplex()', 'I don’t know “wobbleplex”.', 1);
+  fails('beep()\n\nzap(900', 'Something is not finished. Is a ) or a } missing?', 3);
+  fails('beep(0)', /hz is 0/, 1);
+  fails('beep()\nbeep("loud")', 'hz needs to be a number', 2);
+  fails('const a = 1\na = 2', /Make it with let/, 2);
+});
+
+test('BASIC habits turn into code', () => {
+  for (const [typed, code] of [
+    ['beep 440', 'beep(440)'], ['BEEP 440, 0.5', 'beep(440, 0.5)'], ['ZAP', 'zap()'], ['  boom 2 // big', '  boom(2) // big'], ["PLAY 'C E G'", "play('C E G')"],
+    ['zap(900, 200', 'zap(900, 200)'], ['beep(max(200, 300)', 'beep(max(200, 300))'], ['beep(440)', 'beep(440)'],
+    ['const beep = 4', 'const beep = 4'], ['beep = 4', 'beep = 4'], ['tone(sine, {', 'tone(sine, {'], ['zap(', 'zap('], ['// beep 440', '// beep 440'], ['', ''],
+  ]) assert.equal(asCode(typed), code);
+});
+
+test('commands are told apart from code', () => {
+  assert.deepEqual(command('LOAD "DEFENDER FIRE"'), { name: 'load', text: 'DEFENDER FIRE' });
+  assert.deepEqual(command('load warp'), { name: 'load', text: 'warp' });
+  assert.equal(command('new')?.name, 'new');
+  assert.equal(command('RUN')?.name, 'run');
+  for (const code of ['new Map()', 'run(3)', 'loader()', 'const load = 3', 'beep()']) assert.equal(command(code), undefined, code);
+});
+
+test('every sound but the spoken lines loads, and plays as it does on its own page', () => {
+  assert.equal(disk.length - loadable.length, 6);
+  for (const d of loadable) {
+    assert.equal(find(`${d.game.title} ${d.sound.name}`), d);
+    const mine = run(listing(d)).stream, own = runRecipe(d.sound.recipes(d.sound.params)[0].code, 30 * CLOCK, CLOCK).stream;
+    assert.ok(mine.values.length);
+    assert.deepEqual(mine.values, own.values, d.sound.name);
+    assert.ok(statements(listing(d)).every((s) => !s.error), `${d.sound.name} divides into parts that make sense`);
+  }
+  assert.equal(find('WARP')?.game.id, 'stargate');
+  assert.equal(find('nonsense'), undefined);
+  assert.equal(find('defender'), undefined, 'a game is not one sound');
+});

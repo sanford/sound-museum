@@ -13,6 +13,7 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/exhibits/`: the settings and notes for each game
 - `src/analysis/`: the steps that explain how each sound is made
 - `src/home.ts`, `src/game.ts`, `src/workshop.ts`: the home page, a game's page and its sound design workshop
+- `sandbox/`, `src/sandbox.ts`: write your own sounds. `src/recipes/simple.ts` has the beginner’s words, and `src/basic.ts` understands `beep 440` and `LOAD "WARP"`
 - `speech/`, `src/speech.ts`: record a voice and hear it through a 1980s speech chip
 - `src/lib/audio.ts`: DAC output to audio, and `.wav` export
 

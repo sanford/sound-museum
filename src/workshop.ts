@@ -3,10 +3,11 @@ import type { DacStream } from './engines/types.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
 import type { Exhibit, Params, Sound } from './exhibits/types.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { programKnobs, range, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
 import { surface } from './lib/scope.ts';
 import { run } from './recipes/client.ts';
-import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
+import { WORDS } from './recipes/runtime.ts';
 
 /** The most to play of a sound, in seconds. */
 export const LONGEST = 30;
@@ -20,7 +21,7 @@ const WAVE_NAMES: Record<keyof typeof WAVES, string> = {
 export function createWorkshop(game: Exhibit) {
   const { clock } = game;
   let sound: Sound = game.sounds[0], params: Params = {}, tab = 0, code = '', audio: Float32Array<ArrayBuffer> = new Float32Array(1);
-  let drafts = new Map<number, string>(), draftsFor = '', shape = '', typing = 0;
+  let drafts = new Map<number, string>(), draftsFor = '', typing = 0;
   let ready: Promise<boolean> = Promise.resolve(true);
   const codeBox = $<HTMLTextAreaElement>('code'), player = createPlayer($('work-player'), { small: true, label: 'Your version', ready: () => ready });
   /** A voice passes through three stages on its way into the chip, with a player each. */
@@ -30,21 +31,6 @@ export function createWorkshop(game: Exhibit) {
   const longest = () => (sound.seconds ?? LONGEST) * clock;
   const slot = () => ($<HTMLInputElement>('slot').checked ? sound.slot : undefined);
   const recipe = (from: Params, t = tab) => sound.recipes(from)[Math.max(0, t - 1)].code;
-
-  function range(label: string, hint = '') {
-    const div = document.createElement('div');
-    div.className = 'knob';
-    div.innerHTML = '<label><b></b><output></output><input class="big-range" type="range"></label><p class="hint"></p>';
-    div.querySelector('b')!.textContent = label;
-    div.querySelector('p')!.textContent = hint;
-    const input = div.querySelector('input')!, output = div.querySelector('output')!;
-    const put = (value: number, text = String(value)) => {
-      if (document.activeElement !== input || +input.value !== value) input.value = String(value);
-      output.textContent = text;
-      input.style.setProperty('--at', String((value - +input.min) / (+input.max - +input.min || 1)));
-    };
-    return { div, input, put };
-  }
 
   function bars(id: string, values: number[], middle: boolean) {
     const c = $<HTMLCanvasElement>(id);
@@ -118,34 +104,12 @@ export function createWorkshop(game: Exhibit) {
     }
     $('code-error').textContent = '';
     const { stream, sliders } = reply.result;
-    recipeKnobs(sliders);
+    recipeKnobs.show(sliders);
     show(s ? fillSlot(stream, s, clock) : stream, code === recipe(sound.params) && (!sound.engine.recording || same()));
     return true;
   }
 
-  let puts: ReturnType<typeof range>[] = [];
-  function recipeKnobs(sliders: RecipeSlider[]) {
-    const next = JSON.stringify(sliders.map(({ value: _, ...rest }) => rest));
-    if (next !== shape) {
-      shape = next;
-      puts = sliders.map((s) => {
-        const knob = range(s.label);
-        Object.assign(knob.input, { min: String(s.min), max: String(s.max), step: String(s.step) });
-        knob.input.oninput = () => { edit(setSlider(code, s.label, knob.input.value)); knob.put(+knob.input.value); update(); };
-        knob.input.onchange = () => void changed();
-        return knob;
-      });
-      $('recipe-settings').hidden = !sliders.length;
-      $('recipe-sliders').replaceChildren(...puts.map((p) => p.div));
-    }
-    sliders.forEach((s, i) => puts[i].put(s.value));
-  }
-  function setSlider(source: string, label: string, value: string) {
-    const start = source.indexOf(`slider('${label}',`);
-    if (start < 0) return source;
-    const from = start + `slider('${label}',`.length;
-    return source.slice(0, from) + source.slice(from).replace(/^\s*[^,)]+/, ` ${value}`);
-  }
+  const recipeKnobs = programKnobs($('recipe-settings'), $('recipe-sliders'), (label, value) => { edit(setSlider(code, label, value)); update(); }, () => void changed());
   function edit(next: string) { code = next; drafts.set(tab, next); if (codeBox.value !== next) codeBox.value = next; }
 
   async function changed() {
@@ -165,7 +129,7 @@ export function createWorkshop(game: Exhibit) {
   function open(next: Sound) {
     sound = next;
     params = structuredClone(next.params);
-    drafts = new Map(); draftsFor = ''; shape = '';
+    drafts = new Map(); draftsFor = ''; recipeKnobs.forget();
     player.reset();
     for (const { player } of chain) player.reset();
     $('chain').hidden = !next.engine.recording;

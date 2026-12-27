@@ -1,7 +1,7 @@
 import type { RecipeResult } from './runtime.ts';
 
-export interface RecipeRequest { code: string; maxCycles: number; clock: number; /** A recording, as single bits, for speech recipes. */ bits?: Uint8Array }
-export type RecipeReply = { result: RecipeResult; error?: undefined } | { error: string; line?: number };
+export interface RecipeRequest { code: string; maxCycles: number; clock: number; /** A recording, as single bits, for speech recipes. */ bits?: Uint8Array; /** Hear only the statement on this line, counting from 0. */ line?: number }
+export type RecipeReply = { result: RecipeResult; error?: undefined } | { error: string; line?: number; unfinished?: boolean };
 
 const TIMEOUT_MS = 5000;
 let worker: Worker | undefined;

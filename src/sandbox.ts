@@ -1,0 +1,213 @@
+import { asCode, command, disk, find, listing, loadable, type OnDisk } from './basic.ts';
+import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { programKnobs, setSlider } from './lib/knobs.ts';
+import { createPlayer, RATE } from './lib/player.ts';
+import { run } from './recipes/client.ts';
+import { WORDS } from './recipes/runtime.ts';
+import { SIMPLE } from './recipes/simple.ts';
+
+const CLOCK = 3579545 / 4;
+/** The most to play, in seconds. The longest sound in the museum just fits. */
+const LONGEST = 61;
+const START = 'beep(440)';
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const box = $<HTMLTextAreaElement>('code');
+
+// ---- keeping programs
+
+/** `base` is the program as it was loaded, to tell whether the visitor has changed it. `shelf` holds their programs that others took the place of. */
+let kept = { code: START, base: START, shelf: [] as string[] };
+try {
+  const saved = JSON.parse(localStorage.getItem('sandbox') ?? '{}') as Partial<typeof kept>;
+  kept = { code: String(saved.code ?? START), base: String(saved.base ?? START), shelf: Array.isArray(saved.shelf) ? saved.shelf.map(String) : [] };
+} catch { /* nothing usable was saved */ }
+
+function save() {
+  kept.code = box.value;
+  $('back').hidden = !kept.shelf.length;
+  try { localStorage.setItem('sandbox', JSON.stringify(kept)); } catch { /* private windows may refuse */ }
+}
+
+/** Put text into the program. While the visitor is typing, their own Undo can take it back. */
+let mine = false;
+function write(text: string, from: number, to: number) {
+  box.setSelectionRange(from, to);
+  mine = true;
+  if (document.activeElement !== box || !document.execCommand(text ? 'insertText' : 'delete', false, text)) box.setRangeText(text, from, to, 'end');
+  mine = false;
+  save();
+}
+
+/** Start on another program. If the visitor wrote the one on screen, it goes on the shelf. */
+function replace(code: string, last = false) {
+  const now = box.value;
+  if (now.trim() && now !== kept.base) { if (last) kept.shelf.unshift(now); else kept.shelf.push(now); }
+  kept.shelf = kept.shelf.slice(-20);
+  if (now !== code) write(code, 0, now.length);
+  kept.base = code;
+  box.setSelectionRange(code.length, code.length);
+  save();
+}
+
+// ---- playing
+
+let typing = 0, stale = false;
+const player = createPlayer($('player'), { small: true, label: 'Your sound', ready: async () => (stale ? perform({}) : true) });
+const knobs = programKnobs($('settings'), $('knobs'), (label, value) => {
+  const next = setSlider(box.value, label, value);
+  if (next !== box.value) { const at = box.selectionStart; box.value = next; box.setSelectionRange(at, at); save(); }
+  void perform({ quiet: true });
+}, () => { void perform({}).then((ok) => { if (ok) player.play(); }); });
+
+function say(message: string, line?: number) {
+  $('message').textContent = message;
+  $('says').classList.toggle('wrong', line !== undefined);
+  const show = $<HTMLButtonElement>('show-line');
+  show.hidden = !line;
+  show.textContent = `Show line ${line}`;
+  show.onclick = () => {
+    const lines = box.value.split('\n'), from = lines.slice(0, line! - 1).join('\n').length + (line! > 1 ? 1 : 0);
+    box.focus();
+    box.setSelectionRange(from, from + (lines[line! - 1] ?? '').length);
+  };
+}
+
+/** Work out the sound of the program, or of one line of it. True if there is something to hear. */
+async function perform({ line, quiet = false }: { line?: number; quiet?: boolean }): Promise<boolean> {
+  clearTimeout(typing);
+  const reply = await run({ code: box.value, clock: CLOCK, maxCycles: LONGEST * CLOCK, line });
+  if (!reply) return false;
+  if (reply.error !== undefined) {
+    if (!quiet) say(reply.unfinished ? 'Keep going…' : reply.error.replace('This recipe', 'This program'), reply.unfinished ? undefined : reply.line ?? 0);
+    return false;
+  }
+  const { stream, sliders } = reply.result;
+  if (line === undefined) knobs.show(sliders);
+  stale = false;
+  if (!quiet) say(stream.times.length || line !== undefined ? 'READY.' : 'That ran, but it made no sound.');
+  if (!stream.times.length) { if (line === undefined) player.load(new Float32Array(1)); return false; }
+  player.load(streamToAudio(stream, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : 'Your whole program' });
+  return true;
+}
+const play = async (line?: number) => { player.stop(); if (await perform({ line })) player.play(); };
+
+// ---- typing
+
+const lineAt = (at: number) => {
+  const from = box.value.lastIndexOf('\n', at - 1) + 1, end = box.value.indexOf('\n', at), to = end < 0 ? box.value.length : end;
+  return { from, to, text: box.value.slice(from, to), number: box.value.slice(0, from).split('\n').length - 1 };
+};
+
+function load(found: OnDisk) {
+  replace(listing(found));
+  say(`Loaded ${found.game.title}: ${found.sound.name}. Press Run.`);
+  void perform({ quiet: true });
+}
+
+/** Do what a command says. The line it was typed on is taken away first. */
+function obey({ name, text }: NonNullable<ReturnType<typeof command>>, { from, to }: ReturnType<typeof lineAt>) {
+  player.stop();
+  const untouched = box.value.slice(0, Math.max(0, from - 1)) === kept.base;
+  write('', Math.max(0, from - 1), to);
+  if (untouched) kept.base = box.value;
+  if (name === 'new') clear();
+  else if (name === 'run') void play();
+  else if (name === 'list') say('Your program is already on the screen.');
+  else if (!text) { say('Which sound? Choose one from the list, or type its name after LOAD.'); }
+  else {
+    const found = find(text);
+    if (found) load(found);
+    else say(find(text, disk) ? 'That line was spoken by an actor, so it has no program to load.' : `There is no sound called “${text}”. The list has them all.`, 0);
+  }
+}
+
+/** Return plays the line it is pressed on. At the end of a line it also moves on, and anywhere else it stays, ready for another change. */
+function enter() {
+  const at = box.selectionStart, line = lineAt(at), before = box.value.slice(line.from, at), after = box.value.slice(at, line.to);
+  if (box.selectionEnd !== at || (!before.trim() && after.trim()) || (/[{([]\s*$/.test(before) && /^\s*[})\]]/.test(after))) { write('\n', at, box.selectionEnd); return; }
+  const asked = command(line.text);
+  if (asked) { obey(asked, line); return; }
+  const code = asCode(line.text);
+  if (code !== line.text) write(code, line.from, line.to);
+  if (after.trim()) { box.setSelectionRange(at, at); void play(line.number); return; }
+  const end = line.from + code.length, next = end < box.value.length ? lineAt(end + 1) : undefined;
+  const indent = /^\s*/.exec(code)![0] + (/[{([]\s*$/.test(code) ? '  ' : '');
+  if (next && !next.text.trim()) { if (next.text !== indent) write(indent, next.from, next.to); else box.setSelectionRange(next.to, next.to); }
+  else write(`\n${indent}`, end, end);
+  if (code.trim()) void play(line.number);
+}
+box.addEventListener('beforeinput', (e) => {
+  if (mine || (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph')) return;
+  e.preventDefault();
+  enter();
+});
+box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void play(); } });
+box.oninput = (e) => {
+  if (mine) return;
+  // A closing bracket on a line of its own belongs one step further out
+  const line = lineAt(box.selectionEnd);
+  if ((e as InputEvent).inputType === 'insertText' && /^ {2,}[})\]]$/.test(line.text)) write(line.text.slice(2), line.from, line.to);
+  save();
+  stale = true;
+  clearTimeout(typing);
+  typing = window.setTimeout(() => { if (!player.playing) void perform({ quiet: true }); }, 400);
+};
+
+/** Add a line below the one the visitor is on, or fill it in if it is empty, and play it. */
+function add(example: string) {
+  const line = lineAt(box.selectionEnd), empty = !line.text.trim();
+  write(empty ? example : `\n${example}`, empty ? line.from : line.to, line.to);
+  void play(lineAt(box.selectionEnd).number);
+}
+function clear() { player.stop(); replace(''); say('READY.'); void perform({ quiet: true }); }
+
+// ---- the page
+
+$('on-disk').textContent = String(loadable.length);
+for (const { name, example, meaning, code } of SIMPLE) {
+  const tap = document.createElement('button'), li = document.createElement('li');
+  tap.textContent = name;
+  tap.onclick = () => add(example);
+  $('taps').append(tap);
+  li.innerHTML = '<button></button><p></p><pre></pre>';
+  const button = li.querySelector('button')!;
+  button.textContent = example;
+  button.title = 'Add this line to your program';
+  button.onclick = () => { add(example); $('player').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  li.querySelector('p')!.textContent = meaning;
+  li.querySelector('pre')!.textContent = code;
+  $('simple').append(li);
+}
+for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; dd.textContent = meaning; $('words').append(dt, dd); }
+
+const picker = $<HTMLSelectElement>('load');
+for (const game of new Set(loadable.map((d) => d.game))) {
+  const group = document.createElement('optgroup');
+  group.label = game.title;
+  loadable.forEach((d, i) => { if (d.game === game) group.append(new Option(d.sound.name, String(i))); });
+  picker.append(group);
+}
+picker.onchange = () => { if (picker.value) { player.stop(); load(loadable[+picker.value]); } picker.value = ''; };
+
+// Buttons leave the cursor where it is
+for (const button of document.querySelectorAll('#taps button, #simple button, .actions button, #run, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
+$('run').onclick = () => void play();
+$('new').onclick = clear;
+$('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say('READY.'); void perform({ quiet: true }); };
+$('download').onclick = async () => {
+  const reply = await run({ code: box.value, clock: CLOCK, maxCycles: LONGEST * CLOCK });
+  if (!reply) return;
+  if (reply.error !== undefined) { say(reply.error, reply.line ?? 0); return; }
+  if (!reply.result.stream.times.length) { say('There is no sound to download yet.', 0); return; }
+  const url = URL.createObjectURL(new Blob([encodeWav(streamToAudio(reply.result.stream, CLOCK, RATE), RATE)], { type: 'audio/wav' })), a = document.createElement('a');
+  a.href = url;
+  a.download = 'my-sound.wav';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+box.value = kept.code;
+box.setSelectionRange(box.value.length, box.value.length);
+box.focus({ preventScroll: true });
+save();
+void perform({ quiet: true });

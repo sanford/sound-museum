@@ -1,6 +1,9 @@
 import { Dac, FRAMES_PER_SECOND, POWER_ON_SEED, ShiftRegister } from '../engines/dac.ts';
 import { keepInRange } from '../engines/gwave.ts';
 import type { DacStream } from '../engines/types.ts';
+import { friendly } from './friendly.ts';
+import { SIMPLE, SIMPLE_CODE } from './simple.ts';
+import { statements, unfinished } from './statements.ts';
 
 /**
  * The recipe language: plain JavaScript plus a few words for making sound.
@@ -17,6 +20,8 @@ export interface RecipeResult { stream: DacStream; sliders: RecipeSlider[] }
 
 export class RecipeError extends Error {
   line?: number;
+  /** The line being played only needs more typing. */
+  unfinished?: boolean;
   constructor(message: string, line?: number) {
     super(message);
     this.line = line;
@@ -33,7 +38,7 @@ const byte = (v: number) => ((v % 256) + 256) % 256;
 export const WORDS: [example: string, meaning: string][] = [
   ['samples(table, { delay, cycles })', 'Step through a list of numbers from 0 to 255, waiting `delay` between them. Add `halve: true` to halve each number on its way out, as Sinistar does.'],
   ['samples(table, { speed, cycles })', 'Send samples at a fixed rate and move through the list faster or slower. 256 moves one place per sample.'],
-  ['tone(shape, { hz, cycles })', 'Generate a wave from a formula. Each tone carries on exactly where the last one ended.'],
+  ['tone(shape, { hz, cycles })', 'Generate a wave from a formula. Each tone carries on exactly where the last one ended. Say how long in `seconds` instead of `cycles` if you like.'],
   ['tone(shape, { delay, size, cycles })', 'The same, at the pitch `samples` would give a list of that size.'],
   ['put(level, ticks)', 'Set the output to a level from 0 to 255, then wait. The sound CPU ticks 895 times a millisecond.'],
   ['analog(level, ticks)', 'The same, but the level can have a fraction.'],
@@ -41,6 +46,7 @@ export const WORDS: [example: string, meaning: string][] = [
   ['output()', 'The level being sent right now, from 0 to 255.'],
   ['bit()', 'A random 0 or 1. Many recipes make their own, to show how the original did it.'],
   ['cut(frames, () => { ... })', 'Play something, but cut it off after a number of video frames.'],
+  ['SECOND', 'How many ticks there are in a second.'],
   ['hold(ms)', 'Freeze the output where it is.'],
   ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
   ['shift(delays, amount, saved)', 'Add an amount to every delay, dropping any that leave the range 1 to 255. It takes time, as it did on the original CPU; `saved` takes some ticks off.'],
@@ -59,7 +65,17 @@ function number(value: unknown, name: string, min: number, max: number): number 
   return value;
 }
 
-export function runRecipe(code: string, maxCycles: number, clock: number, bits: ArrayLike<number> = []): RecipeResult {
+/** Play a recipe. Give a `line`, counting from 0, to hear only the statement on it: what comes before still runs, unheard. */
+export function runRecipe(code: string, maxCycles: number, clock: number, bits: ArrayLike<number> = [], line?: number): RecipeResult {
+  let heard = 0;
+  if (line !== undefined) {
+    const all = statements(code), wanted = all.find((s) => s.from <= line && s.to >= line);
+    if (!wanted) return { stream: { times: [], values: [], length: 0, truncated: false }, sliders: [] };
+    if (wanted.error && unfinished(wanted.error)) throw Object.assign(new RecipeError('', wanted.from + 1), { unfinished: true });
+    const lines = code.split('\n').slice(0, wanted.to + 1);
+    lines[wanted.from] = `listenFromHere();${lines[wanted.from]}`;
+    code = lines.join('\n');
+  }
   const dac = new Dac();
   let random = new ShiftRegister(POWER_ON_SEED);
   const sliders: RecipeSlider[] = [];
@@ -118,13 +134,15 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
       }
     },
 
-    tone(shape: Shape, options: { hz?: number; delay?: number; size?: number; cycles?: number } = {}) {
+    tone(shape: Shape, options: { hz?: number; delay?: number; size?: number; cycles?: number; seconds?: number } = {}) {
       starts('tone');
       if (typeof shape !== 'function') throw new RecipeError('tone needs a shape, such as sine');
-      const cycles = number(options.cycles ?? 1, 'cycles', 0, 1e6);
       const period = options.hz !== undefined
         ? clock / number(options.hz, 'hz', 1, 20000)
         : number(options.size ?? 72, 'size', 2, 4096) * (25 + 6 * number(options.delay, 'delay', 1, 65535));
+      // A note with no length given is long enough to hear
+      const lasts = options.seconds ?? (options.hz !== undefined && options.cycles === undefined ? 0.25 : undefined);
+      const cycles = lasts !== undefined ? (number(lasts, 'seconds', 0, 600) * clock) / period : number(options.cycles ?? 1, 'cycles', 0, 1e6);
       const start = dac.t;
       const end = start + cycles * period;
       const step = clock / 192000;
@@ -238,6 +256,9 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
     seed(n: number) { random = new ShiftRegister(number(n, 'seed', 1, 65535)); },
     random: () => { let v = 0; for (let i = 0; i < 16; i++) v = v * 2 + random.next(); return v / 65536; },
 
+    SECOND: clock,
+    listenFromHere() { heard = dac.times.length; },
+
     sin: Math.sin, cos: Math.cos, abs: Math.abs, floor: Math.floor, ceil: Math.ceil, round: Math.round, min: Math.min, max: Math.max, PI: Math.PI,
   };
 
@@ -245,18 +266,24 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
   try {
     // The braces let a recipe reuse any of these words as its own variable names.
     // eslint-disable-next-line no-new-func -- running the visitor's own recipe is the point; the page does it in a worker
-    new Function(...Object.keys(words), `"use strict"; { ${code}\n}`)(...Object.values(words));
+    new Function(...Object.keys(words), `"use strict";${SIMPLE_CODE}\n{ ${code}\n}`)(...Object.values(words));
   } catch (error) {
-    if (error !== TIME_UP) throw withLine(error);
+    if (error !== TIME_UP) throw withLine(error, code, [...Object.keys(words), ...SIMPLE.map((w) => w.name)]);
     truncated = true;
   }
-  return { stream: dac.finish(truncated), sliders };
+  const stream = dac.finish(truncated);
+  return { stream: heard ? { ...stream, times: stream.times.slice(heard), values: stream.values.slice(heard) } : stream, sliders };
 }
 
-/** Find which line of the recipe an error came from, where the browser tells us. */
-function withLine(error: unknown): RecipeError {
-  const message = error instanceof Error ? error.message : String(error);
-  const at = error instanceof Error ? /<anonymous>:(\d+):\d+\)?\s*$/m.exec(error.stack ?? '') : null;
-  // The generated function puts two lines before the recipe's first.
-  return new RecipeError(message, at ? Number(at[1]) - 2 : undefined);
+/** The browser puts two lines before the recipe's first, and the simple words follow. */
+const BEFORE = 2 + SIMPLE_CODE.split('\n').length;
+
+/** Say what went wrong, and on which line of the recipe, where that can be told. */
+function withLine(error: unknown, code: string, known: string[]): RecipeError {
+  if (!(error instanceof Error)) return new RecipeError(String(error));
+  const message = friendly(error.message, known);
+  // Code that makes no sense never starts, so look for the part to blame
+  if (error instanceof SyntaxError) { const bad = statements(code).find((s) => s.error); return new RecipeError(message, bad && bad.from + 1); }
+  const lines = [...(error.stack ?? '').matchAll(/<anonymous>:(\d+):\d+\)?\s*$/gm)].map((m) => Number(m[1]) - BEFORE);
+  return new RecipeError(message, lines.find((n) => n > 0));
 }

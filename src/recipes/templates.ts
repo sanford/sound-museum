@@ -173,7 +173,7 @@ const amount = ${slider('Fade per pass', p.echoDecay, 0, 15)}
 const pause = ${slider('Pause (ms)', pause, 0, 20, 0.1)}
 
 repeat(passes, i => {
-  tone(fade(sine, ${p.preDecay} + i * amount), { hz })
+  tone(fade(sine, ${p.preDecay} + i * amount), { hz, cycles: 1 })
   hold(pause)
 })
 `,
