@@ -1,0 +1,26 @@
+import { SIMPLE } from '../recipes/simple.ts';
+
+/**
+ * Let people type simple words the way BASIC had them: BEEP 440 becomes beep(440), and a missing last bracket is added.
+ * Any other line comes back as it was.
+ */
+export function asCode(line: string): string {
+  const [, indent = '', typed = '', gap = '', rest = '', after = ''] = /^(\s*)([a-z]+)(\s*)(.*?)(\s*\/\/.*)?$/i.exec(line) ?? [];
+  const word = SIMPLE.find((w) => w.name === typed.toLowerCase())?.name;
+  if (!word) return line;
+  if (!rest) return `${indent}${word}()${after}`;
+  if (rest.startsWith('(')) {
+    const bare = rest.replace(/'[^']*'|"[^"]*"/g, ''), short = bare.split('(').length - bare.split(')').length;
+    return `${indent}${word}${rest}${short > 0 && !/[,({[]$/.test(rest) ? ')'.repeat(short) : ''}${after}`;
+  }
+  return gap && /^[-\d."']/.test(rest) ? `${indent}${word}(${rest})${after}` : line;
+}
+
+/** A command typed on a line of its own, as on an old computer. */
+export function command(line: string): { name: 'load' | 'new' | 'run' | 'list'; text: string } | undefined {
+  const [, name, text] = /^\s*(load|new|run|list)\b\s*["“']?([^"”]*?)["”']?\s*$/i.exec(line) ?? [];
+  // `new` and `run` could also start a line of code
+  if (!name || (text && name.toLowerCase() !== 'load')) return undefined;
+  return { name: name.toLowerCase() as 'load', text };
+}
+export type Command = NonNullable<ReturnType<typeof command>>;

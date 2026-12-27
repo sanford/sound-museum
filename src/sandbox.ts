@@ -1,10 +1,11 @@
-import { asCode, command, disk, find, listing, loadable, receive, type OnDisk } from './basic.ts';
+import { disk, find, listing, loadable, receive, type OnDisk } from './basic.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
-import { emacs } from './lib/emacs.ts';
+import { createEditor, isMac } from './lib/editor.ts';
 import { fromLink, isLink, LONGEST_PROGRAM, toLink } from './lib/link.ts';
 import { programKnobs, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
 import { prose } from './lib/prose.ts';
+import type { Command } from './lib/typed.ts';
 import { run } from './recipes/walled.ts';
 import { WORDS } from './recipes/runtime.ts';
 import { LISTINGS, program, type Listing } from './listings.ts';
@@ -15,7 +16,9 @@ const CLOCK = 3579545 / 4;
 const LONGEST = 61;
 const START = 'beep(440)';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const box = $<HTMLTextAreaElement>('code');
+const editor = createEditor($('computer'), { label: 'Your program', corner: `${loadable.length} SOUNDS ON DISK`, run: () => void play(), changed: touched, obey });
+const { box, say, lineAt } = editor;
+const write = (text: string, from: number, to: number) => { editor.write(text, from, to); save(); };
 
 // ---- keeping programs
 
@@ -32,54 +35,6 @@ function save() {
   $('back').hidden = !kept.shelf.length;
   void prepare();
   try { localStorage.setItem('sandbox', JSON.stringify(kept)); } catch { /* private windows may refuse */ }
-}
-
-/** A copy of the screen’s text, out of sight, to measure where things are. */
-const copy = document.createElement('div'), mark = document.createElement('span');
-copy.setAttribute('aria-hidden', 'true');
-mark.textContent = '|';
-$('code').parentElement!.append(copy);
-/** Where a place in the program is on the screen, before any scrolling. */
-function spot(at: number) {
-  const style = getComputedStyle(box);
-  copy.style.cssText = `position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;box-sizing:border-box;width:${box.clientWidth}px;padding:${style.padding};font:${style.font};white-space:pre-wrap;overflow-wrap:break-word`;
-  copy.replaceChildren(box.value.slice(0, at), mark);
-  return { top: mark.offsetTop, left: mark.offsetLeft, tall: mark.offsetHeight };
-}
-
-/** Scroll the screen so that a place in the program shows. */
-function reveal(at: number) {
-  const { top, tall } = spot(at);
-  if (top < box.scrollTop) box.scrollTop = top < tall ? 0 : top;
-  else if (top + 2 * tall > box.scrollTop + box.clientHeight) box.scrollTop = top + 2 * tall - box.clientHeight;
-  blink();
-}
-
-/** Put the cursor where the next letter goes. It is lit for a moment whenever it moves. */
-const cursor = $('cursor');
-let cursorAt = '';
-function blink() {
-  const at = box.selectionEnd, { top, left, tall } = spot(at), place = `translate(${left}px,${top - box.scrollTop}px)`;
-  cursor.hidden = box.selectionStart !== at;
-  cursor.classList.toggle('over', at < box.value.length && box.value[at] !== '\n');
-  cursor.style.height = `${tall}px`;
-  if (place === cursorAt) return;
-  cursorAt = cursor.style.transform = place;
-  for (const a of cursor.getAnimations()) a.currentTime = 0;
-}
-document.addEventListener('selectionchange', blink);
-for (const event of ['input', 'scroll', 'select', 'focus', 'blur', 'keyup', 'pointerup']) box.addEventListener(event, blink);
-new ResizeObserver(blink).observe(box);
-
-/** Put text into the program. While the visitor is typing, their own Undo can take it back. */
-let mine = false;
-function write(text: string, from: number, to: number) {
-  box.setSelectionRange(from, to);
-  mine = true;
-  if (document.activeElement !== box || !document.execCommand(text ? 'insertText' : 'delete', false, text)) box.setRangeText(text, from, to, 'end');
-  mine = false;
-  reveal(box.selectionEnd);
-  save();
 }
 
 /** The program’s link, made ahead of time, because a browser only lets a click copy what is already there. */
@@ -109,23 +64,9 @@ let typing = 0, stale = false;
 const player = createPlayer($('player'), { small: true, label: 'Your sound', ready: async () => (stale ? perform({}) : true) });
 const knobs = programKnobs($('settings'), $('knobs'), (label, value) => {
   const next = setSlider(box.value, label, value);
-  if (next !== box.value) { const at = box.selectionStart; box.value = next; box.setSelectionRange(at, at); save(); }
+  if (next !== box.value) { editor.set(next); save(); }
   void perform({ quiet: true });
 }, () => { void perform({}).then((ok) => { if (ok) player.play(); }); });
-
-function say(message: string, line?: number) {
-  $('message').textContent = message;
-  $('says').classList.toggle('wrong', line !== undefined);
-  const show = $<HTMLButtonElement>('show-line');
-  show.hidden = !line;
-  show.textContent = `Show line ${line}`;
-  show.onclick = () => {
-    const lines = box.value.split('\n'), from = lines.slice(0, line! - 1).join('\n').length + (line! > 1 ? 1 : 0);
-    box.focus();
-    box.setSelectionRange(from, from + (lines[line! - 1] ?? '').length);
-    reveal(from);
-  };
-}
 
 /** Work out the sound of the program, or of one line of it. True if there is something to hear. */
 async function perform({ line, quiet = false }: { line?: number; quiet?: boolean }): Promise<boolean> {
@@ -149,12 +90,7 @@ async function perform({ line, quiet = false }: { line?: number; quiet?: boolean
 }
 const play = async (line?: number) => { player.stop(); if (await perform({ line })) player.play(); };
 
-// ---- typing
-
-const lineAt = (at: number) => {
-  const from = box.value.lastIndexOf('\n', at - 1) + 1, end = box.value.indexOf('\n', at), to = end < 0 ? box.value.length : end;
-  return { from, to, text: box.value.slice(from, to), number: box.value.slice(0, from).split('\n').length - 1 };
-};
+// ---- opening programs
 
 const READ_FIRST = 'This came from a link. Read it, then press Run.';
 /** Show a program from a link, without running it. */
@@ -188,11 +124,13 @@ function load({ game, sound }: OnDisk, changed?: string) {
 }
 const type = (l: Listing) => show(l.name, program(l));
 
-/** Do what a command says. The line it was typed on is taken away first. */
-function obey({ name, text }: NonNullable<ReturnType<typeof command>>, { from, to }: ReturnType<typeof lineAt>) {
+/** Do what a command says. */
+function obey({ name, text }: Command, takeAway: () => void) {
   player.stop();
-  const untouched = box.value.slice(0, Math.max(0, from - 1)) === kept.base;
-  write('', Math.max(0, from - 1), to);
+  // Taking the command away again is not a change of the visitor's
+  const { from } = lineAt(box.selectionStart), untouched = box.value.slice(0, Math.max(0, from - 1)) === kept.base;
+  takeAway();
+  save();
   if (untouched) kept.base = box.value;
   if (name === 'new') clear();
   else if (name === 'run') void play();
@@ -206,46 +144,6 @@ function obey({ name, text }: NonNullable<ReturnType<typeof command>>, { from, t
   }
 }
 
-/** Return starts a new line, as in any editor. LOAD, NEW and RUN are the exception: they are done at once. */
-function enter() {
-  const from = box.selectionStart, to = box.selectionEnd, line = lineAt(from), before = box.value.slice(line.from, from), after = box.value.slice(to, lineAt(to).to);
-  const asked = from === to && command(line.text);
-  if (asked) { obey(asked, line); return; }
-  // A finished line may be written the BASIC way
-  const code = after.trim() ? before : asCode(before);
-  const indent = /^\s*/.exec(before)![0], opens = /[{([]\s*$/.test(code), closes = /^\s*[})\]]/.test(after);
-  write(`${code}\n${indent}${opens ? '  ' : ''}`, line.from, to);
-  // Between two brackets, the closing one gets a line of its own
-  if (opens && closes) { const at = box.selectionEnd; write(`\n${indent}`, at, at); box.setSelectionRange(at, at); }
-  touched();
-}
-box.addEventListener('beforeinput', (e) => {
-  if (mine || (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph')) return;
-  e.preventDefault();
-  enter();
-});
-const isMac = /Mac/.test(navigator.platform), emacsKey = emacs();
-box.addEventListener('keydown', (e) => {
-  if (e.isComposing) return;
-  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void play(); return; }
-  if (!isMac) return;
-  if (e.ctrlKey && (e.key === '/' || e.key === '_')) { e.preventDefault(); document.execCommand('undo'); return; }
-  if (e.ctrlKey !== e.altKey && !e.metaKey && !e.shiftKey && (e.ctrlKey ? e.key === 'v' : e.code === 'KeyV')) { e.preventDefault(); page(e.ctrlKey ? 1 : -1); return; }
-  const edit = emacsKey(e, box.value, box.selectionStart, box.selectionEnd);
-  if (!edit) return;
-  e.preventDefault();
-  if (edit.text !== undefined && (edit.text || edit.from < edit.to)) { write(edit.text, edit.from, edit.to); touched(); }
-  if (edit.at !== undefined) { box.setSelectionRange(edit.at, edit.at); reveal(edit.at); }
-});
-/** Move the cursor a screenful down or up. */
-function page(way: number) {
-  const lines = Math.max(1, Math.floor(box.clientHeight / spot(0).tall / 1.3) - 2);
-  let at = box.selectionEnd;
-  for (let i = 0; i < lines; i++) at = way > 0 ? Math.min(box.value.length, lineAt(at).to + 1) : Math.max(0, lineAt(at).from - 1);
-  at = lineAt(at).from;
-  box.setSelectionRange(at, at);
-  reveal(at);
-}
 /** The visitor changed the program, so picture its sound again once they pause. */
 function touched() {
   save();
@@ -253,14 +151,6 @@ function touched() {
   clearTimeout(typing);
   typing = window.setTimeout(() => { if (!player.playing) void perform({ quiet: true }); }, 400);
 }
-box.oninput = (e) => {
-  if (mine) return;
-  // A closing bracket on a line of its own belongs one step further out
-  const line = lineAt(box.selectionEnd);
-  if ((e as InputEvent).inputType === 'insertText' && /^ {2,}[})\]]$/.test(line.text)) write(line.text.slice(2), line.from, line.to);
-  touched();
-};
-
 /** Add a line below the one the visitor is on, or fill it in if it is empty, and play it. */
 function add(example: string) {
   const line = lineAt(box.selectionEnd), empty = !line.text.trim();
@@ -273,12 +163,20 @@ function clear() { player.stop(); replace(''); say(''); void perform({ quiet: tr
 // ---- the page
 
 $('emacs').hidden = !isMac || matchMedia('(pointer:coarse)').matches;
-$('on-disk').textContent = String(loadable.length);
+const taps = document.createElement('div'), fresh = document.createElement('button');
+taps.className = 'taps';
+taps.setAttribute('role', 'group');
+taps.setAttribute('aria-label', 'Add a line');
+editor.foot.append(taps);
+fresh.className = 'go quiet';
+fresh.textContent = 'New';
+fresh.onclick = clear;
+editor.keys.prepend(fresh);
 for (const { name, example, meaning, code } of SIMPLE) {
   const tap = document.createElement('button'), li = document.createElement('li');
   tap.textContent = name;
   tap.onclick = () => add(example);
-  $('taps').append(tap);
+  taps.append(tap);
   li.innerHTML = '<button></button><p></p><pre></pre>';
   const button = li.querySelector('button')!;
   button.textContent = example;
@@ -313,9 +211,7 @@ for (const game of new Set(loadable.map((d) => d.game))) {
 picker.onchange = () => { if (picker.value) { player.stop(); load(loadable[+picker.value]); } picker.value = ''; };
 
 // Buttons leave the cursor where it is
-for (const button of document.querySelectorAll('#taps button, #simple button, .actions button, #run, #new, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
-$('run').onclick = () => void play();
-$('new').onclick = clear;
+for (const button of document.querySelectorAll('#simple button, .actions button, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
 $('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say(''); void perform({ quiet: true }); };
 $('share').onclick = async () => {
   if (!box.value.trim()) { say('There is no program to send yet.', 0); return; }
@@ -340,7 +236,7 @@ $('download').onclick = async () => {
 box.value = kept.code;
 box.setSelectionRange(box.value.length, box.value.length);
 box.focus({ preventScroll: true });
-reveal(box.value.length);
+editor.reveal(box.value.length);
 save();
 /** Open the sound the address asks for, then forget it, so that a reload brings back the visitor's program and not the sound again. */
 function arrive() {

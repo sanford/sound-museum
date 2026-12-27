@@ -4,6 +4,7 @@ import type { DacStream } from './engines/types.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
 import type { Exhibit, Params, Sound } from './exhibits/types.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { createEditor } from './lib/editor.ts';
 import { programKnobs, range, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
 import { surface } from './lib/scope.ts';
@@ -25,7 +26,29 @@ export function createWorkshop(game: Exhibit) {
   let sound: Sound = game.sounds[0], params: Params = {}, tab = 0, code = '', audio: Float32Array<ArrayBuffer> = new Float32Array(1);
   let drafts = new Map<number, string>(), draftsFor = '', typing = 0;
   let ready: Promise<boolean> = Promise.resolve(true);
-  const codeBox = $<HTMLTextAreaElement>('code'), player = createPlayer($('work-player'), { small: true, label: 'Your version', ready: () => ready });
+  /** What is wrong with the program, to say once the visitor asks to hear it and not while they type. */
+  let wrong: { error: string; line?: number } | undefined;
+  const heard = async (latest: Promise<boolean>) => { const ok = await latest; if (!ok && wrong && latest === ready) editor.say(wrong.error, wrong.line ?? 0); return ok; };
+  /** Stop waiting for a pause in the typing. */
+  const settle = () => { clearTimeout(typing); typing = 0; };
+  const player = createPlayer($('work-player'), { small: true, label: 'Your version', ready: () => { if (typing) { settle(); update(); } return heard(ready); } });
+  const runIt = () => { settle(); player.stop(); update(); void heard(ready).then((ok) => { if (ok) player.play(); }); };
+  const editor = createEditor($('computer'), {
+    label: 'The program of this sound', embedded: true,
+    run: runIt,
+    changed() {
+      edit(editor.box.value);
+      editor.say('');
+      clearTimeout(typing);
+      typing = window.setTimeout(() => { typing = 0; if (tab) { update(); void changed(); } }, 500);
+    },
+    obey({ name }, takeAway) {
+      takeAway();
+      edit(editor.box.value);
+      if (name === 'run') runIt();
+      else editor.say(`${name.toUpperCase()} works in the sandbox. The button below takes this program there.`);
+    },
+  });
   /** A voice passes through three stages on its way into the chip, with a player each. */
   const stages = { before: 'The source recording', even: 'The evened-out voice', after: 'What the chip says' };
   const chain = (Object.keys(stages) as (keyof typeof stages)[]).map((stage) => ({ stage, player: createPlayer($(stage), { small: true, label: stages[stage] }) }));
@@ -78,7 +101,6 @@ export function createWorkshop(game: Exhibit) {
     const now = JSON.stringify(params), s = slot();
     if (now !== draftsFor) { drafts = new Map(); draftsFor = now; }
     show(s ? renderSlot(sound.engine, params, s, clock) : sound.engine.render(params, longest(), clock), same());
-    $('code-error').textContent = '';
     const voice = sound.engine.recording?.stages(params, clock);
     if (voice) for (const { stage, player } of chain) player.load(stage === 'after' ? audio : voice[stage].map((v) => v * 0.95));
     // One number is not a pattern to draw, so the box waits until there are more
@@ -99,12 +121,12 @@ export function createWorkshop(game: Exhibit) {
     if (!reply || code !== current || !tab) return false;
     const silent = reply.error === undefined && !reply.result.stream.times.length;
     if (reply.error !== undefined || silent) {
-      const { error, line } = reply.error !== undefined ? reply : { error: 'This recipe makes no sound yet.' };
-      $('code-error').textContent = line ? `Line ${line}: ${error}` : error;
+      wrong = reply.error !== undefined ? reply : { error: 'This program makes no sound yet.' };
       $<HTMLButtonElement>('reset').disabled = false;
       return false;
     }
-    $('code-error').textContent = '';
+    wrong = undefined;
+    editor.say('');
     const { stream, sliders } = reply.result;
     recipeKnobs.show(sliders);
     show(s ? fillSlot(stream, s, clock) : stream, code === recipe(sound.params) && (!sound.engine.recording || same()));
@@ -112,11 +134,11 @@ export function createWorkshop(game: Exhibit) {
   }
 
   const recipeKnobs = programKnobs($('recipe-settings'), $('recipe-sliders'), (label, value) => { edit(setSlider(code, label, value)); update(); }, () => void changed());
-  function edit(next: string) { code = next; drafts.set(tab, next); if (codeBox.value !== next) codeBox.value = next; }
+  function edit(next: string) { code = next; drafts.set(tab, next); editor.set(next); }
 
   async function changed() {
     const latest = ready;
-    if ((await latest) && latest === ready && $<HTMLInputElement>('auto').checked) player.play();
+    if ((await heard(latest)) && latest === ready && $<HTMLInputElement>('auto').checked) player.play();
   }
 
   function view(next: number) {
@@ -124,7 +146,7 @@ export function createWorkshop(game: Exhibit) {
     document.querySelectorAll('#views button').forEach((b, i) => { b.ariaPressed = String(i === tab); });
     $('control-panel').hidden = tab > 0;
     $('recipe-panel').hidden = !tab;
-    if (tab) { code = drafts.get(tab) ?? recipe(params); codeBox.value = code; }
+    if (tab) { code = drafts.get(tab) ?? recipe(params); wrong = undefined; editor.say(''); editor.show(code); }
     update();
   }
 
@@ -133,6 +155,7 @@ export function createWorkshop(game: Exhibit) {
     params = structuredClone(next.params);
     drafts = new Map(); draftsFor = ''; recipeKnobs.forget();
     player.reset();
+    editor.corner(next.name.toUpperCase());
     for (const { player } of chain) player.reset();
     $('chain').hidden = !next.engine.recording;
     // A spoken line is a recording, so it has no program to open
@@ -185,11 +208,6 @@ export function createWorkshop(game: Exhibit) {
   };
   text.onchange = () => { if (text.reportValidity()) void changed(); };
   drawable('wave'); drawable('pattern');
-  codeBox.oninput = () => {
-    edit(codeBox.value);
-    clearTimeout(typing);
-    typing = window.setTimeout(() => { if (tab) { update(); void changed(); } }, 500);
-  };
   for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; prose(dd, meaning); $('words').append(dt, dd); }
   $('slot').onchange = () => { update(); void changed(); };
   $('reset').onclick = () => { params = structuredClone(sound.params); text.setCustomValidity(''); drafts = new Map(); view(tab); void changed(); };

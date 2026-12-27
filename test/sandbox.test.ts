@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asCode, command, disk, find, listing, loadable, place, receive, send } from '../src/basic.ts';
+import { disk, find, listing, loadable, place, receive, send } from '../src/basic.ts';
 import { emacs } from '../src/lib/emacs.ts';
+import { asCode, command } from '../src/lib/typed.ts';
 import { LISTINGS, program } from '../src/listings.ts';
 import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
 import { SIMPLE } from '../src/recipes/simple.ts';

@@ -1,6 +1,7 @@
 import { bitsPerSecond, encode, pack } from './engines/cvsd.ts';
 import type { DacStream } from './engines/types.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { createEditor } from './lib/editor.ts';
 import { createPlayer, hush, RATE, sharedContext } from './lib/player.ts';
 import { drawBits, surface } from './lib/scope.ts';
 import { LINES, readRecording } from './lib/recording.ts';
@@ -13,7 +14,6 @@ const MAX_SECONDS = 8;
 /** How many bits the close-up shows. */
 const CLOSE_UP = 96;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const codeBox = $<HTMLTextAreaElement>('code');
 
 type Audio = Float32Array<ArrayBuffer>;
 const players = {
@@ -34,16 +34,26 @@ function drawCloseUp() {
 
 // ---- the chip
 
-async function decode(thenPlay = false) {
-  const code = codeBox.value;
+let typing = 0;
+const editor = createEditor($('computer'), {
+  label: 'The chip’s program', corner: 'HC-55516', embedded: true,
+  run: () => void decode(true),
+  changed() { editor.say(''); $<HTMLButtonElement>('reset').disabled = false; clearTimeout(typing); typing = window.setTimeout(() => { if (!players.after.playing) void decode(false, true); }, 400); },
+  obey({ name }, takeAway) { takeAway(); if (name === 'run') void decode(true); else editor.say(`${name.toUpperCase()} works in the sandbox.`); },
+});
+
+/** Turn the bits back into sound. While the visitor is still typing it is `quiet` about mistakes. */
+async function decode(thenPlay = false, quiet = false) {
+  clearTimeout(typing);
+  const code = editor.box.value;
   $<HTMLButtonElement>('reset').disabled = code === SPEECH_RECIPE;
   const reply = await run({ code, clock: CLOCK, maxCycles: 4 * MAX_SECONDS * CLOCK, bits });
-  if (!reply || code !== codeBox.value) return;
+  if (!reply || code !== editor.box.value) return;
   if (reply.error !== undefined) {
-    $('code-error').textContent = reply.line ? `Line ${reply.line}: ${reply.error}` : reply.error;
+    if (!quiet) editor.say(reply.error, reply.line ?? 0);
     return;
   }
-  $('code-error').textContent = '';
+  editor.say('');
   stream = reply.result.stream;
   made = streamToAudio(stream, CLOCK, RATE);
   players.after.load(made);
@@ -194,9 +204,9 @@ $('record').onclick = () => void record();
 $('choose').onclick = () => file.click();
 file.onchange = () => { if (file.files?.[0]) pick(); if (file.files?.[0]) void useBlob(file.files[0], file.files[0].name); file.value = ''; };
 $('where').oninput = drawCloseUp;
-codeBox.value = SPEECH_RECIPE;
-codeBox.oninput = () => void decode();
-$('reset').onclick = () => { codeBox.value = SPEECH_RECIPE; void decode(true); };
+editor.show(SPEECH_RECIPE);
+$('run').onclick = () => void decode(true);
+$('reset').onclick = () => { editor.show(SPEECH_RECIPE); void decode(true); };
 $('save').onclick = () => save(encodeWav(made, RATE), 'audio/wav', 'chip-voice.wav');
 $('save-bits').onclick = () => save(pack(bits), 'application/octet-stream', 'chip-voice.bin');
 new ResizeObserver(drawCloseUp).observe($('bits'));

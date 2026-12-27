@@ -17,6 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/editor.css">
   <link rel="stylesheet" href="/src/game.css">
 </head>
 <body class="room game" data-game="robotron">
@@ -87,11 +88,9 @@
             </fieldset>
           </div>
           <div id="recipe-panel" hidden>
-            <label class="hint" for="code">Edit the code and the sound changes.</label>
-            <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="code-error"></textarea>
-            <p id="code-error" role="alert"></p>
+            <div id="computer"></div>
             <fieldset id="recipe-settings"><legend>Settings</legend><div id="recipe-sliders"></div></fieldset>
-            <h3>Words you can use</h3>
+            <h3>Sound Language Functions</h3>
             <dl id="words"></dl>
           </div>
           <div class="actions">
