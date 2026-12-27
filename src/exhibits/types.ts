@@ -15,6 +15,8 @@ export interface Sound {
   params: Params;
   engine: Engine<Params>;
   slot?: Slot;
+  /** The most to play, for the rare sound that needs longer than the usual limit. */
+  seconds?: number;
   /** The sound as recipes, written from the settings given. */
   recipes(params: Params): Recipe[];
 }
@@ -34,9 +36,11 @@ export interface Exhibit {
   sounds: Sound[];
   /** About the hardware and how the sounds were made. */
   notes: { text: string[]; specs: [name: string, value: string][] };
+  /** Who made the sounds, and how we know. */
+  makers: { text: string[]; people: [name: string, work: string, link?: string][]; sources: [name: string, link: string][] };
 }
 
-/** Williams used the same sound board in Defender, Stargate and Robotron. */
+/** Williams used the same sound board in Defender, Stargate, Robotron and Joust. */
 export const WILLIAMS_BOARD: [name: string, value: string][] = [
   ['Sound CPU', 'Motorola 6808, an 8-bit chip running at 0.895 MHz (a 3.58 MHz crystal divided by 4)'],
   ['Sound output', 'MC1408 8-bit DAC, which turns a number from 0 to 255 into a voltage. One channel, mono'],
@@ -45,6 +49,9 @@ export const WILLIAMS_BOARD: [name: string, value: string][] = [
   ['Main CPU', 'Motorola 6809E at 1 MHz, on a separate board'],
   ['Screen', '292 by 240 pixels, 60.1 frames a second'],
 ];
+
+/** The sound programs name the people who wrote them. */
+export const SOUND_SOURCE: [name: string, link: string] = ['Williams sound source code', 'https://github.com/historicalsource/williams-soundroms'];
 
 /** The address, picture and icon that go with a sound's name. */
 export function files(game: string, name: string, hasPicture: boolean) {

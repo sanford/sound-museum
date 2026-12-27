@@ -19,6 +19,9 @@ import {
 import {
   bleepsRecipe, buzzRecipe, clicksRecipe, dropRecipe, humRecipe, sirenRecipe, stairsRecipe, stormRecipe, trioRecipe,
 } from '../recipes/robot.ts';
+import { FLAP_SLIDERS, FLUTTER_SLIDERS, renderFlap, renderFlutter, type FlapParams, type FlutterParams } from './flutter.ts';
+import { SCREECH_SLIDERS, SKID_SLIDERS, renderScreech, renderSkid, type ScreechParams, type SkidParams } from './walsh.ts';
+import { flapRecipe, flutterRecipe, screechRecipe, skidRecipe } from '../recipes/joust.ts';
 import type { Engine } from './types.ts';
 
 export const wavetable: Engine<GWaveParams> = { sliders: GWAVE_SLIDERS, render: renderGWave, recipe: wavetableRecipe };
@@ -41,3 +44,7 @@ export const stairs: Engine<StairsParams> = { sliders: STAIRS_SLIDERS, render: r
 export const hum: Engine<HumParams> = { sliders: HUM_SLIDERS, render: renderHum, recipe: humRecipe };
 export const trio: Engine<TrioParams> = { sliders: TRIO_SLIDERS, render: renderTrio, recipe: trioRecipe };
 export const storm: Engine<StormParams> = { sliders: STORM_SLIDERS, render: renderStorm, recipe: stormRecipe };
+export const flutter: Engine<FlutterParams> = { sliders: FLUTTER_SLIDERS, render: renderFlutter, recipe: flutterRecipe };
+export const flap: Engine<FlapParams> = { sliders: FLAP_SLIDERS, render: renderFlap, recipe: flapRecipe };
+export const screech: Engine<ScreechParams> = { sliders: SCREECH_SLIDERS, render: renderScreech, recipe: screechRecipe };
+export const skid: Engine<SkidParams> = { sliders: SKID_SLIDERS, render: renderSkid, recipe: skidRecipe };

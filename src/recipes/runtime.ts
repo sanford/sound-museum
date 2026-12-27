@@ -2,6 +2,7 @@ import { Dac, FRAMES_PER_SECOND, POWER_ON_SEED, ShiftRegister } from '../engines
 import { keepInRange } from '../engines/gwave.ts';
 import { glide } from '../engines/noise.ts';
 import { swing } from '../engines/tones.ts';
+import { playWalsh, steps, type PitchStep, type ShapeStep, type WalshProgram } from '../engines/walsh.ts';
 import type { DacStream } from '../engines/types.ts';
 
 /**
@@ -43,13 +44,16 @@ export const WORDS: [example: string, meaning: string][] = [
   ['onOff({ off, on, delay })', 'One cycle: off for a number of counts, then on.'],
   ['swing({ first, second, hold })', 'Flip up and down, waiting `first` then `second`, until `hold` runs out.'],
   ['voices(pitches, { count })', 'Add up to four square waves together, each half as loud as the last.'],
+  ['walsh({ delay, pitch, shape, again })', 'Add up Walsh functions to make a wave of 16 levels, while a list of pitch steps and a list of shape steps both run. `again` starts the shape over when it ends.'],
+  ['slide(n), slideBy(n), bend(n), stay(cycles), loop(times, steps), jump()', 'Pitch steps for `walsh`. A slide adds n/256 to the delay every cycle of the wave, and a bend adds n once. A jump only takes up time.'],
+  ['mix(changes, passes), strength(which, level)', 'Shape steps for `walsh`: keep adding a list of eight changes, or set one function’s strength. Function 0 is the brightest.'],
   ['put(level, ticks)', 'Set the output to a level from 0 to 255, then wait. The sound CPU ticks 895 times a millisecond.'],
   ['wait(ticks)', 'Wait without changing the output.'],
   ['bit()', 'A random 0 or 1.'],
   ['cut(frames, () => { ... })', 'Play something, but cut it off after a number of video frames.'],
   ['hold(ms)', 'Freeze the output where it is.'],
   ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
-  ['shift(delays, amount)', 'Add an amount to every delay, dropping any that leave the range 1 to 255.'],
+  ['shift(delays, amount, saved)', 'Add an amount to every delay, dropping any that leave the range 1 to 255. It takes time, as it did on the original CPU; `saved` takes some ticks off.'],
   ['wrap(n)', 'Keep a number between 0 and 255 by wrapping around.'],
   ['sine, square, saw, pulse(width)', 'Ready-made shapes. Any formula works too: x => sin(x) * sin(3 * x)'],
   ['table(shape, size)', 'Turn a formula into a list of numbers.'],
@@ -81,6 +85,11 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
   /** Where the last `cut` ended, so that a row of them keeps perfect time. */
   let cutEnd = 0;
   let cutWrites = -1;
+  /** When the current sound was started. Until something takes time, getting it ready is free. */
+  let startTime = 0;
+  const fresh = () => !dac.times.length || dac.t === startTime;
+  /** True once a new sound has made its wave, up to its first sample. */
+  let ready = false;
 
   const starts = (word: string) => { const first = running !== word; running = word; return first; };
   const checkTime = () => { if (dac.t > until) throw TIME_UP; };
@@ -89,11 +98,31 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
     return table;
   };
 
+  const checkPitch = (list: unknown) => {
+    if (!Array.isArray(list)) throw new RecipeError('pitch needs a list of steps, such as [slide(-64), stay(20)]');
+    for (const s of list as PitchStep[]) {
+      if (s?.do === 'loop') { number(s.times, 'loop', 0, 65536); checkPitch(s.steps); }
+      else if (s?.do === 'stay') number(s.cycles, 'stay', 0, 65536);
+      else if (s?.do === 'slide') number(s.to, 'slide', -32768, 32767);
+      else if (s?.do === 'slideBy' || s?.do === 'bend') number(s.amount, s.do, -32768, 32767);
+      else if (s?.do !== 'jump') throw new RecipeError('pitch only takes slide, slideBy, bend, stay, loop and jump');
+    }
+  };
+  const checkShape = (list: unknown) => {
+    if (!Array.isArray(list)) throw new RecipeError('shape needs a list of steps, such as [strength(5, 32)]');
+    for (const s of list as ShapeStep[]) {
+      if (s?.do === 'mix') { checkTable(s.changes, 'mix').forEach((v) => number(v, 'A change', -255, 255)); number(s.passes, 'passes', 1, 65536); }
+      else if (s?.do === 'strength') { number(s.of, 'The function', 0, 7); number(s.to, 'strength', -255, 255); }
+      else throw new RecipeError('shape only takes mix and strength');
+    }
+  };
+
   const words = {
     samples(table: number[], options: { delay?: number; speed?: number; cycles?: number } = {}) {
       checkTable(table, 'samples');
       const cycles = number(options.cycles ?? 1, 'cycles', 1, 65536);
-      if (starts('samples')) dac.t += dac.times.length ? 9 : 27;
+      if (starts('samples')) dac.t += ready ? 16 : dac.times.length ? 9 : 27;
+      ready = false;
       if (options.speed !== undefined) {
         const speed = number(options.speed, 'speed', 1, 65535);
         const end = cycles * table.length * 256;
@@ -107,7 +136,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
         place -= end;
         return;
       }
-      const wait = 6 * number(options.delay ?? 1, 'delay', 1, 65535);
+      const wait = 6 * (number(options.delay ?? 1, 'delay', 0, 65535) || 256); // as on the 8-bit CPU, 0 counts as 256
       dac.t += 39;
       for (let c = 0; c < cycles; c++) {
         if (c) dac.t += 43;
@@ -264,6 +293,15 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       }
     },
 
+    ...steps,
+    walsh(program: WalshProgram) {
+      if (typeof program !== 'object' || !program) throw new RecipeError('walsh needs settings: walsh({ delay, pitch, shape })');
+      starts('walsh');
+      checkPitch(program.pitch);
+      checkShape(program.shape);
+      if (!playWalsh(dac, { ...program, delay: number(program.delay, 'delay', 1, 255) }, until)) throw TIME_UP;
+    },
+
     cut(frames: number, body: () => void) {
       number(frames, 'frames', 0, 36000);
       if (typeof body !== 'function') throw new RecipeError('cut needs something to play: cut(4, () => { ... })');
@@ -273,6 +311,8 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       const end = start + (frames * clock) / FRAMES_PER_SECOND;
       until = Math.min(outer, end);
       running = '';
+      startTime = dac.t;
+      ready = false;
       try {
         body();
       } catch (error) {
@@ -284,13 +324,15 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       dac.t = Math.max(dac.t, end);
       cutEnd = end;
       cutWrites = dac.times.length;
+      startTime = dac.t;
+      ready = false;
       checkTime();
     },
 
-    shift(delays: number[], amount: number): number[] {
+    shift(delays: number[], amount: number, saved = 0): number[] {
       number(amount, 'shift', -255, 255);
       if (!Array.isArray(delays)) throw new RecipeError('shift needs a list of delays');
-      dac.t += 59;
+      dac.t += 59 - number(saved, 'saved', 0, 59);
       const kept = keepInRange(dac, delays.map((d) => d), amount);
       return kept ? delays.slice(...kept).map((d) => d + amount) : [];
     },
@@ -310,7 +352,8 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       }
       checkTable(wave, 'fade');
       const from = checkTable(original, 'fade');
-      if (dac.times.length) { // setting up before the first sound is free
+      if (fresh()) ready = true;
+      else {
         if (wave === original) dac.t += 22 + 43 * wave.length; // starting again from a fresh copy
         dac.t += 54 + (sixteenths ? 27 + wave.length * (65 + 12 * sixteenths) : 11);
       }

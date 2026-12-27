@@ -5,7 +5,7 @@ import type { RumbleParams } from '../engines/noise.ts';
 import type { Engine } from '../engines/types.ts';
 import { BLEEPS, BUZZ, CLICKS, DROP, HUM, ROBOTRON_GWAVE, SIREN, STAIRS, STORM, TRIO } from './robotron-data.ts';
 import { stargate } from './stargate.ts';
-import { files, WILLIAMS_BOARD, type Exhibit, type Params, type Sound } from './types.ts';
+import { files, SOUND_SOURCE, WILLIAMS_BOARD, type Exhibit, type Params, type Sound } from './types.ts';
 
 const seed = POWER_ON_SEED;
 
@@ -61,6 +61,23 @@ export const robotron: Exhibit = {
       'The board can play one sound at a time, so each new command cuts off the last. Insert a coin and the game picks one of eight sounds at random.',
     ],
     specs: WILLIAMS_BOARD.map(([name, value]): [string, string] => (name === 'Sound ROM' ? [name, '4 KB, holding every sound in the game'] : [name, value])),
+  },
+  makers: {
+    text: [
+      'Robotron’s sound program is dated March 1982 and names seven people, “and a cast of thousands”. It does not say who made which sound.',
+      'Eugene Jarvis and Larry DeMar designed and programmed the game as their own company, Vid Kidz.',
+    ],
+    people: [
+      ['Eugene Jarvis', 'Sound program, game design', 'https://en.wikipedia.org/wiki/Eugene_Jarvis'],
+      ['Sam Dicker', 'Sound program', 'https://theretrohour.com/?p=6496'],
+      ['Tim Murphy', 'Sound program'],
+      ['John Kotlarik', 'Sound program'],
+      ['Randy Pfeiffer', 'Sound program'],
+      ['Paul Dussault', 'Sound program'],
+      ['Cary Kolker', 'Sound program'],
+      ['Larry DeMar', 'Game design and program', 'https://en.wikipedia.org/wiki/Larry_DeMar'],
+    ],
+    sources: [['Robotron on Wikipedia', 'https://en.wikipedia.org/wiki/Robotron:_2084'], SOUND_SOURCE],
   },
   sounds: [
     sound('1 Player Start', 'Pressing 1 Player Start. Fourteen notes jump between high and low and close in on each other, fifteen times over, fading as they go.', wavetable, ROBOTRON_GWAVE[0x28], 16),

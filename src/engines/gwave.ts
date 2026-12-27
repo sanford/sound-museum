@@ -31,6 +31,8 @@ export interface GWaveParams {
   sweepCount: number;
   /** 1 to play the waveform as a continuous curve instead of coarse 8-bit steps. */
   smooth?: number;
+  /** 1 for Joust's version of the player, which skips one check before each pitch shift and so is 3 cycles quicker. */
+  quickShift?: number;
 }
 
 const SMOOTH: SliderDef<GWaveParams> = {
@@ -135,7 +137,7 @@ export function keepInRange(dac: Dac, delays: number[], amount: number): [first:
 
 /** Shift the whole pattern in pitch. Returns false when the sound is over. */
 function shiftPitch(dac: Dac, s: GWaveState, p: GWaveParams): boolean {
-  dac.t += 14;
+  dac.t += p.quickShift ? 11 : 14;
   if (!p.sweepStep) return false;
   dac.t += 10;
   s.shiftsLeft = (s.shiftsLeft - 1) & 0xff;

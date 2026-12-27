@@ -6,7 +6,7 @@ import type { GWaveParams } from '../engines/gwave.ts';
 import type { Engine } from '../engines/types.ts';
 import { modernStart } from '../recipes/templates.ts';
 import { STARGATE_GWAVE, WARP_PRESET } from './stargate-data.ts';
-import { files, WILLIAMS_BOARD, type Exhibit, type Params, type Sound } from './types.ts';
+import { files, SOUND_SOURCE, WILLIAMS_BOARD, type Exhibit, type Params, type Sound } from './types.ts';
 
 /** Sounds we have not caught on screen. The rest have a screenshot in public/stargate. */
 const NO_PICTURE = new Set(['Planet explodes', 'Free ship', 'Sound 04', 'Sound 1D']);
@@ -69,6 +69,17 @@ export const stargate: Exhibit = {
       'Stargate is the sequel to Defender. It uses the same hardware and nearly the same sound program. The two ROMs are not identical, because the code was moved around in memory, but the waveforms, pitch patterns and settings match exactly. Stargate gets its new sounds by using ones Defender left alone, such as the Yllabian shot, and by playing old ones in new ways: the Warp is one short sound restarted 128 times.',
     ],
     specs: WILLIAMS_BOARD,
+  },
+  makers: {
+    text: [
+      'The sound program names Eugene Jarvis and Sam Dicker, dated September 1981. In the source code they sign themselves “Phred Jarvis” and “Psam Dicker”.',
+    ],
+    people: [
+      ['Eugene Jarvis', 'Sound program, game design', 'https://en.wikipedia.org/wiki/Eugene_Jarvis'],
+      ['Sam Dicker', 'Sound program', 'https://theretrohour.com/?p=6496'],
+      ['Larry DeMar', 'Game design', 'https://en.wikipedia.org/wiki/Larry_DeMar'],
+    ],
+    sources: [['Stargate on Wikipedia', 'https://en.wikipedia.org/wiki/Stargate_(1981_video_game)'], SOUND_SOURCE],
   },
   sounds: [
     sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps around below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),

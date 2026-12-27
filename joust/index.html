@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joust - Digital Sound Museum</title>
+  <meta name="description" content="Play the sounds of Joust, see how they were made, and change them.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Digital Sound Museum">
+  <meta property="og:title" content="The sounds of Joust">
+  <meta property="og:description" content="Play the sounds of Joust, see how they were made, and change them.">
+  <meta property="og:url" content="https://sanford.github.io/sound-museum/joust/">
+  <meta property="og:image" content="https://sanford.github.io/sound-museum/joust/card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Joust logo above screenshots of the game">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff5000'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body data-game="joust">
+  <header>
+    <a class="museum" href="../" title="Museum home"><svg class="mark" viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital<br>Sound<br>Museum</span></a>
+    <h1><picture><source id="logo-still" media="(prefers-reduced-motion: reduce)"><img id="logo" width="216" height="70" alt=""></picture></h1>
+    <p id="credit"></p>
+  </header>
+  <main>
+    <nav id="sounds" aria-label="Sounds"></nav>
+    <section class="exhibit" aria-labelledby="sound-name">
+      <div class="about"><h2 id="sound-name"></h2><p id="note"></p></div>
+      <div class="screen">
+        <div>
+          <canvas id="scope" aria-label="Waveform of the whole sound" title="Click to play or stop"></canvas>
+          <p id="status" role="status"></p>
+        </div>
+        <img id="picture" width="240" height="180" alt="">
+      </div>
+      <div class="transport">
+        <button id="play" class="primary">Play</button>
+        <label><input type="checkbox" id="auto" checked> Play after each change</label>
+        <label id="slot-label"><input type="checkbox" id="slot"> <span id="slot-text"></span></label>
+      </div>
+      <div id="views" class="views" role="group" aria-label="How to edit this sound"></div>
+      <div id="recipe-panel" class="controls">
+        <fieldset class="wide"><legend>Algorithm</legend>
+          <label for="code" class="hint">Edit the code and the sound changes.</label>
+          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="code-error"></textarea>
+          <p id="code-error" role="alert"></p>
+          <details><summary>Words you can use</summary><dl id="words"></dl></details>
+        </fieldset>
+        <fieldset class="wide" id="recipe-settings"><legend>Settings</legend><div id="recipe-sliders" class="sliders"></div></fieldset>
+      </div>
+      <div id="control-panel" class="controls">
+        <fieldset id="wave-editor"><legend>Waveform</legend>
+          <label class="row" for="wave-preset">Start from <select id="wave-preset"></select></label>
+          <canvas id="wave" class="draw" aria-label="Waveform editor: drag to draw"></canvas>
+          <p class="hint">Drag to draw one cycle of the wave.</p>
+        </fieldset>
+        <fieldset id="pattern-editor"><legend>Pitch pattern</legend>
+          <label class="row" for="pattern-text">Delays <input id="pattern-text" spellcheck="false" autocomplete="off"></label>
+          <canvas id="pattern" class="draw" aria-label="Pitch pattern editor: drag to draw"></canvas>
+          <p class="hint">Drag the bars, or type numbers from 0 to 255. Longer delays sound lower.</p>
+        </fieldset>
+        <fieldset class="wide"><legend>Settings</legend><div id="sliders" class="sliders"></div></fieldset>
+      </div>
+      <div class="actions">
+        <button id="reset">Reset to original</button>
+        <button id="download">Download .wav</button>
+      </div>
+    </section>
+    <section class="notes" aria-labelledby="notes-title">
+      <h2 id="notes-title">Notes on the hardware</h2>
+      <div id="notes-text"></div>
+      <dl id="specs" class="specs"></dl>
+    </section>
+    <section class="notes" aria-labelledby="makers-title">
+      <h2 id="makers-title">Who made these sounds</h2>
+      <div id="makers-text"></div>
+      <dl id="makers" class="specs"></dl>
+    </section>
+  </main>
+  <script type="module" src="/src/exhibit.ts"></script>
+</body>
+</html>

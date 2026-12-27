@@ -1,5 +1,5 @@
 import { stargate } from './stargate.ts';
-import { files, WILLIAMS_BOARD, type Exhibit, type Sound } from './types.ts';
+import { files, SOUND_SOURCE, WILLIAMS_BOARD, type Exhibit, type Sound } from './types.ts';
 
 /** Sounds we have not caught on screen. */
 const NO_PICTURE = new Set(['Free ship', 'Sound 02', 'Sound 04', 'Sound 0D', 'Sound 18', 'Sound 1D']);
@@ -35,6 +35,19 @@ export const defender: Exhibit = {
       'Stargate, released the next year, uses the same hardware and nearly the same sound program. The two ROMs are not identical, because the code was moved around in memory, but the waveforms, pitch patterns and settings match exactly. What changed is which sounds the game plays. Five that Defender never seems to use are listed under Unassigned, and Stargate uses at least three of them.',
     ],
     specs: WILLIAMS_BOARD,
+  },
+  makers: {
+    text: [
+      'Sam Dicker signed Defender’s sound program in October 1980. Dicker joined Eugene Jarvis’s small team as the deadline closed in, and worked on the program, the sounds and the visual effects.',
+      'Jarvis had been programming sounds for Williams pinball machines before starting on Defender.',
+    ],
+    people: [
+      ['Sam Dicker', 'Sound program', 'https://theretrohour.com/?p=6496'],
+      ['Eugene Jarvis', 'Game design and program', 'https://en.wikipedia.org/wiki/Eugene_Jarvis'],
+      ['Larry DeMar', 'Game program', 'https://en.wikipedia.org/wiki/Larry_DeMar'],
+      ['Paul Dussault', 'Game program'],
+    ],
+    sources: [['Defender on Wikipedia', 'https://en.wikipedia.org/wiki/Defender_(1981_video_game)'], ['Sam Dicker on The Retro Hour', 'https://theretrohour.com/?p=6496'], ['Eugene Jarvis interview', 'https://dadgum.com/halcyon/BOOK/JARVIS.HTM'], SOUND_SOURCE],
   },
   sounds: [
     shared('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps around below zero, so the smooth wave breaks into jagged harmonics as it goes. Stargate starts with the same sound.'),

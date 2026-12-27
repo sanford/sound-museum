@@ -1,0 +1,147 @@
+{
+ "Coin": {
+  "writes": 2560,
+  "hashed": 2560,
+  "sha256": "819048921012613ebfb5aa2a8062166f2f567f92173b2ff0a7f402b424fac261"
+ },
+ "Game start": {
+  "writes": 5776,
+  "hashed": 5776,
+  "sha256": "83bea640e4aca6bb4439bd71d2d29bb679b8e7fef0660ef7319c4e449c8bee0a"
+ },
+ "Extra man": {
+  "writes": 5376,
+  "hashed": 5376,
+  "sha256": "9a964df7a4d9a991d52bee983d13350bb96dbaa8f31ba701902f49c4fdcbd59a"
+ },
+ "Cliff destroyed": {
+  "writes": 2124,
+  "hashed": 2124,
+  "sha256": "b4a44cf73d585f8c6b1ac5668992c575e102521ee1b3ff28bf6afd8e3fa8916e"
+ },
+ "Name entered": {
+  "writes": 9264,
+  "hashed": 9264,
+  "sha256": "c45ea96e83e05d7ce97ee87e77cd6aeb35e3318c9997a5a5be9ca936d42fe7e5"
+ },
+ "Wing down": {
+  "writes": 352,
+  "hashed": 352,
+  "sha256": "e33f38f17cdf903a203499e5e343fbe2cb65a0cb475994b9c538ae270fa111f9"
+ },
+ "Wing up": {
+  "writes": 156,
+  "hashed": 156,
+  "sha256": "d29a07b31cb262808c528d5aab044203e5cad0834ef0d543dd9f3964cdeb753d"
+ },
+ "Footstep 1": {
+  "writes": 56,
+  "hashed": 56,
+  "sha256": "0fbdb4d4892a53c0a568ed3dcff3449ef2a053aa403383de79b7592da5fd9ad0"
+ },
+ "Footstep 2": {
+  "writes": 28,
+  "hashed": 28,
+  "sha256": "e3f3503778b650c6b6f36b85a6dd8290e6ded82cf6841115e2477302eae017e9"
+ },
+ "Skid": {
+  "writes": 2818,
+  "hashed": 2818,
+  "sha256": "72c9c997fc14df9c589e1ea417dd60dbf7d5342f5799697ef8294d16c8c7ef02"
+ },
+ "Stop": {
+  "writes": 1362,
+  "hashed": 1362,
+  "sha256": "315b091efa2ab05946aef2b5fda25d7ac9ce35e4de7fd6ff74e1dbd5b4f19e45"
+ },
+ "Cliff bump": {
+  "writes": 448,
+  "hashed": 448,
+  "sha256": "11ec0b570cf4c91987075be0b5d9620f0bdd2175240e2f02d2e5eb6b12910559"
+ },
+ "Player death": {
+  "writes": 386,
+  "hashed": 386,
+  "sha256": "00cb9e3c78cef25df848b9ee63789719a23d34841ffe4e5e69c2d1bac53f16b0"
+ },
+ "Bounty": {
+  "writes": 9264,
+  "hashed": 9264,
+  "sha256": "c45ea96e83e05d7ce97ee87e77cd6aeb35e3318c9997a5a5be9ca936d42fe7e5"
+ },
+ "Into the lava": {
+  "writes": 1344,
+  "hashed": 1344,
+  "sha256": "1c1a475427780a60677218ac1d3e2dea3ef9c7899a531cdfcb11775359944c17"
+ },
+ "Lava troll grabs": {
+  "writes": 2496,
+  "hashed": 2496,
+  "sha256": "80f565ef6d3a3a861ba22c9b0249e4c30d3c96e7ee1726d0c204603f5aa40f2a"
+ },
+ "Enemy unseated": {
+  "writes": 386,
+  "hashed": 386,
+  "sha256": "00cb9e3c78cef25df848b9ee63789719a23d34841ffe4e5e69c2d1bac53f16b0"
+ },
+ "Egg caught": {
+  "writes": 880,
+  "hashed": 880,
+  "sha256": "295f1220f9b2fc41f212e2605b8abdcd8e5dfe5cf86e1f501f18bf02cdfb4a4c"
+ },
+ "Egg hatches": {
+  "writes": 10080,
+  "hashed": 10080,
+  "sha256": "6de1f3e82f51ae6093f257aba5890f0daea8f942fa2a299544242a5b97d5044e"
+ },
+ "Enemy mounts": {
+  "writes": 464,
+  "hashed": 464,
+  "sha256": "e837cd8f417994c64441313a54c344fd03595f2a6b7191fba9457468a78c2c83"
+ },
+ "Pterodactyl scream": {
+  "writes": 3330,
+  "hashed": 3330,
+  "sha256": "d43649f5f429610e537cc8631cffae1a1cc21dba81bd646be1ab704f241a4b18"
+ },
+ "Sound 01": {
+  "writes": 1080,
+  "hashed": 1080,
+  "sha256": "6eb7a3d180c32123fc1e859630741be051095e00de9d4768b109c7b8c04558dd"
+ },
+ "Sound 04": {
+  "writes": 17832,
+  "hashed": 17832,
+  "sha256": "f249fb25879dd76c4fe1a21f01ee4879b81611621f6a377ee28abcb4222f8156"
+ },
+ "Sound 05": {
+  "writes": 8640,
+  "hashed": 8640,
+  "sha256": "3bf5854e5d19dd4b689b5e68e7e87d96f04eda0f1ccd1c61ed9f2a3360f13bef"
+ },
+ "Sound 0E": {
+  "writes": 320,
+  "hashed": 320,
+  "sha256": "3a5631e5cbb7442292ba1aee3cc9f5c04cc9f716b625e10de989f74e865b33fd"
+ },
+ "Sound 13": {
+  "writes": 200,
+  "hashed": 200,
+  "sha256": "e91b7e2cc8960b0ab914a8aece1ff8a6f7f1de2814704b211618c6b8c21ded5c"
+ },
+ "Sound 17": {
+  "writes": 75,
+  "hashed": 75,
+  "sha256": "8323084304e5b5637b1293b8aba11df2ed1e96fd7fa5e3eaeabe11278b4f42b0"
+ },
+ "Sound 1D": {
+  "writes": 134,
+  "hashed": 134,
+  "sha256": "d723ce197d5141f3b36274b42aa3f3d88b0b0e438064a7dce7801f71165cc007"
+ },
+ "Sound 1E": {
+  "writes": 12288,
+  "hashed": 12288,
+  "sha256": "d2a6bc40e7a9ba340b1b9b099446aacade8c23b96bf9d71ca103b466d8b28ef7"
+ }
+}

@@ -10,6 +10,7 @@ import { drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 
 const RATE = 48000;
 const MAX_SECONDS = 30;
+const longest = () => sound.seconds ?? MAX_SECONDS;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = (id: string) => $<HTMLCanvasElement>(id);
 
@@ -130,7 +131,7 @@ function show(stream: DacStream, original: boolean) {
   audio = streamToAudio(stream, game.clock, RATE);
   measure();
   drawScope();
-  $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${stream.truncated ? ` (cut off at ${MAX_SECONDS})` : ''}, ${original ? 'original settings' : 'modified'}`;
+  $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${stream.truncated ? ` (cut off at ${longest()})` : ''}, ${original ? 'original settings' : 'modified'}`;
   $<HTMLButtonElement>('reset').disabled = original;
 }
 
@@ -145,7 +146,7 @@ const originalCode = () => sound.recipes(sound.params)[tab - 1].code;
 async function updateRecipe(): Promise<boolean> {
   const current = code;
   const slot = slotted() ? sound.slot! : undefined;
-  const reply = await run({ code, clock: game.clock, maxCycles: slot ? slotCycles(slot, game.clock) : MAX_SECONDS * game.clock });
+  const reply = await run({ code, clock: game.clock, maxCycles: slot ? slotCycles(slot, game.clock) : longest() * game.clock });
   if (!reply || code !== current || !tab) return false;
   const silent = reply.error === undefined && !reply.result.stream.times.length;
   if (reply.error !== undefined || silent) {
@@ -211,7 +212,7 @@ function updateControls() {
   if (now !== draftsFor) { drafts = new Map(); draftsFor = now; }
   const stream = slotted()
     ? renderSlot(sound.engine, params, sound.slot!, game.clock)
-    : sound.engine.render(params, MAX_SECONDS * game.clock, game.clock);
+    : sound.engine.render(params, longest() * game.clock, game.clock);
   show(stream, JSON.stringify(params) === JSON.stringify(sound.params));
   drawEditors();
 
@@ -335,6 +336,22 @@ for (const [name, value] of game.notes.specs) {
   dt.textContent = name;
   dd.textContent = value;
   $('specs').append(dt, dd);
+}
+for (const text of game.makers.text) {
+  const p = document.createElement('p');
+  p.textContent = text;
+  $('makers-text').append(p);
+}
+const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
+const sources = document.createElement('p');
+sources.append('Sources: ', ...game.makers.sources.flatMap(([name, href], i) => [i ? ', ' : '', link(name, href)]), '.');
+$('makers-text').append(sources);
+for (const [name, work, href] of game.makers.people) {
+  const dt = document.createElement('dt');
+  const dd = document.createElement('dd');
+  dt.append(href ? link(name, href) : name);
+  dd.textContent = work;
+  $('makers').append(dt, dd);
 }
 const waves = $<HTMLSelectElement>('wave-preset');
 for (const [value, name] of Object.entries(WAVE_NAMES)) waves.add(new Option(name, value));
