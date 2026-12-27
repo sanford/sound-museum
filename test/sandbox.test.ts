@@ -30,7 +30,7 @@ test('every simple word works as shown, and with nothing in its brackets', () =>
 
 test('play is in tune', () => {
   const rises = ({ stream: { values } }: ReturnType<typeof run>) => values.filter((v, i) => i && v > values[i - 1]).length;
-  assert.equal(rises(run("play('A', 1)")), 439); // 440 waves, and the first starts high
+  assert.equal(rises(run("play('A', 1)")), 440); // 440 waves: the first starts high, and the end goes back up to the middle
   assert.ok(Math.abs(rises(run("play('C5', 1)")) - 522) <= 1);
   assert.equal(run("play('c - c')").stream.length, run("play('C - C')").stream.length);
 });

@@ -5,16 +5,19 @@
 export const SIMPLE: { name: string; example: string; meaning: string; code: string }[] = [
   { name: 'beep', example: 'beep(440)', meaning: 'One plain note. Bigger numbers sound higher.', code: `function beep(hz = 440, seconds = 0.2) {
   tone(square, { hz, seconds })
+  put(128) // back to the middle
 }` },
   { name: 'zap', example: 'zap(1600, 100)', meaning: 'Slides from one note to another. Swap the numbers to slide up.', code: `function zap(from = 1600, to = 100, seconds = 0.3) {
   for (const hz of sweep(from, to, 60)) {
     tone(square, { hz, seconds: seconds / 60 })
   }
+  put(128)
 }` },
   { name: 'noise', example: 'noise(0.5)', meaning: 'Flips a coin 8,000 times a second. Heads is out, tails is in.', code: `function noise(seconds = 0.3) {
   repeat(seconds * 8000, () => {
     put(bit() * 255, SECOND / 8000)
   })
+  put(128)
 }` },
   { name: 'boom', example: 'boom(1.5)', meaning: 'Noise that gets quieter and slower.', code: `function boom(seconds = 1) {
   for (const loud of sweep(255, 0, 50)) {

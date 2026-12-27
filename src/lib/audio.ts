@@ -2,20 +2,25 @@ import type { DacStream } from '../engines/types.ts';
 
 /**
  * Turn DAC writes into audio. Each output sample is the average DAC level over its time
- * slot, which tames aliasing. A gentle high-pass then removes the DC offset (the job of the
- * coupling capacitor in a real amplifier), and the result is normalized to just under full scale.
- * To compare the loudness of several sounds, give them all the same `peak` as the level to call full.
+ * slot, which tames aliasing. A gentle high-pass then removes any steady level, and the result is
+ * normalized to just under full scale. To compare the loudness of several sounds, give them all the
+ * same `peak` as the level to call full.
+ *
+ * On the real board (Williams D8224 logic diagram) capacitors do that job: 10 and 1 µF before the amplifier, and
+ * 800 µF into the 8 ohm speaker, which alone cuts off at about 25 Hz. Ours is lower, to keep the waves closer to what
+ * the program makes. The board's output also rests wherever the last sound left it, so the start of a sound depends
+ * on the one before. Here every sound starts from its own middle, as if it had been playing already.
  */
 export function streamToAudio(s: DacStream, clock: number, rate: number, peak = 0): Float32Array<ArrayBuffer> {
   if (!s.times.length) return new Float32Array(1);
   const start = s.times[0];
   const step = clock / rate;
-  const out = new Float32Array(Math.ceil((s.length - start) / step) + Math.round(rate * 0.02));
+  const long = Math.max(1, Math.ceil((s.length - start) / step));
+  const out = new Float32Array(long + Math.round(rate * 0.02));
   const highPass = 1 - Math.exp((-2 * Math.PI * 10) / rate);
   let next = 0;
   let level = s.values[0];
-  let dc = level;
-  for (let i = 0; i < out.length; i++) {
+  for (let i = 0; i < long; i++) {
     let t = start + i * step;
     const slotEnd = t + step;
     let sum = 0;
@@ -25,12 +30,21 @@ export function streamToAudio(s: DacStream, clock: number, rate: number, peak = 
       level = s.values[next++];
     }
     sum += level * (slotEnd - t);
-    const v = sum / step;
-    dc += (v - dc) * highPass;
-    out[i] = v - dc;
+    out[i] = sum / step;
   }
-  const fade = Math.round(rate * 0.01);
-  for (let i = 0; i < fade && i < out.length; i++) out[out.length - 1 - i] *= i / fade;
+  const opening = Math.min(long, Math.round(rate * 0.05));
+  let middle = 0;
+  let most = 0;
+  for (let i = 0; i < opening; i++) { middle += out[i] / opening; if (i) most = Math.max(most, Math.abs(out[i] - out[i - 1])); }
+  // Starting there must not add a click: the first step is never bigger than the steps the sound makes itself
+  middle = Math.max(out[0] - most, Math.min(out[0] + most, middle));
+  for (let i = 0; i < long; i++) {
+    middle += (out[i] - middle) * highPass;
+    out[i] -= middle;
+  }
+  // Once the program is over, ease back to the middle from the level it left
+  const ease = Math.round(rate * 0.005), last = s.values[s.values.length - 1] - middle;
+  for (let i = 0; i < ease; i++) out[long + i] = last * (0.5 + 0.5 * Math.cos((Math.PI * (i + 1)) / ease));
   if (!peak) for (const v of out) peak = Math.max(peak, Math.abs(v));
   if (peak) for (let i = 0; i < out.length; i++) out[i] *= 0.95 / peak;
   return out;

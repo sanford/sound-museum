@@ -194,3 +194,21 @@ test('a step that loops one wave shows a wave that really repeats', () => {
   }
   assert.ok(looped > 50, `${looped}`);
 });
+
+test('a sound starts from its own middle, without a new click, and ends in silence', () => {
+  const RATE = 48000, clock = 48000 * 8;
+  // A square wave of 480 Hz that ends high
+  const square: DacStream = { times: [], values: [], length: 40 * 800, truncated: false };
+  for (let i = 0; i < 80; i++) { square.times.push(i * 400); square.values.push(i % 2 ? 255 : 0); }
+  const audio = streamToAudio(square, clock, RATE), first = audio.subarray(0, 100);
+  assert.ok(Math.abs(Math.max(...first) + Math.min(...first)) < 0.12, 'its first wave is centered');
+  assert.equal(audio.at(-1), 0);
+  for (const { id, engine, params, clock } of sounds.filter((s) => !s.engine.recording)) {
+    const stream = engine.render(params, clock, clock);
+    if (!stream.times.length) continue;
+    const a = streamToAudio(stream, clock, RATE);
+    let most = 0;
+    for (let i = 1; i < Math.min(a.length, RATE * 0.05); i++) most = Math.max(most, Math.abs(a[i] - a[i - 1]));
+    assert.ok(Math.abs(a[0]) <= most * 1.02 + 0.001, `${id} starts with a click`);
+  }
+});
