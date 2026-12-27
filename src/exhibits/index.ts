@@ -7,7 +7,7 @@ import type { Sound } from './types.ts';
 
 /** The games on show, in the order they appear on the home page, with the screenshot and the line of text on each card. */
 export const exhibits = [
-  { game: defender, cover: 'Fire', hook: 'Every sound in the game fits in 2 KB. Hear what one tiny wave can do.' },
+  { game: defender, cover: 'Human caught', hook: 'Every sound in the game fits in 2 KB. Hear what one tiny wave can do.' },
   { game: stargate, cover: 'Lander absorbs human', hook: 'The follow-up to Defender. Nearly the same sound program, with a new crowd of enemies.' },
   { game: robotron, cover: 'Grunts march', hook: `The busiest room in the museum, with ${robotron.sounds.length} sounds to take apart.` },
   { game: joust, cover: 'Pterodactyl hit', hook: 'Hear how coin flips turn into the whoosh of a wing.' },
