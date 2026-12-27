@@ -100,7 +100,7 @@ window.addEventListener('keydown', (e) => {
   if (i >= 0 && e.key.length === 1) play(i);
 });
 
-for (const { game, year, shots } of exhibits) {
+for (const { game, shots } of exhibits) {
   const a = document.createElement('a');
   a.className = 'marquee';
   a.href = `${BASE}${game.id}/`;
@@ -109,7 +109,7 @@ for (const { game, year, shots } of exhibits) {
   const logo = a.querySelector('img')!;
   logo.src = BASE + game.logo.moving;
   logo.alt = game.title;
-  a.querySelector('p')!.textContent = `${game.credit.replace(/, \d+$/, '')}, ${year}. ${game.sounds.length} sounds to play, take apart and download.`;
+  a.querySelector('p')!.textContent = `${game.credit}, ${game.year}. ${game.sounds.length} in-game sounds that show you how they were made.`;
   for (const name of shots) {
     const img = document.createElement('img');
     img.src = BASE + game.sounds.find((s) => s.name === name)!.picture;

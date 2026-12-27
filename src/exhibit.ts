@@ -1,7 +1,8 @@
 import { fillSlot, renderSlot, slotCycles, slotSeconds } from './engines/slot.ts';
 import type { DacStream } from './engines/types.ts';
-import { stargate, type Params, type Sound } from './exhibits/stargate.ts';
+import { exhibits } from './exhibits/index.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
+import type { Params, Sound } from './exhibits/types.ts';
 import { run } from './recipes/client.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
@@ -17,7 +18,10 @@ const WAVE_NAMES: Record<keyof typeof WAVES, string> = {
   bright16: 'Bright, 16 samples', square16: 'Square, 16 samples', step8: 'Steps, 8 samples',
 };
 
-let sound: Sound = stargate.sounds[0];
+/** Each game has its own page, which names the game to show. */
+const { game } = exhibits.find((e) => e.game.id === document.body.dataset.game)!;
+
+let sound: Sound = game.sounds[0];
 let params: Params = structuredClone(sound.params);
 /** Which tab is open: 0 for the controls, then the sound's recipes in order. */
 let tab = 0;
@@ -123,7 +127,7 @@ const slotted = () => sound.slot !== undefined && $<HTMLInputElement>('slot').ch
 /** Put newly rendered sound on the page. */
 function show(stream: DacStream, original: boolean) {
   stop();
-  audio = streamToAudio(stream, stargate.clock, RATE);
+  audio = streamToAudio(stream, game.clock, RATE);
   measure();
   drawScope();
   $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${stream.truncated ? ` (cut off at ${MAX_SECONDS})` : ''}, ${original ? 'original settings' : 'modified'}`;
@@ -141,7 +145,7 @@ const originalCode = () => sound.recipes(sound.params)[tab - 1].code;
 async function updateRecipe(): Promise<boolean> {
   const current = code;
   const slot = slotted() ? sound.slot! : undefined;
-  const reply = await run({ code, clock: stargate.clock, maxCycles: slot ? slotCycles(slot, stargate.clock) : MAX_SECONDS * stargate.clock });
+  const reply = await run({ code, clock: game.clock, maxCycles: slot ? slotCycles(slot, game.clock) : MAX_SECONDS * game.clock });
   if (!reply || code !== current || !tab) return false;
   const silent = reply.error === undefined && !reply.result.stream.times.length;
   if (reply.error !== undefined || silent) {
@@ -153,7 +157,7 @@ async function updateRecipe(): Promise<boolean> {
   $('code-error').textContent = '';
   const { stream, sliders } = reply.result;
   showRecipeSliders(sliders);
-  show(slot ? fillSlot(stream, slot, stargate.clock) : stream, code === originalCode());
+  show(slot ? fillSlot(stream, slot, game.clock) : stream, code === originalCode());
   return true;
 }
 
@@ -206,8 +210,8 @@ function updateControls() {
   const now = JSON.stringify(params);
   if (now !== draftsFor) { drafts = new Map(); draftsFor = now; }
   const stream = slotted()
-    ? renderSlot(sound.engine, params, sound.slot!, stargate.clock)
-    : sound.engine.render(params, MAX_SECONDS * stargate.clock, stargate.clock);
+    ? renderSlot(sound.engine, params, sound.slot!, game.clock)
+    : sound.engine.render(params, MAX_SECONDS * game.clock, game.clock);
   show(stream, JSON.stringify(params) === JSON.stringify(sound.params));
   drawEditors();
 
@@ -269,14 +273,14 @@ function select(next: Sound) {
     $('slot-text').textContent = `Stop after the game’s time slot (${slotSeconds(sound.slot).toFixed(2)} s${repeats > 1 ? `, ${repeats} plays` : ''})`;
   }
   buildSliders();
-  document.title = `${next.name} - ${stargate.title} - Digital Sound Museum`;
+  document.title = `${next.name} - ${game.title} - Digital Sound Museum`;
   $('sound-name').textContent = next.name;
   $('note').textContent = next.note;
   const picture = $<HTMLImageElement>('picture');
   picture.hidden = !next.picture;
   if (next.picture) {
     picture.src = import.meta.env.BASE_URL + next.picture;
-    picture.alt = `${stargate.title} screenshot: ${next.name}`;
+    picture.alt = `${game.title} screenshot: ${next.name}`;
   }
   document.querySelectorAll<HTMLButtonElement>('#sounds button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.sound === next.name)));
   drafts = new Map();
@@ -299,16 +303,16 @@ function view(next: number) {
 
 // ---- build the page
 
-$<HTMLSourceElement>('logo-still').srcset = import.meta.env.BASE_URL + stargate.logo.still;
-$<HTMLImageElement>('logo').src = import.meta.env.BASE_URL + stargate.logo.moving;
-$<HTMLImageElement>('logo').alt = stargate.title;
-$('credit').textContent = stargate.credit;
-for (const [name, sounds] of stargate.groups) {
+$<HTMLSourceElement>('logo-still').srcset = import.meta.env.BASE_URL + game.logo.still;
+$<HTMLImageElement>('logo').src = import.meta.env.BASE_URL + game.logo.moving;
+$<HTMLImageElement>('logo').alt = game.title;
+$('credit').textContent = `${game.credit}, ${game.year}`;
+for (const [name, sounds] of game.groups) {
   const group = document.createElement('div');
   const heading = document.createElement('h2');
   heading.textContent = name;
   group.append(heading);
-  for (const s of sounds.map((n) => stargate.sounds.find((x) => x.name === n)!)) {
+  for (const s of sounds.map((n) => game.sounds.find((x) => x.name === n)!)) {
     const b = document.createElement('button');
     b.dataset.sound = s.name;
     const icon = document.createElement(s.icon ? 'img' : 'span');
@@ -319,6 +323,18 @@ for (const [name, sounds] of stargate.groups) {
     group.append(b);
   }
   $('sounds').append(group);
+}
+for (const text of game.notes.text) {
+  const p = document.createElement('p');
+  p.textContent = text;
+  $('notes-text').append(p);
+}
+for (const [name, value] of game.notes.specs) {
+  const dt = document.createElement('dt');
+  const dd = document.createElement('dd');
+  dt.textContent = name;
+  dd.textContent = value;
+  $('specs').append(dt, dd);
 }
 const waves = $<HTMLSelectElement>('wave-preset');
 for (const [value, name] of Object.entries(WAVE_NAMES)) waves.add(new Option(name, value));
@@ -368,12 +384,12 @@ $('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([encodeWav(audio, RATE)], { type: 'audio/wav' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${stargate.title}-${sound.name}${tab > 1 ? '-modern' : ''}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
+  a.download = `${game.title}-${sound.name}${tab > 1 ? '-modern' : ''}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 new ResizeObserver(() => { measure(); drawScope(); if (!tab) drawEditors(); }).observe(document.body);
 /** The address can name a sound, as in /stargate/#mutant-shot. */
-const fromAddress = () => stargate.sounds.find((s) => s.slug === location.hash.slice(1)) ?? stargate.sounds[0];
+const fromAddress = () => game.sounds.find((s) => s.slug === location.hash.slice(1)) ?? game.sounds[0];
 window.addEventListener('hashchange', () => select(fromAddress()));
 select(fromAddress());

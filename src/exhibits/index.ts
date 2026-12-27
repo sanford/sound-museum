@@ -1,8 +1,11 @@
-import { stargate, type Sound } from './stargate.ts';
+import { defender } from './defender.ts';
+import { stargate } from './stargate.ts';
+import type { Sound } from './types.ts';
 
 /** The games on show, in the order they appear on the home page, with a few screenshots for each. */
 export const exhibits = [
-  { game: stargate, year: 1981, shots: ['Fire', 'Lander absorbs human', 'Warp', 'Human caught'] },
+  { game: defender, shots: ['Fire', 'Human caught', 'Planet explodes', 'Player death'] },
+  { game: stargate, shots: ['Fire', 'Lander absorbs human', 'Warp', 'Human caught'] },
 ];
 
 /** The sounds on the home page's playable wall: two rows of six, like the keys that play them. */

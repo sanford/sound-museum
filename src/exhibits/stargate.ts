@@ -2,29 +2,17 @@ import { hitThenBlast } from '../engines/combo.ts';
 import { POWER_ON_SEED } from '../engines/dac.ts';
 import { burst, crackle, explosion, pulse, retriggered, riser, risingSquare, rumble, scream, square, wavetable } from '../engines/index.ts';
 import { LASER } from '../engines/noise.ts';
-import type { Slot } from '../engines/slot.ts';
 import type { GWaveParams } from '../engines/gwave.ts';
 import type { Engine } from '../engines/types.ts';
-import { modernStart, type Recipe } from '../recipes/templates.ts';
+import { modernStart } from '../recipes/templates.ts';
 import { STARGATE_GWAVE, WARP_PRESET } from './stargate-data.ts';
-
-/** Parameter values are numbers, or lists for a drawable `wave` and `pattern`. */
-export type Params = Record<string, number | number[]>;
-export interface Sound { name: string;
-  /** The sound's place in the page address. */
-  slug: string; note: string; picture?: string; icon?: string; params: Params; engine: Engine<Params>; slot?: Slot;
-  /** The sound as recipes, written from the settings given. */
-  recipes(params: Params): Recipe[];
-}
+import { files, WILLIAMS_BOARD, type Exhibit, type Params, type Sound } from './types.ts';
 
 /** Sounds we have not caught on screen. The rest have a screenshot in public/stargate. */
 const NO_PICTURE = new Set(['Planet explodes', 'Free ship', 'Sound 04', 'Sound 1D']);
 
 function sound<P extends object>(name: string, note: string, engine: Engine<P>, params: P, frames?: number, repeats = 1): Sound {
-  const file = name.toLowerCase().replaceAll(' ', '-');
-  const picture = NO_PICTURE.has(name) ? undefined : `stargate/${file}.png`;
-  const icon = name.startsWith('Sound ') ? undefined : `stargate/icon-${file}.png`;
-  return { name, slug: file, note, picture, icon, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined,
+  return { name, note, ...files('stargate', name, !NO_PICTURE.has(name)), engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined,
     recipes: (p) => [engine.recipe(p as unknown as P)] };
 }
 
@@ -59,21 +47,29 @@ const WAVETABLE_SOUNDS: [command: number, name: string, note: string, frames?: n
 /**
  * Start, Coin, Fire, Thrust and Smart Bomb were confirmed by watching the running game send them.
  */
-export const stargate = {
+export const stargate: Exhibit = {
   id: 'stargate',
   title: 'Stargate',
-  /** The game's own title, colors cycling as on screen, and a still for people who prefer less motion. */
   logo: { moving: 'stargate/title.webp', still: 'stargate/title.png' },
-  credit: 'Williams Electronics, 1981',
+  credit: 'Williams Electronics',
+  year: 1981,
   clock: 3579545 / 4,
-  /** How the sound list is divided up. */
   groups: [
     ['Game', ['Start', 'Coin', 'Free ship']],
     ['Your ship', ['Fire', 'Thrust', 'Thrust released', 'Smart Bomb', 'Warp', 'Player death']],
-    ['Humans', ['Lander pick-up', 'Lander absorbs human', 'Human scream', 'Human caught', 'Human lands', 'Bonus catch', 'Planet explodes']],
-    ['Enemies', ['Appear', 'Lander or Baiter shot', 'Mutant shot', 'Swarmer shot', 'Yllabian shot', 'Munchie launch', 'Lander hit', 'Bomber hit', 'Pod hit', 'Baiter or Swarmer hit', 'Phred or Big Red hit', 'Munchie hit']],
+    ['Humans', ['Lander pick-up', 'Lander absorbs human', 'Human scream', 'Human caught', 'Human lands', 'Human killed', 'Bonus catch', 'Planet explodes']],
+    ['Enemies', ['Appear', 'Lander or Baiter shot', 'Mutant shot', 'Swarmer shot', 'Yllabian shot', 'Munchie launch', 'Lander hit', 'Mutant hit', 'Bomber hit', 'Pod hit', 'Baiter or Swarmer hit', 'Phred or Big Red hit', 'Munchie hit']],
     ['Unassigned', ['Sound 04', 'Sound 1D']],
-  ] as [name: string, sounds: string[]][],
+  ],
+  notes: {
+    text: [
+      'There is no sound chip. A small computer on its own board works out every point of the waveform and sends it straight to the speaker circuit, one number at a time. Pitch comes from how long the program waits between numbers, so every instruction affects the sound. While it stops to calculate something, the output holds still, and you can hear those pauses.',
+      'The main game only sends a command number from 1 to 31. The board can play one sound at a time, so each new command cuts off the last. The game gives every sound a priority and a length in video frames, and a less important sound cannot interrupt until that time is up.',
+      'With only 2 KB for the program and all its sounds, there is no room for recordings. Everything is made from a few short waveforms, square waves and a random number generator, bent by changing the speed, the volume or the wave itself as it plays.',
+      'Stargate is the sequel to Defender. It uses the same hardware and nearly the same sound program. The two ROMs are not identical, because the code was moved around in memory, but the waveforms, pitch patterns and settings match exactly. Stargate gets its new sounds by using ones Defender left alone, such as the Yllabian shot, and by playing old ones in new ways: the Warp is one short sound restarted 128 times.',
+    ],
+    specs: WILLIAMS_BOARD,
+  },
   sounds: [
     sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps around below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
     sound('Coin', 'Inserting a coin. A steady tone whose pulse edge moves along one count each cycle, so it sweeps from thin to full and back to thin without changing pitch.', pulse, { delay: 18, steps: 128 }, 24),
@@ -88,7 +84,9 @@ export const stargate = {
     sound('Lander absorbs human', 'A Lander pulling its human inside, about to become a Mutant. The game restarts a buzzing sweep on every video frame, higher each time.', risingSquare, { triggers: 10, frames: 1, secondStep: 24, secondEnd: 65, hold: 1152 }),
     sound('Human scream', 'A human falling. A square wave slides down, joined by up to three echoes, each half as loud as the last.', scream, SCREAM, 16),
     sound('Human lands', 'A human reaching the ground safely, either because you set them down or because they only fell a short way. A square wave whose second half keeps shrinking.', square, { firstDelay: 40, firstStep: 0, secondDelay: 129, secondStep: -4, secondEnd: 1, restartStep: -4, hold: 512, level: 255 }, 24),
+    sound('Human killed', 'A human dying. One quick falling crackle. The same crackle plays when you destroy an enemy shot.', crackle, { startDelay: 1, delayStep: BLAST.zapDelayStep, count: BLAST.zapCount, seed }, 24),
     sound('Free ship', 'Earning an extra ship. Forty quick sweeps, each starting slightly higher than the last.', square, { firstDelay: 40, firstStep: 0, secondDelay: 1, secondStep: 8, secondEnd: 129, restartStep: -1, hold: 512, level: 255 }, 32),
+    sound('Mutant hit', 'Shooting a Mutant. This is the explosion from the Smart Bomb on its own.', rumble, { speed: BLAST.speed, randomSpeed: 1, slows: 1, hold: 20, segment: BLAST.segment, slowShift: BLAST.slowShift, seed }, 8),
     ...WAVETABLE_SOUNDS.map(([command, name, note, frames, repeats]) => sound(name, note, wavetable, wavetablePreset(command), frames, repeats)),
     sound('Munchie launch', 'Phred or Big Red spitting out a Munchie. They turn up when you take too long to clear a wave. One short waveform plays faster and faster until its 16-bit counter overflows. Left alone it runs for 28 seconds and dissolves into strange overtones.', riser, { wave: [140, 91, 182, 64, 191, 73, 164, 115, 115, 164, 73, 191, 64, 182, 91, 140], speed: 100, rise: 1 }, 16),
     sound('Phred or Big Red hit', 'Shooting one of the big chompers. The Bomber hit plays for twelve video frames, then the explosion cuts in.', hitThenBlast(wavetable), { ...wavetablePreset(0x01), ...HIT_BLAST }, 20),

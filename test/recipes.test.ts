@@ -61,13 +61,18 @@ test('endless sounds stop at the time limit', () => {
 
 test('every sound picture exists', async () => {
   const { existsSync } = await import('node:fs');
-  for (const path of [...stargate.sounds.flatMap((s) => [s.picture, s.icon].filter((x) => x !== undefined)), stargate.logo.moving, stargate.logo.still]) {
+  for (const { game } of exhibits) for (const path of [...game.sounds.flatMap((s) => [s.picture, s.icon].filter((x) => x !== undefined)), game.logo.moving, game.logo.still]) {
     assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
   }
 });
 
+test('every game has its own page', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const { game } of exhibits) assert.match(readFileSync(new URL(`../${game.id}/index.html`, import.meta.url), 'utf8'), new RegExp(`data-game="${game.id}"`));
+});
+
 test('the sound list shows every sound once', () => {
-  assert.deepEqual(stargate.groups.flatMap(([, names]) => names).sort(), stargate.sounds.map((s) => s.name).sort());
+  for (const { game } of exhibits) assert.deepEqual(game.groups.flatMap(([, names]) => names).sort(), game.sounds.map((s) => s.name).sort());
 });
 
 test('everything on the home page exists', () => {
