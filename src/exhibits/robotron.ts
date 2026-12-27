@@ -126,7 +126,7 @@ export const robotron: Exhibit = {
     reused('Tank hit', 'Shooting a Tank. One quick falling crackle, the same as a Prog setting off.', 'Human killed', 8),
     sound('Shell hit', 'Shooting a Tank’s shell. The start of your laser, a few clicks, then silence.', chain([step('Laser', 'Bomber hit'), step(HISS, 'Appear')], false), { frames1: 3, frames2: 4, seed }),
 
-    sound('Sound 21', `${UNUSED} It has the same falling pitches as Coin 2 with a different wave, repeated fifteen times as it fades.`, wavetable, ROBOTRON_GWAVE[0x21]),
+    sound('Sound 21', `${UNUSED} It sounds like another coin, and it is a close relative: the same falling pitches as Coin 2 with a different wave, repeated fifteen times as it fades. But it is not among the eight sounds the game picks from when you insert one.`, wavetable, ROBOTRON_GWAVE[0x21]),
     sound('Sound 22', `${UNUSED} A falling chirp that drops a little further with each repeat.`, wavetable, ROBOTRON_GWAVE[0x22]),
     sound('Sound 23', `${UNUSED} It jumps between high and low notes that close in on each other.`, wavetable, ROBOTRON_GWAVE[0x23]),
     sound('Sound 26', `${UNUSED} Two falling lines of notes, one high and one low, taking turns.`, wavetable, ROBOTRON_GWAVE[0x26]),
