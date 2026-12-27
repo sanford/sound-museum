@@ -34,6 +34,7 @@ export const defender: Exhibit = {
       'With only 2 KB for the program and all its sounds, there is no room for recordings. Everything is made from a few short waveforms, square waves and a random number generator, bent by changing the speed, the volume or the wave itself as it plays.',
       'Stargate, released the next year, uses the same hardware and nearly the same sound program. The two ROMs are not identical, because the code was moved around in memory, but the waveforms, pitch patterns and settings match exactly. What changed is which sounds the game plays. Five that Defender never seems to use are listed under Unassigned, and Stargate uses at least three of them.',
     ],
+    more: ['The sound board has its own exhibit.', 'Follow a sound from a number to the speaker', 'board/'],
     specs: WILLIAMS_BOARD,
   },
   makers: {

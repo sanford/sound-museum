@@ -250,3 +250,6 @@ let finer: (() => void) | undefined;
   const change = () => { const { volts, amps } = power(STEPS[watts.value]); out.innerHTML = `<b>${volts < 1 ? volts.toFixed(2) : volts.toFixed(1)} volts</b> of push, and <b>${amps < 1 ? amps.toFixed(2) : amps.toFixed(1)} amps</b> of flow`; };
   change();
 }
+
+// The controls above a stop are in place only now, so go to the one in the address again
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

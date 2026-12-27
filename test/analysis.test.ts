@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { exhibits } from '../src/exhibits/index.ts';
 import { seconds, sixteenths, movement } from '../src/analysis/kit.ts';
+import { more } from '../src/analysis/more.ts';
 import { nextRise, peakOf, streamToAudio } from '../src/lib/audio.ts';
 import { robotVoice } from '../src/lib/voice.ts';
 import type { DacStream } from '../src/engines/types.ts';
@@ -211,4 +213,17 @@ test('a sound starts from its own middle, without a new click, and ends in silen
     for (let i = 1; i < Math.min(a.length, RATE * 0.05); i++) most = Math.max(most, Math.abs(a[i] - a[i - 1]));
     assert.ok(Math.abs(a[0]) <= most * 1.02 + 0.001, `${id} starts with a click`);
   }
+});
+
+test('links to the primer land on a stop, and never repeat within a sound', () => {
+  const stops = new Set([...readFileSync('primer/index.html', 'utf8').matchAll(/<section class="lesson" id="(\w+)"/g)].map((m) => m[1])), used = new Set<string>();
+  let linked = 0;
+  for (const { id, engine, params, clock } of sounds) {
+    const found = more(engine.explain(params, clock).steps).flatMap((m) => (m ? [m.stop] : []));
+    for (const stop of found) { assert.ok(stops.has(stop), `${id}: no stop called ${stop}`); used.add(stop); }
+    assert.equal(new Set(found).size, found.length, id);
+    if (found.length) linked++;
+  }
+  assert.ok(linked > sounds.length / 2, `only ${linked} sounds have a link`);
+  assert.deepEqual([...used].sort(), ['air', 'bits', 'measure', 'mic', 'shape', 'speaker'], 'a rule no longer fits any step');
 });

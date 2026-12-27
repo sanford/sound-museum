@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 test('every stop on the primer and the sound board page has its picture and its controls', () => {
   for (const [page, stops] of [['primer', ['air', 'shape', 'mic', 'measure', 'rate', 'alias', 'bits', 'stairs', 'speaker', 'wire']], ['board', ['number', 'chip', 'cap', 'knob', 'amp']]] as const) {
     const html = readFileSync(`${page}/index.html`, 'utf8'), code = readFileSync(`src/${page}.ts`, 'utf8');
-    assert.deepEqual([...html.matchAll(/<div class="panel" id="(\w+)"/g)].map((m) => m[1]), [...stops]);
+    assert.deepEqual([...html.matchAll(/<section class="lesson" id="(\w+)"/g)].map((m) => m[1]), [...stops]);
     for (const id of stops) assert.ok(code.includes(`'${id}'`), `${page}: nothing runs ${id}`);
   }
 });

@@ -33,45 +33,45 @@
       <div id="sounds"></div>
     </div></header>
     <div id="whole" class="panel"></div>
-    <section class="lesson" aria-labelledby="number-title">
+    <section class="lesson" id="number" aria-labelledby="number-title">
       <div class="say">
         <h2 id="number-title"><i>1</i>The program picks a number</h2>
         <p>The sound board has a small computer of its own, a 6808. It works out a number and puts it on eight wires, one for each bit. A moment later it puts out another. How long it waits between them decides the pitch.</p>
       </div>
-      <div class="panel" id="number"><div class="part"></div><canvas role="img" aria-label="The numbers the program writes"></canvas><p class="hint"></p><div class="controls"></div></div>
+      <div class="panel"><div class="part"></div><canvas role="img" aria-label="The numbers the program writes"></canvas><p class="hint"></p><div class="controls"></div></div>
     </section>
-    <section class="lesson" aria-labelledby="chip-title">
+    <section class="lesson" id="chip" aria-labelledby="chip-title">
       <div class="say">
         <h2 id="chip-title"><i>2</i>A chip turns it into electricity</h2>
         <p>The converter chip, a 1408, pulls electric current through its output pin: the bigger the number, the harder it pulls.</p>
         <p>That current comes through a resistor from the 5-volt supply. The more that flows, the less voltage is left at the other end. So the wave comes out upside down: 0 gives 5 volts, and 255 gives almost none. You can’t hear the difference.</p>
       </div>
-      <div class="panel" id="chip"><div class="part"></div><canvas role="img" aria-label="The voltage after the converter, upside down"></canvas><p class="hint"></p><div class="controls"></div></div>
+      <div class="panel"><div class="part"></div><canvas role="img" aria-label="The voltage after the converter, upside down"></canvas><p class="hint"></p><div class="controls"></div></div>
     </section>
-    <section class="lesson" aria-labelledby="cap-title">
+    <section class="lesson" id="cap" aria-labelledby="cap-title">
       <div class="say">
         <h2 id="cap-title"><i>3</i>A capacitor lets only the wiggles through</h2>
         <p>A capacitor passes changes and blocks anything that stays the same. The voltage before it is always above zero. After it, the wave swings evenly around zero.</p>
         <p>That matters, because a steady voltage would only hold the speaker’s cone out to one side. It’s also why every wave in this museum is drawn around a middle line.</p>
       </div>
-      <div class="panel" id="cap"><div class="part"></div><canvas role="img" aria-label="The same wave, centered on zero"></canvas><p class="hint"></p><div class="controls"></div></div>
+      <div class="panel"><div class="part"></div><canvas role="img" aria-label="The same wave, centered on zero"></canvas><p class="hint"></p><div class="controls"></div></div>
     </section>
-    <section class="lesson" aria-labelledby="knob-title">
+    <section class="lesson" id="knob" aria-labelledby="knob-title">
       <div class="say">
         <h2 id="knob-title"><i>4</i>The volume knob makes it smaller</h2>
         <p>Turning a volume knob down doesn’t change the sound’s shape. It lets less of the voltage through.</p>
         <p>Even turned all the way up, the resistors around it pass on less than a tenth.</p>
       </div>
-      <div class="panel" id="knob"><div class="part"></div><canvas role="img" aria-label="The wave after the volume knob"></canvas><p class="hint"></p><div class="controls"></div></div>
+      <div class="panel"><div class="part"></div><canvas role="img" aria-label="The wave after the volume knob"></canvas><p class="hint"></p><div class="controls"></div></div>
     </section>
-    <section class="lesson" aria-labelledby="amp-title">
+    <section class="lesson" id="amp" aria-labelledby="amp-title">
       <div class="say">
         <h2 id="amp-title"><i>5</i>The amplifier moves the speaker</h2>
         <p>Two resistors, 220 ohms and 2.2 ohms, tell the amplifier how much bigger to make its copy: about 100 times.</p>
         <p>It can’t go past its 12-volt supply, though. Turn the knob up too far and the tops of the wave are cut off flat. That’s called clipping, and it sounds harsh.</p>
         <p>One more capacitor stands guard before the speaker. It’s a big one, and with the speaker it holds back anything deeper than about 25 Hz, close to the lowest sound people can hear.</p>
       </div>
-      <div class="panel" id="amp"><div class="part"></div><canvas role="img" aria-label="The wave at the speaker"></canvas><p class="hint"></p><div class="controls"></div></div>
+      <div class="panel"><div class="part"></div><canvas role="img" aria-label="The wave at the speaker"></canvas><p class="hint"></p><div class="controls"></div></div>
     </section>
     <section aria-labelledby="about-title">
       <h2 id="about-title">About this drawing</h2>

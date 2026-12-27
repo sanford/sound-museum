@@ -1,4 +1,5 @@
 import { seconds, times, type Dial, type Step } from './analysis/kit.ts';
+import { more, type More } from './analysis/more.ts';
 import { slotCycles, slotSeconds } from './engines/slot.ts';
 import { exhibits } from './exhibits/index.ts';
 import type { Sound } from './exhibits/types.ts';
@@ -52,7 +53,7 @@ const waiting = new Map<Element, () => void>();
 const nearby = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) waiting.get(e.target)?.(); }, { rootMargin: '400px' });
 
 /** One step: its words, its own small player and, if it has one, its slider. */
-function stepCard(step: Step) {
+function stepCard(step: Step, question?: More) {
   const li = document.createElement('li');
   li.innerHTML = '<div><h3></h3><p></p></div><div></div>';
   li.querySelector('h3')!.textContent = step.title;
@@ -61,6 +62,7 @@ function stepCard(step: Step) {
   const player = createPlayer(li.lastElementChild as HTMLElement, { small: true, label: step.title, ready: async () => { fill(); return true; } });
   waiting.set(player.host, fill);
   nearby.observe(player.host);
+  if (question) li.querySelector('p')!.after(Object.assign(link(question.question, `${BASE}primer/#${question.stop}`), { className: 'more' }));
   if (step.dial) li.firstElementChild!.append(dialFor(step, step.dial, player, fill));
   return li;
 }
@@ -168,7 +170,8 @@ async function select(next: Sound, play: boolean) {
   for (const part of parts) part.hidden = false;
   const stream = next.engine.render(next.params, (next.seconds ?? LONGEST) * clock, clock);
   player.load(streamToAudio(stream, clock, RATE), { caption: stream.truncated ? `Cut off at ${next.seconds ?? LONGEST} seconds` : '' });
-  $('steps').replaceChildren(...next.engine.explain(next.params, clock).steps.map(stepCard));
+  const { steps } = next.engine.explain(next.params, clock), questions = more(steps);
+  $('steps').replaceChildren(...steps.map((step, i) => stepCard(step, questions[i])));
   $('end').textContent = `That’s the whole sound.${ending(next)}`;
   workshop.open(next);
   // Last, once everything else on the page is ready
