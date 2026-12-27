@@ -90,7 +90,7 @@ export function wavetableRecipe(p: GWaveParams): Recipe {
   const halve = p.half ? ', halve: true' : '';
   const pass = `${single
     ? `  samples(wave, { delay, cycles${halve} })`
-    : `  for (const delay of delays) samples(wave, { delay, cycles${halve} })`}
+    : `  for (delay of delays) samples(wave, { delay, cycles${halve} })`}
 
   // Lose some sixteenths of the original. Below zero, it wraps around to 255.
   // The sound waits while the CPU works this out.
@@ -142,7 +142,7 @@ let wave = fade(original, start)
 function restart(frames) {
   cut(frames) {
     repeat(${p.echoes || 256}) {
-      for (const delay of delays) samples(wave, { delay, cycles })
+      for (delay of delays) samples(wave, { delay, cycles })
       wave = fade(wave, ${p.echoDecay}, original)
     }
   }

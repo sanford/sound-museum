@@ -20,8 +20,8 @@ export function named(code: string, line?: number): string {
     if (error || from >= end) return;
     const [, indent, made, name] = new RegExp(`^(\\s*)((?:const|let|var)\\s+)?(${NAME})\\s*=(?![=>])`).exec(lines[from]) ?? [];
     if (!name) return;
-    // A word that has not been seen before is a new name
-    if (!made && !new RegExp(`(^|[^\\w$])${name.replaceAll('$', '\\$')}(?![\\w$])`).test(lines.slice(0, from).map(bare).join('\n'))) lines[from] = `${indent}let ${lines[from].slice(indent.length)}`;
+    // JavaScript itself knows whether the name is taken: it refuses to make one twice
+    if (!made && !wrong(`${lines.slice(0, from).join('\n')}\nlet ${name}`)) lines[from] = `${indent}let ${lines[from].slice(indent.length)}`;
     const next = all[i + 1]?.from;
     if (next !== undefined && next < end) before[next] = `$hush(${name});`; else last = `\n$hush(${name})`;
   });

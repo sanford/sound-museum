@@ -199,6 +199,9 @@ test('a sound with a name is quiet until it is used', () => {
   same('function twice(s) {\n  s\n  s\n}\ntwice(beep())', 'beep()\nbeep()');
   same('repeat(2, () => {\n  const b = beep()\n  b.faster(2)\n})', 'beep().faster(2).repeat(2)');
   same('beep', 'beep()');
+  same('function step(hz) { beep(hz) }\n// hz is the pitch\nhz = 300\nstep(hz)', 'beep(300)');
+  same('let a, gap\ngap = 0.2\nbeep()\nrest(gap)', 'beep()\nrest(0.2)');
+  same('function step(hz) { beep(hz) }\nfor (hz of [200, 300]) step(hz)', 'beep(200)\nbeep(300)');
   same('const list = [\n  300,\n  400\n]\nconst options = {\n  list\n}\nfor (const hz of options.list) beep(hz)', 'beep(300)\nbeep(400)');
   const { stream } = run('laser = zap()\nbeep(300, 1)\nlaser', 2);
   assert.ok(Math.abs((stream.length - stream.times[0]) / CLOCK - 0.3) < 0.001, 'one line by itself');
@@ -230,7 +233,12 @@ test('repeat and cut take a block', () => {
   same('laser = zap()\nrepeat(2) {\n  laser\n}', 'zap()\nzap()');
   same('if (1) repeat(2) { beep() } else zap()', 'beep()\nbeep()');
   same('repeat (2)  { // twice }\n  beep()\n}', 'beep()\nbeep()');
-  for (const code of ['repeat(3, () => { beep() })', "play('repeat(3) {')", '// repeat(3) { }', 'function repeat(n) { }', 'beep().repeat(3)', 'cut(4, beep)', 'repeat(3', 'x.repeat(3) { }']) assert.equal(blocks(code), code);
+  same('sweep(200, 400, 3, hz) { beep(hz) }', '[200, 300, 400].map(beep)');
+  same('sweep(1, 2, 2, a) {\n  sweep(200, 300, 2, hz) {\n    beep(hz * a)\n  }\n}\nbeep(100)', '[200, 300, 400, 600, 100].map(beep)');
+  same('notes = [200, 300]\nfor (hz of notes) {\n  beep(hz)\n}\nfor (n of [400, 500]) beep(n)', '[200, 300, 400, 500].map(beep)');
+  same('let hz = 1\nfor (hz of [200, 300]) { }\nbeep(hz)', 'beep(300)');
+  fails('beep()\nsweep(200, 400, 3, hz) {\n  beep(hx)\n}', /I don’t know “hx”/, 3);
+  for (const code of ['repeat(3, () => { beep() })','for (const a of sweep(1, 2, 3)) { }', 'x = sweep(1, 2, 3)',  "play('repeat(3) {')", '// repeat(3) { }', 'function repeat(n) { }', 'beep().repeat(3)', 'cut(4, beep)', 'repeat(3', 'x.repeat(3) { }']) assert.equal(blocks(code), code);
   const code = 'repeat(2) {\n  beep()\n}\nzap(900, 200)';
   assert.equal(blocks(code).split('\n').length, 4, 'lines keep their places');
   assert.deepEqual(statements(code).map((s) => [s.from, s.to, !!s.error]), [[0, 2, false], [3, 3, false]]);

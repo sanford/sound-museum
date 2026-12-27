@@ -10,7 +10,7 @@ export const SIMPLE: { name: string; example: string; meaning: string; code: str
   put(128) // back to the middle
 }` },
   { name: 'zap', example: 'zap(1600, 100)', meaning: 'Slides from one note to another. Swap the numbers to slide up.', code: `function zap(from = 1600, to = 100, seconds = 0.3) {
-  for (const hz of sweep(from, to, 60)) {
+  sweep(from, to, 60, hz) {
     tone(square, { hz, seconds: seconds / 60 })
   }
   put(128)
@@ -22,7 +22,7 @@ export const SIMPLE: { name: string; example: string; meaning: string; code: str
   put(128)
 }` },
   { name: 'boom', example: 'boom(1.5)', meaning: 'Noise that gets quieter and slower.', code: `function boom(seconds = 1) {
-  for (const loud of sweep(255, 0, 50)) {
+  sweep(255, 0, 50, loud) {
     const flips = 400 + loud * 20
     repeat(seconds / 50 * flips) {
       put(bit() * loud, SECOND / flips)
@@ -37,7 +37,7 @@ export const SIMPLE: { name: string; example: string; meaning: string; code: str
 }` },
   { name: 'play', example: "play('C E G C5')", meaning: 'Plays a tune. Use a dash for a rest, and a number for how high.', code: `function play(notes, seconds = 0.2) {
   const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-  for (const note of notes.toUpperCase().split(' ')) {
+  for (note of notes.toUpperCase().split(' ')) {
     const step = names.indexOf(note.replace(/[0-9]/, ''))
     const octave = Number(note.replace(/[^0-9]/g, '') || 4)
     if (step < 0) rest(seconds)

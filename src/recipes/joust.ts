@@ -171,7 +171,7 @@ ${MACHINE}
 // ---- The skid itself. A nervous little squeak, sliding a bit further each time...
 function* stutter() {
   yield* slideTo(slide + 2)
-  for (const n of [-2, 2, -2, 2, -2]) {
+  for (n of [-2, 2, -2, 2, -2]) {
     yield* stay(1)
     yield* bend(n)
   }

@@ -21,9 +21,11 @@ repeat(5, i) {
   laser.quieter(i + 1)
 }`,
     dare: 'Change quieter to faster.', change: ['quieter', 'faster'] },
-  { name: 'POWER UP', story: '`sweep` makes 12 numbers, climbing from 200 to 1200. `map` turns each number into a beep.',
-    code: `sweep(200, 1200, 12).map(hz => beep(hz, 0.05))`,
-    dare: 'Change 12 to 100. Can you still hear the steps?', change: ['12)', '100)'] },
+  { name: 'POWER UP', story: '`sweep` climbs from 200 to 1200 in 12 steps. Each step is called `hz`, and gets a beep.',
+    code: `sweep(200, 1200, 12, hz) {
+  beep(hz, 0.05)
+}`,
+    dare: 'Change 12 to 100. Can you still hear the steps?', change: ['12,', '100,'] },
   { name: 'STEAM TRAIN', story: '`gap` is a number with a name. Every puff makes it a little smaller, so the train speeds up.',
     code: `let gap = 0.4
 repeat(16) {
@@ -57,8 +59,8 @@ tone(shape, { hz: 110, seconds: 1 })`,
   beep(hz, 0.06)
   rest(pause)
 }
-for (const pause of sweep(0.4, 0.05, 8)) {
-  for (const hz of [98, 87, 82, 73]) {
+sweep(0.4, 0.05, 8, pause) {
+  for (hz of [98, 87, 82, 73]) {
     step(hz, pause)
   }
 }`,
