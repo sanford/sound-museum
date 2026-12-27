@@ -1,0 +1,193 @@
+import { Dac, POWER_ON_SEED, ShiftRegister } from '../engines/dac.ts';
+import type { DacStream } from '../engines/types.ts';
+
+/**
+ * The recipe language: plain JavaScript plus a few words for making sound.
+ * There are two main ways to play a wave:
+ *   samples(table, ...)  steps through a list of numbers, with the original hardware's timing
+ *   tone(shape, ...)     generates a wave from a formula, picking up exactly where the last one ended
+ */
+
+/** Takes an angle in radians, returns -1 to 1. */
+export type Shape = (x: number) => number;
+
+export interface RecipeSlider { label: string; min: number; max: number; step: number; value: number }
+export interface RecipeResult { stream: DacStream; sliders: RecipeSlider[] }
+
+export class RecipeError extends Error {
+  line?: number;
+  constructor(message: string, line?: number) {
+    super(message);
+    this.line = line;
+  }
+}
+
+/** Thrown to unwind a recipe once it has made enough sound. */
+const TIME_UP = Symbol('time up');
+
+const TURN = 2 * Math.PI;
+const byte = (v: number) => ((v % 256) + 256) % 256;
+
+/** One line on each word, shown beside the editor. */
+export const WORDS: [example: string, meaning: string][] = [
+  ['samples(table, { delay, cycles })', 'Step through a list of numbers from 0 to 255, waiting `delay` between them.'],
+  ['samples(table, { speed, cycles })', 'Send samples at a fixed rate and move through the list faster or slower. 256 moves one place per sample.'],
+  ['tone(shape, { hz, cycles })', 'Generate a wave from a formula. Each tone carries on exactly where the last one ended.'],
+  ['tone(shape, { delay, size, cycles })', 'The same, at the pitch `samples` would give a list of that size.'],
+  ['noise({ level, delay, count })', 'Jump randomly between 0 and `level`.'],
+  ['hold(ms)', 'Freeze the output where it is.'],
+  ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
+  ['sine, square, saw, pulse(width)', 'Ready-made shapes. Any formula works too: x => sin(x) * sin(3 * x)'],
+  ['table(shape, size)', 'Turn a formula into a list of numbers.'],
+  ['repeat(times, i => { ... })', 'Do something a number of times.'],
+  ['sweep(from, to, steps)', 'A list of evenly spaced numbers, for use with for...of.'],
+  ['slider(label, value, min, max, step)', 'A number you can change with a slider.'],
+  ['seed(n)', 'Restart the random numbers from n.'],
+];
+
+function number(value: unknown, name: string, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new RecipeError(`${name} needs to be a number`);
+  if (value < min || value > max) throw new RecipeError(`${name} is ${value}, but needs to be from ${min} to ${max}`);
+  return value;
+}
+
+export function runRecipe(code: string, settings: Record<string, number>, maxCycles: number, clock: number): RecipeResult {
+  const dac = new Dac();
+  let random = new ShiftRegister(POWER_ON_SEED);
+  const sliders: RecipeSlider[] = [];
+  let toneTurns = 0; // where the last tone stopped, 0 to 1
+  let place = 0; // where speed-controlled samples have got to, in 1/256ths of an entry
+  let placed = false;
+
+  const checkTime = () => { if (dac.t > maxCycles) throw TIME_UP; };
+  const checkTable = (table: unknown, name: string): number[] => {
+    if (!Array.isArray(table) || !table.length) throw new RecipeError(`${name} needs a list of numbers`);
+    return table;
+  };
+
+  const words = {
+    samples(table: number[], options: { delay?: number; speed?: number; cycles?: number } = {}) {
+      checkTable(table, 'samples');
+      const cycles = number(options.cycles ?? 1, 'cycles', 1, 65536);
+      if (options.speed !== undefined) {
+        const speed = number(options.speed, 'speed', 1, 65535);
+        const end = cycles * table.length * 256;
+        if (!placed) { place += speed; placed = true; }
+        for (; place < end; place += speed) {
+          dac.t += 56;
+          dac.write(byte(table[Math.floor(place / 256) % table.length]));
+          dac.t += 4;
+          checkTime();
+        }
+        place -= end;
+        return;
+      }
+      const wait = 6 * number(options.delay ?? 1, 'delay', 1, 65535);
+      dac.t += 39;
+      for (let c = 0; c < cycles; c++) {
+        if (c) dac.t += 43;
+        for (const v of table) {
+          dac.t += 13 + wait;
+          dac.write(byte(v));
+          dac.t += 12;
+        }
+        dac.t += 6;
+        checkTime();
+      }
+    },
+
+    tone(shape: Shape, options: { hz?: number; delay?: number; size?: number; cycles?: number } = {}) {
+      if (typeof shape !== 'function') throw new RecipeError('tone needs a shape, such as sine');
+      const cycles = number(options.cycles ?? 1, 'cycles', 0, 1e6);
+      const period = options.hz !== undefined
+        ? clock / number(options.hz, 'hz', 1, 20000)
+        : number(options.size ?? 72, 'size', 2, 4096) * (25 + 6 * number(options.delay, 'delay', 1, 65535));
+      const start = dac.t;
+      const end = start + cycles * period;
+      const step = clock / 192000;
+      for (let i = 0; start + i * step < end; i++) {
+        dac.t = start + i * step;
+        const turns = toneTurns + (i * step) / period;
+        const v = shape((turns % 1) * TURN);
+        dac.write(127.5 + 127.5 * Math.max(-1, Math.min(1, number(v, 'The shape’s result', -Infinity, Infinity))));
+        checkTime();
+      }
+      dac.t = end;
+      toneTurns = (toneTurns + cycles) % 1;
+    },
+
+    noise(options: { level?: number; delay?: number; count?: number } = {}) {
+      const level = number(options.level ?? 255, 'level', 0, 255);
+      const wait = 8 * number(options.delay ?? 1, 'delay', 1, 65535);
+      const count = number(options.count ?? 32, 'count', 1, 1e6);
+      dac.t += 12;
+      for (let i = 0; i < count; i++) {
+        const on = random.next();
+        dac.t += on ? 40 : 37;
+        dac.write(on ? level : 0);
+        dac.t += 10 + wait;
+        checkTime();
+      }
+      dac.t += 29;
+    },
+
+    hold(ms: number) {
+      dac.t += (number(ms, 'hold', 0, 60000) / 1000) * clock;
+      checkTime();
+    },
+
+    fade(wave: number[] | Shape, sixteenths = 1, original: number[] | Shape = wave) {
+      number(sixteenths, 'fade', 0, 256);
+      if (typeof wave === 'function') {
+        const from = typeof original === 'function' ? original : wave;
+        const level = (v: number) => 127.5 + 127.5 * v;
+        return (x: number) => byte(level(wave(x)) - sixteenths * Math.floor(level(from(x)) / 16)) / 127.5 - 1;
+      }
+      checkTable(wave, 'fade');
+      const from = checkTable(original, 'fade');
+      dac.t += 54 + (sixteenths ? 27 + wave.length * (65 + 12 * sixteenths) : 11);
+      return wave.map((v, i) => byte(v - sixteenths * Math.floor(from[i % from.length] / 16)));
+    },
+
+    sine: Math.sin as Shape,
+    square: ((x) => (x < Math.PI ? 1 : -1)) as Shape,
+    saw: ((x) => 1 - x / Math.PI) as Shape,
+    pulse: (width: number): Shape => (x) => (x < width * TURN ? 1 : -1),
+    table: (shape: Shape, size: number) =>
+      Array.from({ length: number(size, 'size', 2, 4096) }, (_, i) => Math.round(127.5 + 127.5 * Math.max(-1, Math.min(1, shape((i / size) * TURN))))),
+
+    repeat(times: number, body: (i: number) => void) {
+      number(times, 'repeat', 0, 1e7);
+      for (let i = 0; i < times; i++) body(i);
+    },
+    sweep: (from: number, to: number, steps: number) =>
+      Array.from({ length: number(steps, 'steps', 1, 1e6) }, (_, i) => (steps === 1 ? from : from + ((to - from) * i) / (steps - 1))),
+    slider(label: string, value: number, min: number, max: number, step = 1) {
+      const chosen = Math.max(min, Math.min(max, settings[label] ?? value));
+      if (!sliders.some((s) => s.label === label)) sliders.push({ label, min, max, step, value: chosen });
+      return chosen;
+    },
+    seed(n: number) { random = new ShiftRegister(number(n, 'seed', 1, 65535)); },
+    random: () => { let v = 0; for (let i = 0; i < 16; i++) v = v * 2 + random.next(); return v / 65536; },
+
+    sin: Math.sin, cos: Math.cos, abs: Math.abs, floor: Math.floor, round: Math.round, min: Math.min, max: Math.max, PI: Math.PI,
+  };
+
+  let truncated = false;
+  try {
+    // eslint-disable-next-line no-new-func -- running the visitor's own recipe is the point; the page does it in a worker
+    new Function(...Object.keys(words), `"use strict"; ${code}\n`)(...Object.values(words));
+  } catch (error) {
+    if (error !== TIME_UP) throw withLine(error);
+    truncated = true;
+  }
+  return { stream: dac.finish(truncated), sliders };
+}
+
+/** Find which line of the recipe an error came from, where the browser tells us. */
+function withLine(error: unknown): RecipeError {
+  const message = error instanceof Error ? error.message : String(error);
+  const at = error instanceof Error ? /<anonymous>:(\d+):\d+\)?\s*$/m.exec(error.stack ?? '') : null;
+  // The generated function puts two lines before the recipe's first.
+  return new RecipeError(message, at ? Number(at[1]) - 2 : undefined);
+}

@@ -1,6 +1,10 @@
-import { renderSlot, slotSeconds } from './engines/slot.ts';
+import { fillSlot, renderSlot, slotCycles, slotSeconds } from './engines/slot.ts';
+import type { DacStream } from './engines/types.ts';
 import { stargate, type Params, type Sound } from './exhibits/stargate.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
+import type { Recipe } from './exhibits/stargate-recipes.ts';
+import { run } from './recipes/client.ts';
+import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
 
 const RATE = 48000;
@@ -15,9 +19,14 @@ const WAVE_NAMES: Record<keyof typeof WAVES, string> = {
 
 let sound: Sound = stargate.sounds[0];
 let params: Params = structuredClone(sound.params);
+/** The recipe being shown, or undefined for the built-in controls. */
+let recipe: Recipe | undefined;
+let code = '';
+let settings: Record<string, number> = {};
+/** Settles once the latest change has been rendered. False if it failed or was overtaken. */
+let ready: Promise<boolean> = Promise.resolve(true);
 const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) ?? [];
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
-let truncated = false;
 let context: AudioContext | undefined;
 let playing: { node: AudioBufferSourceNode; started: number } | undefined;
 
@@ -139,21 +148,75 @@ function sameWave(a: number[], b: number[]) { return a.length === b.length && a.
 
 const slotted = () => sound.slot !== undefined && $<HTMLInputElement>('slot').checked;
 
-/** Re-render the sound and refresh the page to match `params`. */
-function update() {
+/** Put newly rendered sound on the page. */
+function show(stream: DacStream, original: boolean) {
   stop();
-  const stream = slotted()
-    ? renderSlot(sound.engine, params, sound.slot!, stargate.clock)
-    : sound.engine.render(params, MAX_SECONDS * stargate.clock, stargate.clock);
-  truncated = stream.truncated;
   audio = streamToAudio(stream, stargate.clock, RATE);
   measurePeaks();
   drawScope();
-  drawEditors();
-
-  const original = JSON.stringify(params) === JSON.stringify(sound.params);
-  $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${truncated ? ` (cut off at ${MAX_SECONDS})` : ''}, ${original ? 'original settings' : 'modified'}`;
+  $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${stream.truncated ? ` (cut off at ${MAX_SECONDS})` : ''}, ${original ? 'original settings' : 'modified'}`;
   $<HTMLButtonElement>('reset').disabled = original;
+}
+
+/** Re-render the sound and refresh the page to match the current settings. */
+function update() {
+  if (recipe) ready = updateRecipe(recipe);
+  else { updateControls(); ready = Promise.resolve(true); }
+}
+
+async function updateRecipe(current: Recipe): Promise<boolean> {
+  const slot = slotted() ? sound.slot! : undefined;
+  const reply = await run({ code, settings, clock: stargate.clock, maxCycles: slot ? slotCycles(slot, stargate.clock) : MAX_SECONDS * stargate.clock });
+  if (!reply || recipe !== current) return false;
+  const silent = reply.error === undefined && !reply.result.stream.times.length;
+  if (reply.error !== undefined || silent) {
+    const { error, line } = reply.error !== undefined ? reply : { error: 'This recipe makes no sound yet.' };
+    $('code-error').textContent = line ? `Line ${line}: ${error}` : error;
+    $<HTMLButtonElement>('reset').disabled = false;
+    return false;
+  }
+  $('code-error').textContent = '';
+  const { stream, sliders } = reply.result;
+  showRecipeSliders(sliders);
+  show(slot ? fillSlot(stream, slot, stargate.clock) : stream, code === current.code && !Object.keys(settings).length);
+  return true;
+}
+
+let sliderShape = '';
+function showRecipeSliders(sliders: RecipeSlider[]) {
+  const shape = JSON.stringify(sliders.map(({ value: _, ...rest }) => rest));
+  $('recipe-settings').hidden = !sliders.length;
+  if (shape !== sliderShape) {
+    sliderShape = shape;
+    $('recipe-sliders').replaceChildren(...sliders.map((s, i) => {
+      const div = document.createElement('div');
+      div.className = 'slider';
+      div.innerHTML = `<label for="r-${i}"></label><output for="r-${i}"></output><input type="range" id="r-${i}">`;
+      div.querySelector('label')!.textContent = s.label;
+      const input = div.querySelector('input')!;
+      Object.assign(input, { min: String(s.min), max: String(s.max), step: String(s.step) });
+      input.oninput = () => {
+        settings[s.label] = input.valueAsNumber;
+        div.querySelector('output')!.textContent = input.value;
+        update();
+      };
+      input.onchange = changed;
+      return div;
+    }));
+  }
+  document.querySelectorAll('#recipe-sliders .slider').forEach((div, i) => {
+    const input = div.querySelector('input')!;
+    if (document.activeElement !== input) input.value = String(sliders[i].value);
+    div.querySelector('output')!.textContent = String(sliders[i].value);
+  });
+}
+
+function updateControls() {
+  const stream = slotted()
+    ? renderSlot(sound.engine, params, sound.slot!, stargate.clock)
+    : sound.engine.render(params, MAX_SECONDS * stargate.clock, stargate.clock);
+  show(stream, JSON.stringify(params) === JSON.stringify(sound.params));
+  drawEditors();
 
   const text = $<HTMLInputElement>('pattern-text');
   if (document.activeElement !== text) text.value = list('pattern').join(' ');
@@ -169,7 +232,10 @@ function update() {
 }
 
 /** Call once a tweak is finished, so dragging doesn't retrigger the sound constantly. */
-function changed() { if ($<HTMLInputElement>('auto').checked) play(); }
+async function changed() {
+  const latest = ready;
+  if ((await latest) && latest === ready && $<HTMLInputElement>('auto').checked) play();
+}
 
 function buildSliders() {
   $('sliders').replaceChildren();
@@ -195,7 +261,12 @@ function buildSliders() {
 
 function select(next: Sound) {
   sound = next;
-  params = structuredClone(next.params);
+  $('views').replaceChildren(...[undefined, ...(next.recipes ?? [])].map((r) => {
+    const b = document.createElement('button');
+    b.textContent = r?.name ?? 'All controls';
+    b.onclick = () => view(r);
+    return b;
+  }));
   $('wave-editor').hidden = !params.wave;
   $('pattern-editor').hidden = !params.pattern;
   $('slot-label').hidden = !sound.slot;
@@ -207,6 +278,24 @@ function select(next: Sound) {
   $('sound-name').textContent = next.name;
   $('note').textContent = next.note;
   document.querySelectorAll('#sounds button').forEach((b, i) => b.setAttribute('aria-current', String(stargate.sounds[i] === next)));
+  view(undefined);
+}
+
+/** Show one of the sound's recipes, or the built-in controls, with everything at its original setting. */
+function view(next: Recipe | undefined) {
+  recipe = next;
+  $('recipe-panel').hidden = !next;
+  $('control-panel').hidden = Boolean(next);
+  document.querySelectorAll('#views button').forEach((b, i) => b.setAttribute('aria-pressed', String([undefined, ...(sound.recipes ?? [])][i] === next)));
+  restore();
+}
+
+function restore() {
+  params = structuredClone(sound.params);
+  patternText.setCustomValidity('');
+  settings = {};
+  code = recipe?.code ?? '';
+  codeBox.value = code;
   update();
 }
 
@@ -217,7 +306,7 @@ $('credit').textContent = stargate.credit;
 for (const s of stargate.sounds) {
   const b = document.createElement('button');
   b.textContent = s.name;
-  b.onclick = () => { select(s); play(); };
+  b.onclick = async () => { select(s); if (await ready) play(); };
   $('sounds').append(b);
 }
 const waves = $<HTMLSelectElement>('wave-preset');
@@ -226,6 +315,21 @@ const custom = new Option('Custom', 'custom');
 custom.disabled = true;
 waves.add(custom);
 waves.onchange = () => { params.wave = [...WAVES[waves.value as keyof typeof WAVES]]; update(); changed(); };
+
+const codeBox = $<HTMLTextAreaElement>('code');
+let typing = 0;
+codeBox.oninput = () => {
+  code = codeBox.value;
+  clearTimeout(typing);
+  typing = window.setTimeout(() => { if (recipe) { update(); void changed(); } }, 500);
+};
+for (const [example, meaning] of WORDS) {
+  const dt = document.createElement('dt');
+  const dd = document.createElement('dd');
+  dt.textContent = example;
+  dd.textContent = meaning;
+  $('words').append(dt, dd);
+}
 
 const patternText = $<HTMLInputElement>('pattern-text');
 patternText.oninput = () => {
@@ -239,15 +343,15 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
-$('play').onclick = () => (playing ? stop() : play());
-$('reset').onclick = () => { params = structuredClone(sound.params); patternText.setCustomValidity(''); update(); changed(); };
+$('play').onclick = async () => { if (playing) stop(); else if (await ready) play(); };
+$('reset').onclick = () => { restore(); void changed(); };
 $('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([encodeWav(audio, RATE)], { type: 'audio/wav' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${stargate.title}-${sound.name}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
+  a.download = `${stargate.title}-${sound.name}${recipe && recipe !== sound.recipes![0] ? `-${recipe.name.split(' ')[0]}` : ''}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measurePeaks(); drawScope(); drawEditors(); }).observe(document.body);
+new ResizeObserver(() => { measurePeaks(); drawScope(); if (!recipe) drawEditors(); }).observe(document.body);
 select(sound);

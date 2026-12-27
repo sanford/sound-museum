@@ -22,12 +22,18 @@
         <button id="play" class="primary">Play</button>
         <label><input type="checkbox" id="auto" checked> Play after each change</label>
         <label id="slot-label"><input type="checkbox" id="slot"> <span id="slot-text"></span></label>
-        <div class="actions">
-          <button id="reset">Reset to original</button>
-          <button id="download">Download .wav</button>
-        </div>
       </div>
-      <div class="controls">
+      <div id="views" class="views" role="group" aria-label="How to edit this sound"></div>
+      <div id="recipe-panel" class="controls">
+        <fieldset class="wide"><legend>Algorithm</legend>
+          <label for="code" class="hint">Edit the code and the sound changes.</label>
+          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="code-error"></textarea>
+          <p id="code-error" role="alert"></p>
+          <details><summary>Words you can use</summary><dl id="words"></dl></details>
+        </fieldset>
+        <fieldset class="wide" id="recipe-settings"><legend>Settings</legend><div id="recipe-sliders" class="sliders"></div></fieldset>
+      </div>
+      <div id="control-panel" class="controls">
         <fieldset id="wave-editor"><legend>Waveform</legend>
           <label class="row" for="wave-preset">Start from <select id="wave-preset"></select></label>
           <canvas id="wave" class="draw" aria-label="Waveform editor: drag to draw"></canvas>
@@ -38,7 +44,11 @@
           <canvas id="pattern" class="draw" aria-label="Pitch pattern editor: drag to draw"></canvas>
           <p class="hint">Drag the bars, or type numbers from 0 to 255. Longer delays sound lower.</p>
         </fieldset>
-        <fieldset class="wide"><legend>Settings</legend><div id="sliders"></div></fieldset>
+        <fieldset class="wide"><legend>Settings</legend><div id="sliders" class="sliders"></div></fieldset>
+      </div>
+      <div class="actions">
+        <button id="reset">Reset to original</button>
+        <button id="download">Download .wav</button>
       </div>
     </section>
   </main>

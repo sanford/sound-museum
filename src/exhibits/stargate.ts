@@ -3,11 +3,12 @@ import { burst, crackle, explosion, pulse, retriggered, riser, risingSquare, rum
 import { LASER } from '../engines/noise.ts';
 import type { Slot } from '../engines/slot.ts';
 import type { Engine } from '../engines/types.ts';
+import { FIRE, LANDER_GRAB, START, type Recipe } from './stargate-recipes.ts';
 import { STARGATE_GWAVE, WARP_PRESET } from './stargate-data.ts';
 
 /** Parameter values are numbers, or lists for a drawable `wave` and `pattern`. */
 export type Params = Record<string, number | number[]>;
-export interface Sound { name: string; note: string; params: Params; engine: Engine<Params>; slot?: Slot }
+export interface Sound { name: string; note: string; params: Params; engine: Engine<Params>; slot?: Slot; recipes?: Recipe[] }
 
 function sound<P extends object>(name: string, note: string, engine: Engine<P>, params: P, frames?: number, repeats = 1): Sound {
   return { name, note, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined };
@@ -46,7 +47,7 @@ export const stargate = {
   credit: 'Williams Electronics, 1981',
   clock: 3579545 / 4,
   sounds: [
-    sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps round below zero, so the smooth wave breaks into jagged harmonics as it goes.', wavetable, wavetablePreset(0x0a), 64),
+    sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps round below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
     sound('Coin', 'Inserting a coin. A steady tone whose pulse edge moves along one count each cycle, so it sweeps from thin to full and back to thin without changing pitch.', pulse, { delay: 18, steps: 128 }, 24),
     sound('Fire', 'The laser. Random on/off noise that starts fast and loud, then gets slower and quieter with every step. In play, the next sound usually cuts it off early.', burst, { ...LASER, seed }, 48),
     sound('Thrust', 'Holding Thrust. The output glides from one random level to the next, slowly enough to dull the noise into a roar. It runs until the game sends another sound.', rumble, { speed: 3, randomSpeed: 0, slows: 0, hold: 20, segment: 0xf91c, slowShift: 3, seed }),
@@ -65,3 +66,6 @@ export const stargate = {
     sound('Sound 1D', 'A faster version of Free ship. Its settings are in the sound board, but we have not found anything in the game that plays it.', square, { firstDelay: 64, firstStep: 0, secondDelay: 1, secondStep: 16, secondEnd: 225, restartStep: -1, hold: 128, level: 255 }),
   ],
 };
+
+const RECIPES: Record<string, Recipe[]> = { Start: START, Fire: FIRE, 'Lander grab': LANDER_GRAB };
+for (const s of stargate.sounds) s.recipes = RECIPES[s.name];
