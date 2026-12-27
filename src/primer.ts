@@ -1,4 +1,5 @@
 import { byId, BLUE, choices, curve, dot, GRAY, GREEN, line, listen, picture, PINK, slider, still, words } from './lib/lesson.ts';
+import { ShiftRegister } from './engines/dac.ts';
 import { RATE } from './lib/player.ts';
 import { loadRecording } from './lib/recording.ts';
 import { surface } from './lib/scope.ts';
@@ -82,7 +83,36 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
   change();
 }
 
-// ---- 3: microphone
+// ---- 3: noise
+
+{
+  const c = canvas('noise'), box = controls('noise'), SPEEDS = [125, 250, 500, 1000, 2000, 4000, 8000, 12000, 16000], AGAIN = 64, SECONDS = 0.032;
+  // The coin is the random number generator from the Williams sound boards
+  const coin = new ShiftRegister(0x5eed), flips = Array.from({ length: 16000 * 3.5 }, () => coin.next());
+  const flip = (i: number) => flips[same.value ? i % AGAIN : i];
+  const pic = picture(c, () => {
+    const { g, w, h } = surface(c), all = SPEEDS[speed.value] * SECONDS, y = (on: unknown) => (on ? h * 0.2 : h * 0.8);
+    if (same.value) for (let i = AGAIN; i < all; i += AGAIN) line(g, (i / all) * w, 0, (i / all) * w, h, BLUE, 1.5);
+    g.beginPath();
+    for (let i = 0; i < all; i++) { g.lineTo((i / all) * w, y(flip(i))); g.lineTo(((i + 1) / all) * w, y(flip(i))); }
+    g.strokeStyle = GREEN; g.lineWidth = all > 200 ? 1.2 : 2.5; g.stroke();
+  });
+  const play = listen(box, () => {
+    // Whole flips, and whole repeats, so that it goes around without a seam
+    const each = RATE / SPEEDS[speed.value], turn = each * AGAIN, long = Math.floor((RATE * 3.5) / turn) * turn;
+    return Float32Array.from({ length: long }, (_, i) => (flip(Math.floor(i / each)) ? 0.4 : -0.4));
+  });
+  const same = choices(box, 'The flips', [['Keep flipping', false], ['Same 64 again', true]], false, () => change());
+  const speed = slider(box, 'Coin flips', [0, SPEEDS.length - 1, 1], 7, (i) => `${whole(SPEEDS[i])} a second`, () => change());
+  const change = () => {
+    const now = SPEEDS[speed.value], hz = now / AGAIN;
+    note('noise', same.value ? `The blue lines show where the 64 flips start over, ${hz < 10 ? Number(hz.toFixed(1)) : whole(hz)} times a second. ${hz >= 60 ? 'That’s fast enough to be a note.' : hz >= 20 ? 'That’s a very low buzz.' : 'That’s too slow for a note, so you hear a rhythm.'}` : now >= 8000 ? 'A hiss. Slide it down and listen to it come apart.' : now >= 1000 ? 'A rough, gritty roar.' : 'Now you can hear the separate crackles.');
+    pic.draw(); play.again();
+  };
+  change();
+}
+
+// ---- 4: microphone
 
 {
   const c = canvas('mic'), box = controls('mic'), trace: number[] = [];
@@ -111,7 +141,7 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
   note('mic', 'Push it slowly, then quickly. Then hold it still. Listen lets a sound do the pushing, slowed down so you can see it.');
 }
 
-// ---- 4: measuring
+// ---- 5: measuring
 
 {
   const c = canvas('measure'), box = controls('measure'), list = byId('numbers');
@@ -128,7 +158,7 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
   change();
 }
 
-// ---- 5: sample rate
+// ---- 6: sample rate
 
 let voice: Promise<Audio> | undefined;
 /** One of our own recordings, fetched the first time it is needed. */
@@ -156,7 +186,7 @@ const speech = () => (voice ??= loadRecording('i-hunger').then((a) => prepare(a,
   new IntersectionObserver((seen, eye) => { if (seen.some((s) => s.isIntersecting)) { eye.disconnect(); void speech().then((a) => { map = pitches(a, 220); pic.draw(); finer?.(); }, () => {}); } }, { rootMargin: '600px' }).observe(c);
 }
 
-// ---- 6: too slow
+// ---- 7: too slow
 
 {
   const c = canvas('alias'), box = controls('alias'), SLOW = 8000, SECONDS = 0.0025;
@@ -173,7 +203,7 @@ const speech = () => (voice ??= loadRecording('i-hunger').then((a) => prepare(a,
   change();
 }
 
-// ---- 7: bits
+// ---- 8: bits
 
 let finer: (() => void) | undefined;
 {
@@ -201,7 +231,7 @@ let finer: (() => void) | undefined;
   change();
 }
 
-// ---- 8: no stairs
+// ---- 9: no stairs
 
 {
   const c = canvas('stairs'), box = controls('stairs'), SLOW = 8000, SECONDS = 0.0025;
@@ -218,7 +248,7 @@ let finer: (() => void) | undefined;
   change();
 }
 
-// ---- 9: speaker
+// ---- 10: speaker
 
 {
   const c = canvas('speaker'), box = controls('speaker');
@@ -241,7 +271,7 @@ let finer: (() => void) | undefined;
   note('speaker', 'Slide it and hold. The cone stays pushed out, and there’s no sound. Now press Listen to send it a wave.');
 }
 
-// ---- 10: wires
+// ---- 11: wires
 
 {
   const box = controls('wire'), out = byId('volts');

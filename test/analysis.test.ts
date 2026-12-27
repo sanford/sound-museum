@@ -225,5 +225,5 @@ test('links to the primer land on a stop, and never repeat within a sound', () =
     if (found.length) linked++;
   }
   assert.ok(linked > sounds.length / 2, `only ${linked} sounds have a link`);
-  assert.deepEqual([...used].sort(), ['air', 'bits', 'measure', 'mic', 'shape', 'speaker'], 'a rule no longer fits any step');
+  assert.deepEqual([...used].sort(), ['air', 'bits', 'measure', 'mic', 'noise', 'shape', 'speaker'], 'a rule no longer fits any step');
 });

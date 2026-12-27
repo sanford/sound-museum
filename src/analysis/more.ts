@@ -3,6 +3,7 @@ const STOPS: [says: RegExp, stop: string, question: string][] = [
   [/microphone turns it into numbers/, 'mic', 'How does a microphone do that?'],
   [/only has the numbers 0 to 255|goes past 255/, 'bits', 'Why only 0 to 255?'],
   [/is a single bit/, 'bits', 'What’s a bit?'],
+  [/a coin|coin flips|random (noise|clicks|spot|time)|random number after/, 'noise', 'What is noise?'],
   [/square wave/, 'shape', 'Why does a square wave buzz?'],
   [/build a wave of any shape|up-and-down patterns/, 'shape', 'What happens when you stack waves?'],
   [/cone in a speaker|high number, then a low one/, 'speaker', 'How does a speaker work?'],

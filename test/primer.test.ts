@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 test('every stop on the primer and the sound board page has its picture and its controls', () => {
-  for (const [page, stops] of [['primer', ['air', 'shape', 'mic', 'measure', 'rate', 'alias', 'bits', 'stairs', 'speaker', 'wire']], ['board', ['number', 'chip', 'cap', 'knob', 'amp']]] as const) {
+  for (const [page, stops] of [['primer', ['air', 'shape', 'noise', 'mic', 'measure', 'rate', 'alias', 'bits', 'stairs', 'speaker', 'wire']], ['board', ['number', 'chip', 'cap', 'knob', 'amp']]] as const) {
     const html = readFileSync(`${page}/index.html`, 'utf8'), code = readFileSync(`src/${page}.ts`, 'utf8');
     assert.deepEqual([...html.matchAll(/<section class="lesson" id="(\w+)"/g)].map((m) => m[1]), [...stops]);
     for (const id of stops) assert.ok(code.includes(`'${id}'`), `${page}: nothing runs ${id}`);
@@ -14,4 +14,15 @@ test('the sounds to follow through the board are Defender’s own', async () => 
   const { defender } = await import('../src/exhibits/defender.ts');
   const wanted = /\[((?:'[a-z-]+'(?:, )?)+)\]\.map\(find\)/.exec(readFileSync('src/board.ts', 'utf8'))![1].match(/[a-z-]+/g)!;
   for (const slug of wanted) assert.ok(defender.sounds.some((s) => s.slug === slug), slug);
+});
+
+test('the coin on the primer is fair, and new for as long as it plays', async () => {
+  const { ShiftRegister } = await import('../src/engines/dac.ts');
+  assert.ok(readFileSync('src/primer.ts', 'utf8').includes('new ShiftRegister(0x5eed)'));
+  const coin = new ShiftRegister(0x5eed), start = [coin.high, coin.low], flips: number[] = [];
+  for (let i = 0; i < 16000 * 3.5; i++) { flips.push(coin.next()); assert.ok(coin.high !== start[0] || coin.low !== start[1], `it repeats after ${i + 1} flips`); }
+  const heads = flips.reduce((a, b) => a + b, 0) / flips.length;
+  assert.ok(Math.abs(heads - 0.5) < 0.01, `heads ${heads}`);
+  const few = flips.slice(0, 64).reduce((a, b) => a + b, 0);
+  assert.ok(few > 22 && few < 42, `${few} heads in the first 64`);
 });

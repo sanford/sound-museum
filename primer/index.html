@@ -48,9 +48,18 @@
       </div>
       <div class="panel"><canvas role="img" aria-label="Smooth waves and the shape they add up to"></canvas><div class="controls"></div><p class="hint"></p></div>
     </section>
+    <section class="lesson" id="noise" aria-labelledby="noise-title">
+      <div class="say">
+        <h2 id="noise-title"><i>3</i>Noise is a wave with no pattern</h2>
+        <p>Flip a coin. Heads, push the speaker out. Tails, let it rest. Do that thousands of times a second, and you hear a hiss. There’s no pattern in it, so your ear can’t find a note. That’s <b>noise</b>.</p>
+        <p>Flip more slowly, and the hiss gets rougher, until it breaks up into crackles. The games in this museum make explosions, lasers and rustling wings this way.</p>
+        <p>Now try something strange: play the same 64 flips again and again. They’re still just coin flips, but now there’s a pattern, and out comes a note.</p>
+      </div>
+      <div class="panel"><canvas role="img" aria-label="A wave that jumps up and down at random"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
     <section class="lesson" id="mic" aria-labelledby="mic-title">
       <div class="say">
-        <h2 id="mic-title"><i>3</i>A microphone turns it into electricity</h2>
+        <h2 id="mic-title"><i>4</i>A microphone turns it into electricity</h2>
         <p>Inside one common kind of microphone is a thin disk joined to a coil of wire, with a magnet next to it. Air pushes the disk, the disk moves the coil, and a coil moving past a magnet makes electricity.</p>
         <p>Only movement counts. Hold the disk still, even pushed all the way in, and the electricity stops.</p>
         <p>The electricity rises and falls just as the sound does. It’s a copy of the sound, in a wire. That’s called an <b>analog</b> signal.</p>
@@ -59,7 +68,7 @@
     </section>
     <section class="lesson" id="measure" aria-labelledby="measure-title">
       <div class="say">
-        <h2 id="measure-title"><i>4</i>Measure it, and you have numbers</h2>
+        <h2 id="measure-title"><i>5</i>Measure it, and you have numbers</h2>
         <p>A computer can’t keep a wave, but it’s very good at keeping numbers. So a chip measures the electricity over and over, very quickly, and writes down each answer. One measurement is called a <b>sample</b>.</p>
         <p>That’s all digital sound is: a long list of numbers that say where the wave was, moment by moment.</p>
       </div>
@@ -67,7 +76,7 @@
     </section>
     <section class="lesson" id="rate" aria-labelledby="rate-title">
       <div class="say">
-        <h2 id="rate-title"><i>5</i>How often should you measure?</h2>
+        <h2 id="rate-title"><i>6</i>How often should you measure?</h2>
         <p>The number of measurements each second is the <b>sample rate</b>. A CD has 44,100 for every second of sound. An old-style phone call has 8,000.</p>
         <p>Measuring less often saves space, but the fastest wiggles slip between the measurements, and those are the crisp, high parts of a sound.</p>
         <p>The rule: you can only keep pitches below half the sample rate. People hear up to about 20,000 Hz at best, so 44,100 is enough for all of it, with a little to spare.</p>
@@ -76,7 +85,7 @@
     </section>
     <section class="lesson" id="alias" aria-labelledby="alias-title">
       <div class="say">
-        <h2 id="alias-title"><i>6</i>What if you measure too slowly?</h2>
+        <h2 id="alias-title"><i>7</i>What if you measure too slowly?</h2>
         <p>Then the numbers tell a lie. In old movies, wagon wheels sometimes seem to roll backward, because the camera doesn’t look often enough to see which way they went. Sound can do that too.</p>
         <p>Here we measure 8,000 times a second. Press Listen and slide the pitch up. Past 4,000 Hz, half the sample rate, you’ll hear it turn around and come back <i>down</i>.</p>
         <p>This is called <b>aliasing</b>, because the sound shows up under a false name. To prevent it, recorders take out everything too high before they measure.</p>
@@ -85,7 +94,7 @@
     </section>
     <section class="lesson" id="bits" aria-labelledby="bits-title">
       <div class="say">
-        <h2 id="bits-title"><i>7</i>How exact should each number be?</h2>
+        <h2 id="bits-title"><i>8</i>How exact should each number be?</h2>
         <p>Every number gets the same amount of room, counted in <b>bits</b>. One bit can only say one of two things, such as up or down. Each bit you add doubles the choices.</p>
         <p>Every measurement is rounded to the nearest level there is. With few levels, the rounding is rough, and you hear it as hiss and grit.</p>
         <p>Sinistar’s voice does use one bit at a time, with a clever trick to make it work. <a href="../speech/">See how the speech chip does it</a>.</p>
@@ -94,7 +103,7 @@
     </section>
     <section class="lesson" id="stairs" aria-labelledby="stairs-title">
       <div class="say">
-        <h2 id="stairs-title"><i>8</i>Back to smooth: there are no stairs</h2>
+        <h2 id="stairs-title"><i>9</i>Back to smooth: there are no stairs</h2>
         <p>Digital sound is often drawn as stairs. But stairs aren’t what comes out of your headphones.</p>
         <p>The converter that turns numbers back into electricity may hold each level until the next one, so there are stairs for a moment. Then comes a filter that takes out everything above half the sample rate. Corners are made of very fast wiggles, just like the stack of waves above. Take those away, and only one smooth curve is left.</p>
         <p>It isn’t a guess, either. If nothing in the sound was too fast to measure, it’s the same curve that went in, a tiny bit of rounding aside.</p>
@@ -104,7 +113,7 @@
     <aside class="panel aside"><h3>So why do arcade games sound so jagged?</h3><p>Because they really are. Nobody recorded those sounds. A program made them up, by jumping straight from one level to another, and there was no filter like that to round off the jumps on the sound board we studied. The corners are the buzz, the zap and the crunch.</p></aside>
     <section class="lesson" id="speaker" aria-labelledby="speaker-title">
       <div class="say">
-        <h2 id="speaker-title"><i>9</i>A speaker is a microphone in reverse</h2>
+        <h2 id="speaker-title"><i>10</i>A speaker is a microphone in reverse</h2>
         <p>Move a coil past a magnet and you get electricity. Send electricity through the coil instead, and the coil moves. Glue a paper cone to it, and the cone shoves the air. We’re back where we started.</p>
         <p>The part that moves is called a <b>driver</b>. Headphones have a tiny one for each ear. Big speakers often have two or three, because deep sounds take a lot of air, and high ones take something light enough to move fast.</p>
         <p>Electricity that never changes only holds the cone out to one side. It takes change to make a sound.</p>
