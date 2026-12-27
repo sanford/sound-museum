@@ -381,7 +381,9 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
-$('play').onclick = async () => { if (playing) stop(); else if (await ready) play(); };
+const togglePlay = async () => { if (playing) stop(); else if (await ready) play(); };
+$('play').onclick = togglePlay;
+$('scope').onclick = togglePlay;
 $('reset').onclick = () => {
   params = structuredClone(sound.params);
   patternText.setCustomValidity('');

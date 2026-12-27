@@ -1,4 +1,5 @@
 import type { GWaveParams, RetriggerParams } from '../engines/gwave.ts';
+import type { BlastParams } from '../engines/combo.ts';
 import type { BurstParams, CrackleParams, ExplosionParams, RumbleParams } from '../engines/noise.ts';
 import type { PulseParams } from '../engines/pulse.ts';
 import type { RiserParams, RisingSquareParams, ScreamParams, SquareParams } from '../engines/tones.ts';
@@ -203,6 +204,19 @@ function blast() {
 // Play each for a few video frames, then cut to the next
 ${laser ? `cut(${slider('Laser length', p.laserFrames, 0, 60)}, laser)\n` : ''}repeat(${slider('Zaps', p.zaps, 0, 24)}, () => cut(${slider('Zap length', p.zapFrames, 1, 30)}, zap))
 ${p.blasts > 1 ? `repeat(${p.blasts - 1}, () => cut(${slider('Blast spacing', p.blastFrames, 1, 60)}, blast))\n` : ''}blast()
+`);
+}
+
+export function hitThenBlastRecipe(hit: string, p: BlastParams): Recipe {
+  return original(`${seed(p.seed)}
+
+// The hit: play this for a few video frames, then cut it off
+cut(${slider('Hit length', p.hitFrames, 1, 60)}, () => {
+${hit.trimEnd().replace(/^(?=.)/gm, '  ')}
+})
+
+// The explosion: glides between random levels, slower and slower until they stop
+${slowing(`${slider('Explosion speed', p.blastSpeed, 1, 255)} * 256`, true, slider('Slow-down interval', p.segment, 50, 4000), p.slowShift).replace(/^ {2}/gm, '')}
 `);
 }
 

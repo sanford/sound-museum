@@ -295,8 +295,10 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       }
       checkTable(wave, 'fade');
       const from = checkTable(original, 'fade');
-      if (wave === original) dac.t += 22 + 43 * wave.length; // starting again from a fresh copy
-      dac.t += 54 + (sixteenths ? 27 + wave.length * (65 + 12 * sixteenths) : 11);
+      if (dac.times.length) { // setting up before the first sound is free
+        if (wave === original) dac.t += 22 + 43 * wave.length; // starting again from a fresh copy
+        dac.t += 54 + (sixteenths ? 27 + wave.length * (65 + 12 * sixteenths) : 11);
+      }
       return wave.map((v, i) => byte(v - sixteenths * Math.floor(from[i % from.length] / 16)));
     },
 

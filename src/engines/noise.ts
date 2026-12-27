@@ -160,7 +160,7 @@ export function glide(dac: Dac, random: ShiftRegister, speed: number, randomSpee
   }
 }
 
-function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 'seed'>, until: number): boolean {
+export function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 'seed'>, until: number): boolean {
   let speed = p.speed << 8;
   let count = p.segment;
   let level: number | undefined = dac.level;

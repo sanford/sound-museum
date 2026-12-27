@@ -9,7 +9,7 @@ const golden = JSON.parse(readFileSync(new URL('./stargate-special-golden.json',
 const byName = (name: string) => stargate.sounds.find((s) => s.name === name)!;
 
 for (const [name, command] of [['Coin', 0x19], ['Fire', 0x14], ['Thrust', 0x16], ['Thrust released', 0x0f], ['Appear', 0x15],
-  ['Lander grab', 0x18], ['Human scream', 0x1a], ['Sound 1D', 0x1d], ['Free ship', 0x1e], ['Human lands', 0x1f]] as const) {
+  ['Munchie launch', 0x18], ['Human scream', 0x1a], ['Sound 1D', 0x1d], ['Free ship', 0x1e], ['Human lands', 0x1f]] as const) {
   test(`${name} matches the original DAC writes`, () => {
     const { engine, params } = byName(name);
     const s = engine.render(name.startsWith('Thrust') ? { ...params, hold: 110 } : params, 40 * stargate.clock, stargate.clock);

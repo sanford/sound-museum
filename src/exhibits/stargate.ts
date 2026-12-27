@@ -1,3 +1,4 @@
+import { hitThenBlast } from '../engines/combo.ts';
 import { POWER_ON_SEED } from '../engines/dac.ts';
 import { burst, crackle, explosion, pulse, retriggered, riser, risingSquare, rumble, scream, square, wavetable } from '../engines/index.ts';
 import { LASER } from '../engines/noise.ts';
@@ -28,6 +29,9 @@ function sound<P extends object>(name: string, note: string, engine: Engine<P>, 
 const seed = POWER_ON_SEED;
 /** The crackle and explosion shared by the Smart Bomb, player death and planet. */
 const BLAST = { zapDelayStep: 1, zapCount: 3, speed: 255, segment: 1000, slowShift: 3, seed };
+/** The two-step sounds for shooting a chomper: a hit for 12 video frames, then the usual explosion. */
+const HIT_BLAST = { hitFrames: 12, blastSpeed: BLAST.speed, segment: BLAST.segment, slowShift: BLAST.slowShift, seed };
+const SCREAM = { pitch: 64, voices: 4, joinAt: 55, joinPitch: 65, hold: 256 };
 const wavetablePreset = (command: number) => STARGATE_GWAVE.find((s) => s.command === command)!.params;
 
 /**
@@ -63,9 +67,9 @@ export const stargate = {
   groups: [
     ['Game', ['Start', 'Coin', 'Free ship']],
     ['Your ship', ['Fire', 'Thrust', 'Thrust released', 'Smart Bomb', 'Warp', 'Player death']],
-    ['Humans', ['Lander grab', 'Lander pick-up', 'Lander absorbs human', 'Human scream', 'Human caught', 'Human lands', 'Bonus catch', 'Planet explodes']],
-    ['Enemies', ['Appear', 'Lander or Baiter shot', 'Mutant shot', 'Swarmer shot', 'Yllabian shot', 'Lander hit', 'Bomber hit', 'Pod hit', 'Baiter or Swarmer hit']],
-    ['Not found in the game', ['Sound 04', 'Sound 1D']],
+    ['Humans', ['Lander pick-up', 'Lander absorbs human', 'Human scream', 'Human caught', 'Human lands', 'Bonus catch', 'Planet explodes']],
+    ['Enemies', ['Appear', 'Lander or Baiter shot', 'Mutant shot', 'Swarmer shot', 'Yllabian shot', 'Munchie launch', 'Lander hit', 'Bomber hit', 'Pod hit', 'Baiter or Swarmer hit', 'Phred or Big Red hit', 'Munchie hit']],
+    ['Unassigned', ['Sound 04', 'Sound 1D']],
   ] as [name: string, sounds: string[]][],
   sounds: [
     sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps round below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
@@ -78,12 +82,14 @@ export const stargate = {
     sound('Planet explodes', 'The ground blowing up. A flash of laser noise and two crackles, then the explosion starts, and starts again ten video frames later.', explosion, { ...BLAST, laserFrames: 4, zaps: 2, zapFrames: 6, blasts: 2, blastFrames: 10 }, 36),
     sound('Appear', 'Enemies materialising. Random clicks that speed up into a hiss.', crackle, { startDelay: 192, delayStep: -2, count: 16, seed }, 48),
     sound('Warp', 'Warping ahead through the Stargate. The game restarts one sound 128 times, first every two video frames and then on every frame. Each restart raises the pitch a little.', retriggered, { ...WARP_PRESET, slowHits: 32, slowFrames: 2, fastHits: 96, fastFrames: 1 }),
-    sound('Lander grab', 'A Lander locking on to a human. One short waveform plays faster and faster until its 16-bit counter overflows. Left alone it runs for 28 seconds and dissolves into strange overtones.', riser, { wave: [140, 91, 182, 64, 191, 73, 164, 115, 115, 164, 73, 191, 64, 182, 91, 140], speed: 100, rise: 1 }, 32),
     sound('Lander absorbs human', 'A Lander pulling its human inside, about to become a Mutant. The game restarts a buzzing sweep on every video frame, higher each time.', risingSquare, { triggers: 10, frames: 1, secondStep: 24, secondEnd: 65, hold: 1152 }),
-    sound('Human scream', 'A human falling. A square wave slides down, joined by up to three echoes, each half as loud as the last.', scream, { pitch: 64, voices: 4, joinAt: 55, joinPitch: 65, hold: 256 }, 16),
-    sound('Human lands', 'A falling human reaching the ground safely. A square wave whose second half keeps shrinking.', square, { firstDelay: 40, firstStep: 0, secondDelay: 129, secondStep: -4, secondEnd: 1, restartStep: -4, hold: 512, level: 255 }, 24),
+    sound('Human scream', 'A human falling. A square wave slides down, joined by up to three echoes, each half as loud as the last.', scream, SCREAM, 16),
+    sound('Human lands', 'A human reaching the ground safely, either because you set them down or because they only fell a short way. A square wave whose second half keeps shrinking.', square, { firstDelay: 40, firstStep: 0, secondDelay: 129, secondStep: -4, secondEnd: 1, restartStep: -4, hold: 512, level: 255 }, 24),
     sound('Free ship', 'Earning an extra ship. Forty quick sweeps, each starting slightly higher than the last.', square, { firstDelay: 40, firstStep: 0, secondDelay: 1, secondStep: 8, secondEnd: 129, restartStep: -1, hold: 512, level: 255 }, 32),
     ...WAVETABLE_SOUNDS.map(([command, name, note, frames, repeats]) => sound(name, note, wavetable, wavetablePreset(command), frames, repeats)),
+    sound('Munchie launch', 'Phred or Big Red spitting out a Munchie. They turn up when you take too long to clear a wave. One short waveform plays faster and faster until its 16-bit counter overflows. Left alone it runs for 28 seconds and dissolves into strange overtones.', riser, { wave: [140, 91, 182, 64, 191, 73, 164, 115, 115, 164, 73, 191, 64, 182, 91, 140], speed: 100, rise: 1 }, 16),
+    sound('Phred or Big Red hit', 'Shooting one of the big chompers. The Bomber hit plays for twelve video frames, then the explosion cuts in.', hitThenBlast(wavetable), { ...wavetablePreset(0x01), ...HIT_BLAST }, 20),
+    sound('Munchie hit', 'Shooting a Munchie. The start of the Human scream plays for twelve video frames, then the explosion cuts in.', hitThenBlast(scream), { ...SCREAM, ...HIT_BLAST }, 20),
     sound('Sound 1D', 'A faster version of Free ship. Its settings are in the sound board, but we have not found anything in the game that plays it.', square, { firstDelay: 64, firstStep: 0, secondDelay: 1, secondStep: 16, secondEnd: 225, restartStep: -1, hold: 128, level: 255 }),
   ],
 };
