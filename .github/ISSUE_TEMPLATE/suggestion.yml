@@ -1,0 +1,19 @@
+name: Suggest something for the museum
+description: A game, a device or a single sound you would like to see taken apart
+body:
+  - type: input
+    id: what
+    attributes:
+      label: What should we add?
+      placeholder: A game, a toy, a phone, a synth...
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What is special about its sound?
+  - type: textarea
+    id: links
+    attributes:
+      label: Anything that would help?
+      description: Links to videos, schematics or articles. Please do not attach ROMs.

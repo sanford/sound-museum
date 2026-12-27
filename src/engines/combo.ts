@@ -28,8 +28,10 @@ export function hitThenBlast<P extends object>(hit: Engine<P>): Engine<P & Blast
       const end = Math.min(maxCycles, (p.hitFrames * clock) / FRAMES_PER_SECOND);
       const first = hit.render(p, end, clock);
       const dac = new Dac();
+      dac.until = end;
       first.times.forEach((t, i) => { dac.t = t; dac.write(first.values[i]); });
-      dac.t = Math.max(first.length, end);
+      dac.t = end;
+      dac.until = maxCycles;
       if (dac.t >= maxCycles) return dac.finish(true);
       // The explosion starts from wherever the hit left the output.
       dac.level = Math.round(dac.level);

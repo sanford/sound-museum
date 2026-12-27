@@ -19,7 +19,70 @@ export function list(name: string, values: number[]): string {
 }
 
 export const original = (code: string): Recipe => ({ name: 'Original recipe', code });
-const seed = (value: number) => `seed(${slider('Random seed', value, 1, 65535)})`;
+/** The sound board's random number generator, written out. */
+export const randomBits = (value: number) => `// Random bits, made as the original did. Sixteen bits shuffle along by one, and
+// the new bit at the top comes from comparing two of the old ones.
+let random = ${slider('Random seed', value, 1, 65535)}
+function bit(mix = random) {
+  const out = random & 1
+  const top = ((mix >> 3) ^ random) & 1
+  random = (top << 15) | (random >> 1)
+  return out
+}`;
+
+export const TICKS = '// The waits are in ticks of the sound CPU, 895 to a millisecond, and match the original program.';
+
+/** Glide between random levels: the heart of every explosion, and of Thrust. */
+const glideFunction = (vary: boolean, slowest?: number) => `// Pick a random level and slide to it, one small step per sample. Then pick another.
+// A speed of 256 moves one level per sample. Fast slides sound like a hiss.
+// Slow ones take longer to reach each level, which rounds it off into a roar.
+let level = output()
+function glide(speed, count) {
+  for (;;) {
+    bit(level) // the current level helps to stir the random bits
+    const target = random & 255
+    const up = target >= level
+    const step = ${vary ? `((speed >> 8) & (random >> 8)) * 256 + speed % 256${slowest === undefined ? '' : ` + ${slowest * 256}`} // up to the full speed` : 'speed'}
+    let place = level * 256 + speed % 256 // where we are, in 1/256ths of a level
+    wait(${52 + (vary ? 3 : 0) + (slowest === undefined ? 0 : 3)})
+
+    for (;;) {
+      count--
+      if (count === 0) { wait(15); return }
+      wait(13)
+      put(level, 10)
+      place += up ? step : -step
+      if (place < 0 || place > 65535) break
+      level = floor(place / 256)
+      wait(7)
+      if (up ? level > target : level <= target) { wait(up ? 4 : 0); break }
+    }
+    level = target
+    wait(8)
+    put(level, 4)
+  }
+}`;
+
+/** One stretch of square wave. */
+const swingFunction = `// Flip the output up and down, waiting \`first\` then \`second\`, until the time is up
+let out = 255
+function swing(first, second) {
+  let left = hold
+  wait(4)
+  for (let half = 0; ; half = 1 - half) {
+    wait(half ? 6 : 9)
+    out = 255 - out
+    put(out, half ? 3 : 0)
+    const pause = (half ? second : first) || 256
+    if (left <= pause) { wait(14 * left - 6); break }
+    wait(14 * pause + (half ? 4 : 0))
+    left -= pause
+  }
+  // Always finish at the top
+  wait(out < 128 ? 17 : 15)
+  out = max(out, 255 - out)
+  put(out, 27)
+}`;
 
 export function wavetableRecipe(p: GWaveParams): Recipe {
   const shifts = p.sweepStep !== 0 && p.sweepCount !== 1;
@@ -121,8 +184,15 @@ export function pulseRecipe(p: PulseParams): Recipe {
 const delay = ${slider('Delay', p.delay, 1, 100)}
 const steps = ${slider('Steps', p.steps, 8, 256)}
 
+${TICKS}
+const count = 15 + 6 * delay
+wait(7)
+put(0, 4)
 for (let off = 0; off < steps; off++) {
-  onOff({ off, on: steps - off, delay })
+  const on = steps - off
+  wait(off * count + 15)
+  put(255, on * count - 1)
+  put(0, 10)
 }
 `);
 }
@@ -133,12 +203,21 @@ const loudest = ${slider('Starting level', p.level, 1, 255)}
 const fadeStep = ${slider('Fade per step', p.fade, 1, 32)}
 const slowdown = ${slider('Slow-down', p.delayStep, 0, 16)}
 const count = ${slider('Samples per step', p.count, 1, 128)}
-${seed(p.seed)}
 
+${randomBits(p.seed)}
+
+${TICKS}
 let delay = ${slider('Starting delay', p.startDelay, 1, 255)}
 
 for (let level = loudest; level > 0; level -= fadeStep) {
-  noise({ level, delay, count })
+  wait(12)
+  repeat(count, () => {
+    // Each sample is either silent or at full level
+    const on = bit()
+    wait(on ? 40 : 37)
+    put(on ? level : 0, 10 + 8 * delay)
+  })
+  wait(29)
   delay += slowdown
 }
 `);
@@ -149,56 +228,111 @@ export function crackleRecipe(p: CrackleParams): Recipe {
 const start = ${slider('Starting delay', p.startDelay, 1, 255)}
 const step = ${slider('Delay change', p.delayStep, -16, 16)}
 const count = ${slider('Flips per step', p.count, 1, 128)}
-${seed(p.seed)}
 
+${randomBits(p.seed)}
+
+${TICKS}
+let out = 255
+wait(11)
+put(out, 4)
 for (let delay = start; delay > 0 && delay < 256; delay += step) {
-  crackle({ delay, count })
+  wait(3)
+  repeat(count, () => {
+    // Toss a coin: flip the output, or leave it alone
+    const flip = bit()
+    wait(flip ? 36 : 30)
+    if (flip) { out = 255 - out; put(out) }
+    wait(9 + 6 * delay)
+  })
+  wait(14)
 }
 `);
 }
 
 /** The part that slows down and stops, shared by every explosion. */
-const slowing = (speed: string, vary: boolean, count: string, shift: number, slowest?: number) => `let speed = ${speed}
-  do {
-    glide({ speed, vary: ${vary}, count: ${count}${slowest === undefined ? '' : `, slowest: ${slowest}`} })
-    speed -= floor(speed / ${2 ** shift})
-  } while (speed >= ${2 ** shift})`;
+const slowing = (speed: string, count: string, shift: number) => `level = output()
+let speed = ${speed}
+wait(27)
+for (;;) {
+  glide(speed, ${count})
+  // Lose some of the speed, and stop once there is too little left to lose
+  speed -= floor(speed / ${2 ** shift})
+  if (speed < ${2 ** shift}) break
+  wait(speed < 256 ? 56 : 50)
+  level = output()
+}`;
+const indent = (code: string) => code.replace(/^(?=.)/gm, '  ');
 
 export function rumbleRecipe(p: RumbleParams): Recipe {
-  const top = `// Glide from one random level to the next. Slow glides turn hiss into a roar.
-// A speed of 256 moves one level per sample.
-const start = ${slider('Speed', p.speed, 1, 255)} * 256
-${seed(p.seed)}
+  const top = `${randomBits(p.seed)}
+
+${TICKS}
+${glideFunction(Boolean(p.randomSpeed), p.slowest)}
 `;
   if (!p.slows) {
-    return original(`${top}
-// The original runs until the game plays something else
-glide({ speed: start, vary: ${Boolean(p.randomSpeed)}, seconds: ${slider('Seconds', p.hold / 10, 0.1, 10, 0.1)} })
+    return original(`// A roar, made from random levels
+const start = ${slider('Speed', p.speed, 1, 255)} * 256
+const seconds = ${slider('Seconds', p.hold / 10, 0.1, 10, 0.1)}
+
+${top}
+// The original runs until the game plays something else. There are 60.096 video frames in a second.
+cut(seconds * 60.096, () => {
+  wait(27)
+  glide(start, ${p.segment})
+  for (;;) glide(start, 65536)
+})
 `);
   }
-  return original(`${top}const count = ${slider('Slow-down interval', p.segment, 50, 4000)}
+  return original(`// A roar that slows down until it stops, made from random levels
+const start = ${slider('Speed', p.speed, 1, 255)} * 256
+const count = ${slider('Slow-down interval', p.segment, 50, 4000)}
 
-${slowing('start', Boolean(p.randomSpeed), 'count', p.slowShift, p.slowest).replace(/^ {2}/gm, '')}
+${top}
+${slowing('start', 'count', p.slowShift)}
 `);
 }
 
 export function explosionRecipe(p: ExplosionParams): Recipe {
   const laser = p.laserFrames > 0;
-  return original(`${seed(p.seed)}
+  return original(`${randomBits(p.seed)}
+
+${TICKS}
 ${laser ? `
-// The same noise as the laser
+// The same noise as the laser: each sample is either silent or at full level
 function laser() {
-  for (let level = 255, delay = 1; level > 0; level--, delay++) noise({ level, delay, count: 32 })
+  for (let level = 255, delay = 1; level > 0; level--, delay++) {
+    wait(12)
+    repeat(32, () => {
+      const on = bit()
+      wait(on ? 40 : 37)
+      put(on ? level : 0, 10 + 8 * delay)
+    })
+    wait(29)
+  }
 }
 ` : ''}
 // Random flips that slow down
 function zap() {
-  for (let delay = 1; delay < 256; delay += ${p.zapDelayStep}) crackle({ delay, count: ${p.zapCount} })
+  let out = 255
+  wait(11)
+  put(out, 4)
+  for (let delay = 1; delay < 256; delay += ${p.zapDelayStep}) {
+    wait(3)
+    repeat(${p.zapCount}, () => {
+      const flip = bit()
+      wait(flip ? 36 : 30)
+      if (flip) { out = 255 - out; put(out) }
+      wait(9 + 6 * delay)
+    })
+    wait(14)
+  }
 }
 
-// Glides between random levels, slower and slower until they stop
+${glideFunction(true)}
+
+// Slower and slower glides, until they stop
 function blast() {
-  ${slowing(`${slider('Explosion speed', p.speed, 1, 255)} * 256`, true, slider('Slow-down interval', p.segment, 50, 4000), p.slowShift)}
+${indent(slowing(`${slider('Explosion speed', p.speed, 1, 255)} * 256`, slider('Slow-down interval', p.segment, 50, 4000), p.slowShift))}
 }
 
 // Play each for a few video frames, then cut to the next
@@ -208,27 +342,37 @@ ${p.blasts > 1 ? `repeat(${p.blasts - 1}, () => cut(${slider('Blast spacing', p.
 }
 
 export function hitThenBlastRecipe(hit: string, p: BlastParams): Recipe {
-  return original(`${seed(p.seed)}
-
-// The hit: play this for a few video frames, then cut it off
+  return original(`// The hit: play this for a few video frames, then cut it off
 cut(${slider('Hit length', p.hitFrames, 1, 60)}, () => {
 ${hit.trimEnd().replace(/^(?=.)/gm, '  ')}
 })
 
-// The explosion: glides between random levels, slower and slower until they stop
-${slowing(`${slider('Explosion speed', p.blastSpeed, 1, 255)} * 256`, true, slider('Slow-down interval', p.segment, 50, 4000), p.slowShift).replace(/^ {2}/gm, '')}
+// The explosion
+${randomBits(p.seed)}
+
+${TICKS}
+${glideFunction(true)}
+
+// Slower and slower glides, until they stop
+${slowing(`${slider('Explosion speed', p.blastSpeed, 1, 255)} * 256`, slider('Slow-down interval', p.segment, 50, 4000), p.slowShift)}
 `);
 }
 
 export function squareRecipe(p: SquareParams): Recipe {
   const inner = (first: string, indent: string) => `${indent}for (let second = ${p.secondDelay}; second !== end; second = wrap(second + step)) {
-${indent}  swing({ first${first === 'first' ? '' : `: ${first}`}, second, hold${p.level === 255 ? '' : `, level: ${p.level}`} })
+${indent}  swing(${first}, second)
 ${p.firstStep ? `${indent}  ${first} = wrap(${first} + ${p.firstStep})\n` : ''}${indent}}`;
   const top = `// A square wave whose second half changes length at every step
 const start = ${slider('First half', p.firstDelay, 1, 255)}
 const step = ${slider('Second half change', p.secondStep, -32, 32)}
 const end = ${slider('Sweep end', p.secondEnd, 0, 255)}
 const hold = ${slider('Time per step', p.hold, 32, 2048)}
+
+${TICKS}
+${swingFunction}
+
+wait(8)
+${p.level === 255 ? '' : `out = ${p.level}\n`}put(out, 14)
 `;
   if (!p.restartStep) return original(`${top}\nlet first = start\n${inner('first', '')}\n`);
   return original(`${top}
@@ -236,6 +380,7 @@ const hold = ${slider('Time per step', p.hold, 32, 2048)}
 for (let sweep = start; sweep !== 0; sweep = wrap(sweep + ${p.restartStep})) {
   let first = sweep
 ${inner('first', '  ')}
+  wait(32)
 }
 `);
 }
@@ -246,13 +391,20 @@ const step = ${slider('Second half change', p.secondStep, -32, 32)}
 const end = ${slider('Sweep end', p.secondEnd, 0, 255)}
 const hold = ${slider('Time per step', p.hold, 32, 4096)}
 
+${TICKS}
+${swingFunction}
+
 repeat(${slider('Restarts', p.triggers, 1, 31)}, i => cut(${slider('Spacing', p.frames, 1, 12)}, () => {
   // Big steps in pitch at first, then smaller ones
   const n = 31 - i
   const first = n > 20 ? 100 + (n - 20) * 14 : n * 5
 
+  wait(8)
+  out = 255
+  put(out, 14)
+
   for (let second = 1; second !== end; second = wrap(second + step)) {
-    swing({ first, second, hold })
+    swing(first, second)
   }
 }))
 `);
@@ -280,13 +432,32 @@ const count = ${slider('Fall time', p.hold, 16, 1024)}
 
 const pitch = [${slider('Starting pitch', p.pitch, 2, 127)}, 0, 0, 0]
 
+${TICKS}
+const phase = [0, 0, 0, 0] // how far each voice is through its cycle, from 0 to 255
 for (;;) {
-  voices(pitch, { count })
+  repeat(count, () => {
+    let sum = 0
+    wait(11)
+    for (let v = 0; v < 4; v++) {
+      phase[v] = wrap(phase[v] + pitch[v])
+      wait(41)
+      // The second half of the cycle is on. Each voice adds half as much as the one before.
+      if (phase[v] > 127) { sum += 128 / 2 ** v; wait(3) }
+    }
+    wait(5)
+    put(sum, 10)
+  })
   if (!pitch.some(p => p > 0)) break
 
-  for (let v = 0; v < ${p.voices}; v++) {
-    if (pitch[v] === joinAt && v < ${p.voices - 1}) pitch[v + 1] = joinPitch
-    if (pitch[v] > 0) pitch[v]--
+  wait(107)
+  for (let v = 0; v < 4; v++) {
+    if (pitch[v] === 0) continue
+    wait(15)
+    if (pitch[v] === joinAt) {
+      wait(8)
+      if (v < ${p.voices - 1}) pitch[v + 1] = joinPitch
+    }
+    pitch[v]--
   }
 }
 `);

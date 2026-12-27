@@ -4,6 +4,7 @@ import { exhibits } from './exhibits/index.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
 import type { Params, Sound } from './exhibits/types.ts';
 import { run } from './recipes/client.ts';
+import { newIssue } from './lib/github.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
 import { drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
@@ -268,6 +269,8 @@ function select(next: Sound) {
   }));
   $('wave-editor').hidden = !params.wave;
   $('pattern-editor').hidden = !params.pattern;
+  $('help').hidden = !sound.name.startsWith('Sound ');
+  $<HTMLAnchorElement>('help-link').href = newIssue('correction.yml', `${game.title}: ${sound.name}`);
   $('slot-label').hidden = !sound.slot;
   if (sound.slot) {
     const { repeats } = sound.slot;
@@ -346,6 +349,9 @@ const link = (text: string, href: string) => Object.assign(document.createElemen
 const sources = document.createElement('p');
 sources.append('Sources: ', ...game.makers.sources.flatMap(([name, href], i) => [i ? ', ' : '', link(name, href)]), '.');
 $('makers-text').append(sources);
+const correct = document.createElement('p');
+correct.append('Know more, or see a mistake? ', link('Tell us on GitHub', newIssue('correction.yml', `${game.title}: credits`)), '.');
+$('makers-text').append(correct);
 for (const [name, work, href] of game.makers.people) {
   const dt = document.createElement('dt');
   const dd = document.createElement('dd');

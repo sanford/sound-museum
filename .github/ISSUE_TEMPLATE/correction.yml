@@ -1,0 +1,22 @@
+name: Identify a sound or correct something
+description: Tell us where a game plays a sound, who made it, or what we got wrong
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Which game and sound?
+      placeholder: "Robotron: 2084, Sound 2F"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you know?
+      description: For an unassigned sound, tell us what happens in the game when it plays.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How do you know?
+      description: A link, a video with a time, or your own memory of the game. All of them help.

@@ -199,11 +199,11 @@ export function renderRetriggered(p: RetriggerParams, maxCycles: number, clock: 
   const s = begin(dac, p);
   let end = 0;
   for (let hit = 0; hit < p.slowHits + p.fastHits; hit++) {
-    dac.t = Math.max(dac.t, end);
+    if (hit) dac.t = end;
     end += ((hit < p.slowHits ? p.slowFrames : p.fastFrames) * clock) / FRAMES_PER_SECOND;
     if (end > maxCycles) return dac.finish(true);
     if (hit === 0 || shiftPitch(dac, s, p)) playPasses(dac, s, p, end);
   }
-  dac.t = Math.max(dac.t, end);
+  dac.t = end;
   return dac.finish(false);
 }

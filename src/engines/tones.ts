@@ -109,8 +109,10 @@ export function renderRisingSquare(p: RisingSquareParams, maxCycles: number, clo
     // The delay falls in big steps at first, then smaller ones as the pitch climbs.
     const n = 32 - i;
     const firstDelay = n > 20 ? 100 + (n - 20) * 14 : n * 5;
+    dac.until = end;
     while (dac.t < end) square(dac, { firstDelay, firstStep: 0, secondDelay: 1, secondStep: p.secondStep, secondEnd: p.secondEnd, restartStep: 0, hold: p.hold, level: 0xff }, end);
     if (dac.t > maxCycles) return dac.finish(true);
+    dac.t = end;
   }
   return dac.finish(false);
 }

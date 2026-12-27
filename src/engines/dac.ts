@@ -4,10 +4,13 @@ import type { DacStream } from './types.ts';
 export class Dac {
   t = 0;
   level = 0xff;
+  /** When the next command will interrupt. Nothing is written after that. */
+  until = Infinity;
   readonly times: number[] = [];
   readonly values: number[] = [];
 
   write(value: number) {
+    if (this.t > this.until) return;
     this.level = value;
     this.times.push(this.t);
     this.values.push(value);

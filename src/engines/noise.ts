@@ -183,7 +183,8 @@ export function renderRumble(p: RumbleParams, maxCycles: number, clock: number, 
   const dac = new Dac();
   dac.level = level;
   const held = !p.slows && (p.hold / 10) * clock < maxCycles;
-  const ended = rumble(dac, new ShiftRegister(p.seed), p, held ? (p.hold / 10) * clock : maxCycles);
+  dac.until = held ? (p.hold / 10) * clock : maxCycles;
+  const ended = rumble(dac, new ShiftRegister(p.seed), p, dac.until);
   return dac.finish(!ended && !held);
 }
 
@@ -228,8 +229,10 @@ export function renderExplosion(p: ExplosionParams, maxCycles: number, clock: nu
   /** Give a sound a number of video frames, then cut it off. */
   const slot = (frames: number, play: (until: number) => void) => {
     end = Math.min(maxCycles, end + frames * frame);
+    dac.until = end;
     play(end);
-    dac.t = Math.max(dac.t, end);
+    dac.t = end;
+    dac.until = maxCycles;
   };
   const blast = { speed: p.speed, randomSpeed: 1, slows: 1, segment: p.segment, slowShift: p.slowShift };
   if (p.laserFrames) slot(p.laserFrames, (until) => burst(dac, random, LASER, until));

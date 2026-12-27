@@ -1,8 +1,5 @@
 import { Dac, FRAMES_PER_SECOND, POWER_ON_SEED, ShiftRegister } from '../engines/dac.ts';
 import { keepInRange } from '../engines/gwave.ts';
-import { glide } from '../engines/noise.ts';
-import { swing } from '../engines/tones.ts';
-import { playWalsh, steps, type PitchStep, type ShapeStep, type WalshProgram } from '../engines/walsh.ts';
 import type { DacStream } from '../engines/types.ts';
 
 /**
@@ -38,18 +35,10 @@ export const WORDS: [example: string, meaning: string][] = [
   ['samples(table, { speed, cycles })', 'Send samples at a fixed rate and move through the list faster or slower. 256 moves one place per sample.'],
   ['tone(shape, { hz, cycles })', 'Generate a wave from a formula. Each tone carries on exactly where the last one ended.'],
   ['tone(shape, { delay, size, cycles })', 'The same, at the pitch `samples` would give a list of that size.'],
-  ['noise({ level, delay, count })', 'Jump randomly between 0 and `level`.'],
-  ['crackle({ delay, count })', 'Flip between full on and full off at random moments.'],
-  ['glide({ speed, vary, count })', 'Glide from one random level to the next. A speed of 256 moves one level per sample. Use `seconds` in place of `count` to set a length.'],
-  ['onOff({ off, on, delay })', 'One cycle: off for a number of counts, then on.'],
-  ['swing({ first, second, hold })', 'Flip up and down, waiting `first` then `second`, until `hold` runs out.'],
-  ['voices(pitches, { count })', 'Add up to four square waves together, each half as loud as the last.'],
-  ['walsh({ delay, pitch, shape, again })', 'Add up Walsh functions to make a wave of 16 levels, while a list of pitch steps and a list of shape steps both run. `again` starts the shape over when it ends.'],
-  ['slide(n), slideBy(n), bend(n), stay(cycles), loop(times, steps), jump()', 'Pitch steps for `walsh`. A slide adds n/256 to the delay every cycle of the wave, and a bend adds n once. A jump only takes up time.'],
-  ['mix(changes, passes), strength(which, level)', 'Shape steps for `walsh`: keep adding a list of eight changes, or set one function’s strength. Function 0 is the brightest.'],
   ['put(level, ticks)', 'Set the output to a level from 0 to 255, then wait. The sound CPU ticks 895 times a millisecond.'],
   ['wait(ticks)', 'Wait without changing the output.'],
-  ['bit()', 'A random 0 or 1.'],
+  ['output()', 'The level being sent right now, from 0 to 255.'],
+  ['bit()', 'A random 0 or 1. Many recipes make their own, to show how the original did it.'],
   ['cut(frames, () => { ... })', 'Play something, but cut it off after a number of video frames.'],
   ['hold(ms)', 'Freeze the output where it is.'],
   ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
@@ -79,9 +68,6 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
   let until = maxCycles;
   /** The word that is part-way through a sound, for words whose first call does a little more. */
   let running = '';
-  let swingFirst = 0;
-  let phases = [0, 0, 0, 0];
-  let lastPitches: number[] = [];
   /** Where the last `cut` ended, so that a row of them keeps perfect time. */
   let cutEnd = 0;
   let cutWrites = -1;
@@ -96,25 +82,6 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
   const checkTable = (table: unknown, name: string): number[] => {
     if (!Array.isArray(table) || !table.length) throw new RecipeError(`${name} needs a list of numbers`);
     return table;
-  };
-
-  const checkPitch = (list: unknown) => {
-    if (!Array.isArray(list)) throw new RecipeError('pitch needs a list of steps, such as [slide(-64), stay(20)]');
-    for (const s of list as PitchStep[]) {
-      if (s?.do === 'loop') { number(s.times, 'loop', 0, 65536); checkPitch(s.steps); }
-      else if (s?.do === 'stay') number(s.cycles, 'stay', 0, 65536);
-      else if (s?.do === 'slide') number(s.to, 'slide', -32768, 32767);
-      else if (s?.do === 'slideBy' || s?.do === 'bend') number(s.amount, s.do, -32768, 32767);
-      else if (s?.do !== 'jump') throw new RecipeError('pitch only takes slide, slideBy, bend, stay, loop and jump');
-    }
-  };
-  const checkShape = (list: unknown) => {
-    if (!Array.isArray(list)) throw new RecipeError('shape needs a list of steps, such as [strength(5, 32)]');
-    for (const s of list as ShapeStep[]) {
-      if (s?.do === 'mix') { checkTable(s.changes, 'mix').forEach((v) => number(v, 'A change', -255, 255)); number(s.passes, 'passes', 1, 65536); }
-      else if (s?.do === 'strength') { number(s.of, 'The function', 0, 7); number(s.to, 'strength', -255, 255); }
-      else throw new RecipeError('shape only takes mix and strength');
-    }
   };
 
   const words = {
@@ -171,88 +138,6 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       toneTurns = (toneTurns + cycles) % 1;
     },
 
-    noise(options: { level?: number; delay?: number; count?: number } = {}) {
-      starts('noise');
-      const level = number(options.level ?? 255, 'level', 0, 255);
-      const wait = 8 * number(options.delay ?? 1, 'delay', 1, 65535);
-      const count = number(options.count ?? 32, 'count', 1, 1e6);
-      dac.t += 12;
-      for (let i = 0; i < count; i++) {
-        const on = random.next();
-        dac.t += on ? 40 : 37;
-        dac.write(on ? level : 0);
-        dac.t += 10 + wait;
-        checkTime();
-      }
-      dac.t += 29;
-    },
-
-    crackle(options: { delay?: number; count?: number } = {}) {
-      const wait = 6 * number(options.delay ?? 1, 'delay', 1, 65535);
-      const count = number(options.count ?? 3, 'count', 1, 1e6);
-      if (starts('crackle')) {
-        dac.t += 11;
-        dac.write(0xff);
-        dac.t += 4;
-      }
-      dac.t += 3;
-      for (let i = 0; i < count; i++) {
-        dac.t += 30;
-        if (random.next()) { dac.t += 6; dac.write(dac.level ^ 0xff); }
-        dac.t += 9 + wait;
-        checkTime();
-      }
-      dac.t += 14;
-    },
-
-    glide(options: { speed: number; vary?: boolean; slowest?: number; count?: number; seconds?: number }) {
-      const speed = Math.floor(number(options.speed, 'speed', 1, 65535));
-      const first = starts('glide');
-      dac.t += first ? 27 : 50 + (speed < 256 ? 6 : 0);
-      if (options.seconds === undefined) {
-        const count = number(options.count ?? 1000, 'count', 2, 65536);
-        if (glide(dac, random, speed, Boolean(options.vary), count, dac.level, until, options.slowest) === undefined) throw TIME_UP;
-        return;
-      }
-      // The original has no end. Its sample counter still runs, and nudges the noise each time it wraps.
-      const end = dac.t - 27 + number(options.seconds, 'seconds', 0, 60) * clock;
-      let level: number | undefined = dac.level;
-      for (let count = 63772; level !== undefined; count = 65536) {
-        level = glide(dac, random, speed, Boolean(options.vary), count, level, Math.min(end, until), options.slowest);
-      }
-      checkTime();
-    },
-
-    onOff(options: { off: number; on: number; delay: number }) {
-      const off = number(options.off, 'off', 0, 65536);
-      const on = number(options.on, 'on', 1, 65536);
-      const count = 15 + 6 * number(options.delay, 'delay', 1, 65535);
-      if (starts('onOff')) {
-        dac.t += 7;
-        dac.write(0);
-        dac.t += 4;
-      }
-      dac.t += 2 + off * count + 13;
-      dac.write(0xff);
-      dac.t += on * count - 7 + 6;
-      dac.write(0);
-      dac.t += 10;
-      checkTime();
-    },
-
-    swing(options: { first: number; second: number; hold: number; level?: number }) {
-      const first = number(options.first, 'first', 0, 255);
-      const second = number(options.second, 'second', 0, 255);
-      const hold = number(options.hold, 'hold', 1, 65535);
-      if (starts('swing')) {
-        dac.t += 8;
-        dac.write(number(options.level ?? 255, 'level', 0, 255));
-        dac.t += 14;
-      } else if (first !== swingFirst) dac.t += 32; // the original reloads its settings for each sweep
-      swingFirst = first;
-      if (!swing(dac, first, second, hold, until)) throw TIME_UP;
-    },
-
     put(value: number, ticks = 0) {
       starts('put');
       dac.write(byte(Math.floor(number(value, 'The level', -Infinity, Infinity))));
@@ -263,44 +148,8 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       dac.t += number(ticks, 'wait', 0, 1e9);
       checkTime();
     },
+    output: () => dac.level,
     bit: () => random.next(),
-
-    voices(pitches: number[], options: { count?: number } = {}) {
-      checkTable(pitches, 'voices');
-      const count = number(options.count ?? 256, 'count', 1, 65536);
-      if (starts('voices')) phases = [0, 0, 0, 0];
-      else {
-        dac.t += 5 + 4 * 24 + 6;
-        // Voices that were sounding take a little longer to update, and the original checks for pitch 55.
-        lastPitches.forEach((p, v) => {
-          if (p) dac.t += p === 55 ? 23 : 15;
-          if (p === 55 && lastPitches[v + 1] === 0) dac.t += 15; // the voice that joins now
-        });
-      }
-      lastPitches = Array.from({ length: 4 }, (_, v) => number(pitches[v] ?? 0, 'pitch', 0, 255));
-      for (let i = 0; i < count; i++) {
-        dac.t += 11;
-        let sum = 0;
-        for (let v = 0; v < 4; v++) {
-          phases[v] = (phases[v] + lastPitches[v]) & 0xff;
-          dac.t += 41;
-          if (phases[v] & 0x80) { sum += 0x80 >> v; dac.t += 3; }
-        }
-        dac.t += 5;
-        dac.write(sum);
-        dac.t += 10;
-        checkTime();
-      }
-    },
-
-    ...steps,
-    walsh(program: WalshProgram) {
-      if (typeof program !== 'object' || !program) throw new RecipeError('walsh needs settings: walsh({ delay, pitch, shape })');
-      starts('walsh');
-      checkPitch(program.pitch);
-      checkShape(program.shape);
-      if (!playWalsh(dac, { ...program, delay: number(program.delay, 'delay', 1, 255) }, until)) throw TIME_UP;
-    },
 
     cut(frames: number, body: () => void) {
       number(frames, 'frames', 0, 36000);
@@ -321,7 +170,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
         until = outer;
         running = '';
       }
-      dac.t = Math.max(dac.t, end);
+      dac.t = end; // the next command interrupts at once
       cutEnd = end;
       cutWrites = dac.times.length;
       startTime = dac.t;

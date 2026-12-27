@@ -1,5 +1,5 @@
 import type { BleepsParams, BuzzParams, ClicksParams, DropParams, HumParams, SirenParams, StairsParams, StormParams, TrioParams } from '../engines/robot.ts';
-import { list, original, slider, type Recipe } from './templates.ts';
+import { randomBits, list, original, slider, type Recipe } from './templates.ts';
 
 // Recipes for the sounds Williams added for Robotron, written out one output level at a time.
 
@@ -263,7 +263,8 @@ ${TIMING}
 const interval = ${slider('Time per level', p.interval, 1, 255)}
 const swell = ${slider('Swell', p.swell, 4, 64, 4)}
 const fade = ${slider('Fade', p.fade, 1, 32)}
-seed(${slider('Random seed', p.seed, 1, 65535)})
+
+${randomBits(p.seed)}
 
 // Noise volume that starts the tone, tone speed, change in speed, steps between changes, speed to stop at
 const swoops = [

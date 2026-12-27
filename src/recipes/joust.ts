@@ -1,75 +1,209 @@
 import type { FlapParams, FlutterParams } from '../engines/flutter.ts';
 import type { ScreechParams, SkidParams } from '../engines/walsh.ts';
-import { original, slider, type Recipe } from './templates.ts';
+import { original, randomBits, slider, TICKS, type Recipe } from './templates.ts';
 
 // Recipes for the sounds Williams added for Joust.
 
-const ABOUT_WALSH = `// The wave is a sum of eight Walsh functions: patterns of ups and downs that
-// add together to make any shape, as sine waves do. Two lists run at the same
-// time. One bends the pitch, and the other reshapes the wave between samples.`;
+const ABOUT_WALSH = `// The wave is a sum of eight Walsh functions: patterns of ups and downs that add
+// together to make any shape, as sine waves do. Two jobs run at the same time.
+// One bends the pitch, and the other reshapes the wave between samples.`;
+
+/** The whole of Tim Murphy's sound machine. The recipe adds `bend` and `shape`, then calls `play`. */
+const MACHINE = `// The eight Walsh functions, each 16 samples long, from the brightest to the deepest
+const patterns = [
+  '+-+-+-+-+-+-+-+-', '-+-+-+-++-+-+-+-', '+-+--+-++-+--+-+', '-++-+--++--+-++-',
+  '+--++--++--++--+', '--++--++++--++--', '++----++++----++', '++++--------++++',
+]
+const amount = [0, 0, 0, 0, 0, 0, 0, 0] // how much of each function is in the wave
+const wave = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] // their sum, which is what you hear
+
+// ---- The pitch. Each step takes one cycle of the wave.
+let delay = 0 // the wait between samples
+let slide = 0 // added to the delay every cycle, in 1/256ths
+const bend = function* (n) { delay += n; yield 'bend' }
+const slideTo = function* (n) { slide = n; yield 'slide' }
+const stay = function* (cycles) {
+  yield 'startStay'
+  for (let i = 0; i < cycles; i++) yield 'stay'
+}
+const loop = function* (times, steps) {
+  if (times < 1) return
+  yield 'loop'
+  for (let i = 1; i <= times; i++) {
+    yield* steps()
+    yield i < times ? 'again' : 'leave'
+  }
+}
+
+// ---- The shape. Each \`yield\` is a small piece of work, done when there is time to spare.
+const pause = function* (n) { for (let i = 0; i < n; i++) yield }
+const add = function* (f, n) {
+  yield* pause(2)
+  amount[f] += n
+  for (let i = 0; i < 16; i++) {
+    wave[i] = wrap(wave[i] + (patterns[f][i] === '+' ? n : -n))
+    yield
+    if (i === 7 || i === 15) yield
+  }
+}
+
+// ---- The player. The pitch and the shape take their turns inside the wait between samples.
+// These are the counts each kind of pitch step uses up, for the first few samples of its cycle.
+const busy = {
+  opening: [3], stay: [9, 8], startStay: [9, 6, 9], bend: [9, 6, 13, 10], slide: [9, 6, 13, 12],
+  loop: [9, 6, 13, 12, 10], jump: [9, 6, 13, 10], again: [9, 6, 7, 9, 10], leave: [9, 6, 7, 10],
+}
+function play(pitch, shape) {
+  let place = 0
+  let count = 0
+  let early = 0 // time owed to the next wait
+  let extra = 0
+  let extraStep = 0
+  function sample(used) {
+    let spare = count - used
+    for (; spare > 20; spare -= 13) shape.next()
+    extra += extraStep
+    const left = spare - 9
+    wait(6 * (count - left + max(1, left + floor(extra / 256))) + early)
+    early = 0
+    extra = wrap(extra)
+    place = (place + 1) % 16
+    put(wave[place])
+  }
+  function cycle(step) {
+    for (let i = 0; i < 16; i++) {
+      if (i === 3) {
+        extraStep = wrap(slide)
+        early = step === 'slide' ? -1 : step === 'loop' ? 4 : 0
+      }
+      sample(busy[step][i] ?? 2)
+    }
+  }
+  count = max(25, floor(delay))
+  cycle('opening')
+  for (;;) {
+    delay += slide / 256
+    count = max(25, floor(delay))
+    const step = pitch.next()
+    if (step.done) break
+    cycle(step.value)
+  }
+  sample(9)
+  sample(6)
+}
+`;
 
 export function screechRecipe(p: ScreechParams): Recipe {
   return original(`${ABOUT_WALSH}
 const strength = ${slider('Swell step', p.strength, 1, 16)}
 const passes = ${slider('Passes', p.passes, 1, 16)}
 const depth = ${slider('Shake depth', p.depth, 0, 12)}
-const shake = [bend(depth), bend(-depth), bend(-depth), bend(depth)]
+const start = ${slider('Starting delay', p.delay, 25, 120)}
 
-// Every function swells at once...
-const swell = mix([1, 1, 1, 1, 1, 1, 1, 1].map(n => n * strength), passes)
-// ...then they fade in turn, the brightest first
-const fades = []
-repeat(10, n => {
-  const changes = [0, 0, 0, 0, 0, 0, 0, 0]
-  if (n > 0 && n < 9) changes[n - 1] = -strength
-  if (n < 8) changes[n] = -strength
-  fades.push(mix(changes, passes))
-})
+${TICKS}
+${MACHINE}
+// ---- The scream itself
+function* shake() {
+  yield* bend(depth)
+  yield* bend(-depth)
+  yield* bend(-depth)
+  yield* bend(depth)
+}
+function* pitch() {
+${p.rise ? `  yield* slideTo(-512) // sweep up
+  yield* stay(${slider('Opening sweep', p.rise, 1, 40)})
+  yield* slideTo(0)
+  yield* stay(${slider('Hold', p.hold, 0, 126)})
+` : "  yield 'jump'\n"}  yield* slideTo(${slider('Fall', p.fall, 0, 255)}) // fall and shake
+  yield* loop(${slider('Shakes', p.shakes, 0, 60)}, shake)
+  yield* slideTo(${slider('Second fall', p.fall2, 0, 255)})
+  yield* loop(${slider('Last shakes', p.shakes2, 0, 60)}, shake)
+}
 
-walsh({
-  delay: ${slider('Starting delay', p.delay, 25, 120)},
-  pitch: [
-${p.rise ? `    slide(-512), stay(${slider('Opening sweep', p.rise, 1, 40)}),
-    slide(0), stay(${slider('Hold', p.hold, 0, 126)}),
-` : '    jump(),\n'}    slide(${slider('Fall', p.fall, 0, 255)}), loop(${slider('Shakes', p.shakes, 0, 60)}, shake),
-    slide(${slider('Second fall', p.fall2, 0, 255)}), loop(${slider('Last shakes', p.shakes2, 0, 60)}, shake),
-  ],
-  shape: [swell, swell, ...fades],
-  again: true, // start the shape over when it ends
-})
+// Add a list of changes to the eight functions, a number of times
+let last = [0, 0, 0, 0, 0, 0, 0, 0]
+const reading = list => list.some(x => x) ? 5 + list.lastIndexOf(true) + list.filter(x => x).length : 0
+function* mix(changes) {
+  // Reading the changes takes time. Clearing the old list first can be quicker.
+  const changed = reading(changes.map((n, f) => n !== last[f]))
+  const afresh = reading(changes.map(n => n !== 0))
+  yield* pause((afresh ? min(changed, 3 + afresh) : changed) + 3)
+  last = changes
+  for (let n = 0; n < passes; n++) {
+    yield
+    for (let f = 0; f < 8; f++) {
+      yield
+      if (changes[f]) yield* add(f, changes[f])
+    }
+    yield
+  }
+}
+function* shape() {
+  for (;;) {
+    // Every function swells at once...
+    yield* mix(patterns.map(() => strength))
+    yield* mix(patterns.map(() => strength))
+    // ...then they fade in turn, the brightest first
+    for (let n = 0; n < 10; n++) yield* mix(patterns.map((_, f) => f === n || f === n - 1 ? -strength : 0))
+    yield* pause(3)
+  }
+}
+
+delay = start
+play(pitch(), shape())
 `);
 }
 
 export function skidRecipe(p: SkidParams): Recipe {
   return original(`${ABOUT_WALSH}
 const depth = ${slider('Shake depth', p.depth, 0, 12)}
+const start = ${slider('Starting delay', p.delay, 25, 120)}
 
-// A nervous little squeak, sliding a bit further each time
-const stutter = [
-  slideBy(2),
-  stay(1), bend(-2), stay(1), bend(2), stay(1), bend(-2), stay(1), bend(2), stay(1), bend(-2),
-  stay(1), bend(6), stay(2),
-  slideBy(-256), stay(4), slideBy(256), bend(2),
-]
-const shake = [bend(depth), stay(0), bend(-depth), stay(1)]
+${TICKS}
+${MACHINE}
+// ---- The skid itself. A nervous little squeak, sliding a bit further each time...
+function* stutter() {
+  yield* slideTo(slide + 2)
+  for (const n of [-2, 2, -2, 2, -2]) {
+    yield* stay(1)
+    yield* bend(n)
+  }
+  yield* stay(1)
+  yield* bend(6)
+  yield* stay(2)
+  yield* slideTo(slide - 256)
+  yield* stay(4)
+  yield* slideTo(slide + 256)
+  yield* bend(2)
+}
+// ...then a shaky climb
+function* shake() {
+  yield* bend(depth)
+  yield* stay(0)
+  yield* bend(-depth)
+  yield* stay(1)
+}
+function* pitch() {
+${p.drift ? `  yield* slideTo(${slider('Drift', p.drift, 1, 64)})\n` : ''}  yield* loop(${slider('Stutters', p.stutters, 1, 16)}, stutter)
+${p.drift ? "  yield 'jump'\n" : ''}  yield* slideTo(-${slider('Rise', p.rise, 0, 128)})
+  yield* loop(${slider('Shakes', p.shakes, 1, 60)}, shake)
+}
 
-walsh({
-  delay: ${slider('Starting delay', p.delay, 25, 120)},
-  pitch: [
-${p.drift ? `    slide(${slider('Drift', p.drift, 1, 64)}),\n` : ''}    loop(${slider('Stutters', p.stutters, 1, 16)}, stutter),
-${p.drift ? '    jump(),\n' : ''}    slide(-${slider('Rise', p.rise, 0, 128)}),
-    loop(${slider('Shakes', p.shakes, 1, 60)}, shake),
-  ],
-  // Just two of the eight functions, counting from 0
-  shape: [
-    strength(5, ${slider('Sixth function', p.sixth, 0, 127)}),
-    strength(4, ${slider('Fifth function', p.fifth, 0, 127)}),
-  ],
-})
+// Just two of the eight functions, counting from 0
+function* shape() {
+  yield* pause(4)
+  yield* add(5, ${slider('Sixth function', p.sixth, 0, 127)})
+  yield* pause(4)
+  yield* add(4, ${slider('Fifth function', p.fifth, 0, 127)})
+  for (;;) yield
+}
+
+delay = start
+play(pitch(), shape())
 `);
 }
 
-const FLUTTER = `// The waits are in ticks of the sound CPU, 895 to a millisecond, and match the original program.
+const FLUTTER = `${TICKS}
 function flutter({ delay, delayStep, level, levelStep, count }) {
   let out = 0
   let pause = delay
@@ -102,18 +236,19 @@ const part = (p: FlutterParams, name = '') => `flutter({
 
 export function flutterRecipe(p: FlutterParams): Recipe {
   return original(`// Random clicks that ${p.levelStep > 0 ? 'swell until the level runs off the top' : 'fade away'}
+${randomBits(p.seed)}
+
 ${FLUTTER}
-seed(${slider('Random seed', p.seed, 1, 65535)})
 ${part(p)}`);
 }
 
 export function flapRecipe(p: FlapParams): Recipe {
   return original(`// Random clicks that swell and speed up, then fade away
+${randomBits(p.seed)}
+const start = random
+
 ${FLUTTER}
-// The original starts both halves from the same random numbers
-const start = ${slider('Random seed', p.seed, 1, 65535)}
-seed(start)
 ${part(p, 'Swell ')}wait(113)
-seed(start)
+random = start // the original starts both halves from the same random numbers
 ${part({ delay: p.delay2, delayStep: p.delayStep2, level: p.level2, levelStep: p.levelStep2, count: p.count2, seed: p.seed }, 'Fade ')}`);
 }

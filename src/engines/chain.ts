@@ -38,15 +38,15 @@ export function chain(steps: Step[], finish = true): Engine<ChainParams> {
         const repeats = step.repeats ?? 1;
         for (let n = 0; n < repeats; n++) {
           const playsOut = finish && isLast(i) && n === repeats - 1;
-          // The wait under way when a sound is cut off still finishes before the next one starts.
           const from = dac.t;
           const end = playsOut ? maxCycles : Math.min(start + (p[`frames${i + 1}`] * clock) / FRAMES_PER_SECOND, maxCycles);
           const one = step.engine.render(settings(step, p), end - from, clock, dac.level);
+          dac.until = end;
           one.times.forEach((t, k) => {
             dac.t = from + t;
             dac.write(one.values[k]);
           });
-          dac.t = playsOut ? from + one.length : Math.max(from + one.length, end);
+          dac.t = playsOut ? from + one.length : end;
           start = end;
           if (playsOut) return dac.finish(one.truncated);
           if (start >= maxCycles) return dac.finish(true);

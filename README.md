@@ -17,6 +17,10 @@ No ROMs belong in this repo. The pictures in the game folders under `public` are
 
 To add a game: describe it in `src/exhibits/`, list it in `src/exhibits/index.ts`, copy `stargate/index.html` to a folder named after it and change the game's name in it, and add that page to `vite.config.ts`.
 
+## Help the museum
+
+Some sounds are still unassigned: they are on the sound board, but we have not found where the game plays them. If you know, or you spot a mistake, or you have an idea for a game or device to add, [open an issue](https://github.com/sanford/sound-museum/issues/new/choose).
+
 ## License
 
 The code is under the [MIT License](LICENSE). That does not cover the game screenshots, sprites and logos in `public/`, or the waveforms and settings that come from the original sound ROMs. Those belong to their owners, and the game names are their trademarks. This is a fan project with no connection to them.
