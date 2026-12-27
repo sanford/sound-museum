@@ -13,8 +13,9 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/exhibits/`: the settings and notes for each game
 - `src/analysis/`: the steps that explain how each sound is made
 - `src/home.ts`, `src/game.ts`, `src/workshop.ts`: the home page, a game's page and its sound design workshop
-- `sandbox/`, `src/sandbox.ts`: write your own sounds in BLIP-64, the Beginner’s Language for Inventing Pings: JavaScript with a few words for sound. `src/recipes/simple.ts` has the beginner’s words, and `src/basic.ts` understands `beep 440` and `LOAD "WARP"`. A link holds a whole program (`src/lib/link.ts`), so programs run sealed off from the network and the page (`src/recipes/walled.ts`)
-- `src/lib/editor.ts`: the BLIP-64 editor, used by the sandbox, every sound's workshop and the speech page
+- `blip/`, `src/blip.ts`: write your own sounds in BLIP-64, the Beginner’s Language for Inventing Pings: JavaScript with a few words for sound. `src/recipes/simple.ts` has the beginner’s words, and `src/basic.ts` understands `beep 440` and `LOAD "WARP"`. A link holds a whole program (`src/lib/link.ts`), so programs run sealed off from the network and the page (`src/recipes/walled.ts`)
+- `sandbox/`, `blip-64/`: forward to `blip/`, with any program in the link
+- `src/lib/editor.ts`: the BLIP-64 editor, used by that page, every sound's workshop and the speech page
 - `speech/`, `src/speech.ts`: record a voice and hear it through a 1980s speech chip
 - `src/lib/audio.ts`: DAC output to audio, and `.wav` export
 

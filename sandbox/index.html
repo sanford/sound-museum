@@ -3,61 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Make your own sound - Digital Sound Museum</title>
-  <meta name="description" content="Type some code, press Run and hear it. A tiny language for making arcade sounds.">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Digital Sound Museum">
-  <meta property="og:title" content="Make your own sound">
-  <meta property="og:description" content="Type some code, press Run and hear it. A tiny language for making arcade sounds.">
-  <meta name="twitter:card" content="summary">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/src/style.css">
-  <link rel="stylesheet" href="/src/editor.css">
-  <link rel="stylesheet" href="/src/sandbox.css">
+  <title>BLIP-64 - Digital Sound Museum</title>
+  <meta name="robots" content="noindex">
+  <!-- A program can be in the link, after the #, so take it along -->
+  <script>location.replace('../blip/' + location.search + location.hash)</script>
 </head>
-<body class="room sandbox">
-  <nav class="top" aria-label="Museum">
-    <div class="wrap">
-      <a class="brand" href="../"><svg viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital Sound Museum</span></a>
-      <a href="../#games">Games</a>
-      <a href="../#tricks">Tricks</a>
-      <a href="../#map">Sound map</a>
-      <a href="../speech/">Speech chip</a>
-      <a href="../sandbox/">Sandbox</a>
-    </div>
-  </nav>
-  <main class="wrap">
-    <h1>Make your own sound</h1>
-    <div class="desk">
-      <section id="computer" aria-label="Your program"></section>
-      <div class="side">
-        <div id="player"></div>
-        <section class="panel" id="settings" aria-labelledby="settings-title" hidden><h3 id="settings-title">This program’s sliders</h3><div id="knobs"></div></section>
-        <div class="actions">
-          <button class="go quiet" id="share">Copy link</button>
-          <button class="go quiet" id="download">Download .wav</button>
-          <button class="go quiet" id="back" hidden>Bring back my program</button>
-        </div>
-        <label class="load">Load a museum sound<select id="load"><option value="">Choose one…</option></select></label>
-        <p class="hint">Or type <kbd>LOAD "WARP"</kbd>. Your program is saved in this browser as you type.<span id="emacs" hidden> Basic Emacs keys work too.</span></p>
-      </div>
-    </div>
-    <section aria-labelledby="listings-title">
-      <h2 id="listings-title">Listings to type in</h2>
-      <p class="under">In the 1980s, computer magazines printed programs, and you typed them in yourself. That’s how a lot of people learned. Try one, or press Load if your fingers get tired.</p>
-      <ol id="listings"></ol>
-    </section>
-    <section aria-labelledby="simple-title">
-      <h2 id="simple-title">Words to start with</h2>
-      <p class="under">Each one is a small program too. This is the code that runs, so copy it, change it and make a word of your own.</p>
-      <ul id="simple"></ul>
-    </section>
-    <section aria-labelledby="words-title">
-      <h2 id="words-title">Sound Language Functions</h2>
-      <p class="under">The language on this page is BLIP-64, the Beginner’s Language for Inventing Pings. Every sound in the museum is written with these functions. The rest is ordinary JavaScript.</p>
-      <div class="panel"><dl id="words"></dl></div>
-    </section>
-  </main>
-  <script type="module" src="/src/sandbox.ts"></script>
-</body>
+<body><p>BLIP-64 lives at <a href="../blip/">its own page</a> now.</p></body>
 </html>

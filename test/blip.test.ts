@@ -93,7 +93,7 @@ test('every sound but the spoken lines loads, and plays as it does on its own pa
   assert.equal(find('defender'), undefined, 'a game is not one sound');
 });
 
-test('a sound goes from its page to the sandbox, with any changes, once', () => {
+test('a sound goes from its page to the BLIP-64 page, with any changes, once', () => {
   const kept = new Map<string, string>();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) } });
   assert.equal(new Set(loadable.map(place)).size, loadable.length, 'every sound has an address of its own');

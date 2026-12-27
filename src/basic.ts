@@ -20,18 +20,18 @@ export function find(text: string, among = loadable): OnDisk | undefined {
 /** A sound's program, with its name at the top. A program changed in the workshop can go in its place. */
 export const listing = ({ game, sound }: OnDisk, code = sound.recipes(sound.params)[0].code) => `// ${game.title}: ${sound.name}\n${code}`;
 
-// ---- from a sound's page to the sandbox
+// ---- from a sound's page to the BLIP-64 page
 
-/** Where a changed program waits while the sandbox opens. */
-const WAITING = 'to-sandbox';
-/** A sound's address in the sandbox. */
+/** Where a changed program waits while the BLIP-64 page opens. */
+const WAITING = 'to-blip';
+/** A sound's address on the BLIP-64 page. */
 export const place = ({ game, sound }: OnDisk) => `#${game.id}/${sound.slug}`;
-/** Leave a program for the sandbox to pick up, or nothing if the sound is as the game plays it. */
+/** Leave a program for the BLIP-64 page to pick up, or nothing if the sound is as the game plays it. */
 export function send(from: OnDisk, code: string) {
   try {
     if (listing(from, code) === listing(from)) localStorage.removeItem(WAITING);
     else localStorage.setItem(WAITING, JSON.stringify({ at: place(from), code: listing(from, code) }));
-  } catch { /* without storage, the sandbox opens the original */ }
+  } catch { /* without storage, that page opens the original */ }
 }
 /** What an address asks for, with the visitor's changes if they made any. They are picked up once. */
 export function receive(at: string): { found: OnDisk; changed?: string } | undefined {

@@ -26,6 +26,7 @@ const write = (text: string, from: number, to: number) => { editor.write(text, f
  * `waiting` is set while a program from a link has not been run yet. */
 let kept = { code: START, base: START, shelf: [] as string[], waiting: false };
 try {
+  // The page was once called the sandbox, and visitors’ programs are still kept under that name
   const saved = JSON.parse(localStorage.getItem('sandbox') ?? '{}') as Partial<typeof kept>;
   kept = { code: String(saved.code ?? START), base: String(saved.base ?? START), shelf: Array.isArray(saved.shelf) ? saved.shelf.map(String) : [], waiting: saved.waiting === true };
 } catch { /* nothing usable was saved */ }

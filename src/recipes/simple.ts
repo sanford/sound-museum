@@ -1,6 +1,6 @@
 /**
  * Words for a first sound. Each is written in the recipe language itself, and the code shown beside
- * the sandbox is the very code that runs.
+ * the BLIP-64 editor is the very code that runs.
  */
 export const SIMPLE: { name: string; example: string; meaning: string; code: string }[] = [
   { name: 'beep', example: 'beep(440)', meaning: 'One plain note. Bigger numbers sound higher.', code: `function beep(hz = 440, seconds = 0.2) {

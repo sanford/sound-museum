@@ -39,7 +39,7 @@ const editor = createEditor($('computer'), {
   label: 'The chip’s program', corner: 'HC-55516', embedded: true,
   run: () => void decode(true),
   changed() { editor.say(''); $<HTMLButtonElement>('reset').disabled = false; clearTimeout(typing); typing = window.setTimeout(() => { if (!players.after.playing) void decode(false, true); }, 400); },
-  obey({ name }, takeAway) { takeAway(); if (name === 'run') void decode(true); else editor.say(`${name.toUpperCase()} works in the sandbox.`); },
+  obey({ name }, takeAway) { takeAway(); if (name === 'run') void decode(true); else editor.say(`${name.toUpperCase()} works on the BLIP-64 page.`); },
 });
 
 /** Turn the bits back into sound. While the visitor is still typing it is `quiet` about mistakes. */

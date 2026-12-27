@@ -46,7 +46,7 @@ export function createWorkshop(game: Exhibit) {
       takeAway();
       edit(editor.box.value);
       if (name === 'run') runIt();
-      else editor.say(`${name.toUpperCase()} works in the sandbox. The button below takes this program there.`);
+      else editor.say(`${name.toUpperCase()} works on the BLIP-64 page. The button below takes this program there.`);
     },
   });
   /** A voice passes through three stages on its way into the chip, with a player each. */
@@ -159,8 +159,8 @@ export function createWorkshop(game: Exhibit) {
     for (const { player } of chain) player.reset();
     $('chain').hidden = !next.engine.recording;
     // A spoken line is a recording, so it has no program to open
-    $('to-sandbox').hidden = !!next.engine.recording;
-    $<HTMLAnchorElement>('to-sandbox').href = `../sandbox/${place({ game, sound })}`;
+    $('to-blip').hidden = !!next.engine.recording;
+    $<HTMLAnchorElement>('to-blip').href = `../blip/${place({ game, sound })}`;
     $('views').replaceChildren(...['All controls', ...next.recipes(params).map((r) => r.name)].map((name, i) => {
       const b = document.createElement('button');
       b.textContent = name;
@@ -212,8 +212,8 @@ export function createWorkshop(game: Exhibit) {
   $('slot').onchange = () => { update(); void changed(); };
   $('reset').onclick = () => { params = structuredClone(sound.params); text.setCustomValidity(''); drafts = new Map(); view(tab); void changed(); };
   const pass = () => send({ game, sound }, tab ? code : recipe(params));
-  $('to-sandbox').onclick = pass;
-  $('to-sandbox').onauxclick = pass;
+  $('to-blip').onclick = pass;
+  $('to-blip').onauxclick = pass;
   $('download').onclick = () => {
     const url = URL.createObjectURL(new Blob([encodeWav(audio, RATE)], { type: 'audio/wav' })), a = document.createElement('a');
     a.href = url;
