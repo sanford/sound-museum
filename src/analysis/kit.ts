@@ -6,8 +6,8 @@ import type { DacStream, Engine } from '../engines/types.ts';
 /** One pitch and how long it lasts, in ticks. */
 export type Note = [hz: number, ticks: number];
 
-/** The picture beside a step: the first few waves, the whole sound, or pitch over time. */
-export type Picture = { close: number; loudest?: boolean } | { pitch: Note[] } | 'whole';
+/** The picture beside a step: exactly one wave, which loops, the first few waves, the whole sound, or pitch over time. */
+export type Picture = { wave: number } | { close: number; loudest?: boolean } | { pitch: Note[] } | 'whole';
 
 export interface Step {
   title: string;

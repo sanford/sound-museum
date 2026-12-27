@@ -118,7 +118,7 @@ function drawEditors() {
 interface Shown { step: Step; player: Player; audio?: Float32Array<ArrayBuffer>; opening?: Opening; full?: number }
 let shown: Shown[] = [];
 let explained = '';
-const CAPTIONS = { close: 'A close look at the start', loudest: 'A close look at the loudest part', pitch: 'Pitch, from low to high', whole: 'The whole step' };
+const CAPTIONS = { wave: 'One wave, up close', close: 'A close look at the start', loudest: 'A close look at the loudest part', pitch: 'Pitch, from low to high', whole: 'The whole step' };
 
 /** Work a step out the first time it is needed. Some last half a minute, so none are made until they are close to the screen. */
 function hearStep(s: Shown): [Float32Array<ArrayBuffer>, Opening] {
@@ -131,7 +131,12 @@ function hearStep(s: Shown): [Float32Array<ArrayBuffer>, Opening] {
   s.audio = streamToAudio(stream, clock, RATE, s.full);
   s.opening = { caption: CAPTIONS.whole, before: old && streamToAudio(old, clock, RATE, s.full) };
   if (picture !== 'whole' && 'pitch' in picture) Object.assign(s.opening, { caption: CAPTIONS.pitch, paint: (c: HTMLCanvasElement, done: number) => drawPitch(c, picture.pitch, done) });
-  else if (picture !== 'whole' && stream.times.length) {
+  else if (picture !== 'whole' && 'wave' in picture) {
+    const { wave } = picture, samples = (wave * RATE) / clock;
+    // Every wave is the same, so loop one from a little way in, once the sound has settled
+    const from = Math.round((0.1 * RATE) / samples) * samples;
+    Object.assign(s.opening, { caption: CAPTIONS.wave, loop: true, view: { from, to: from + samples }, paint: (c: HTMLCanvasElement) => drawClose(c, stream, wave, false, old) });
+  } else if (picture !== 'whole' && stream.times.length) {
     const { close, loudest } = picture, from = ((stream.times[closeStart(stream, close, loudest)] - stream.times[0]) * RATE) / clock;
     Object.assign(s.opening, {
       caption: loudest ? CAPTIONS.loudest : CAPTIONS.close, view: { from, to: from + (close * RATE) / clock },

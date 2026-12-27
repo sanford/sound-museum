@@ -70,7 +70,7 @@ export function shapes(p: GWaveParams): string {
   const look = shape(p.wave);
   return p.smooth
     ? `Everything grows out of one little wave. In the game it was a list of ${n} numbers. Here a formula draws it as an unbroken curve.`
-    : `Everything grows out of one little wave: ${look.looks}. It is just a list of ${n} numbers, and each number tells the speaker how far to push out.`;
+    : `Everything grows out of one little wave: ${look.looks}. It is just a list of ${n} numbers, and each number tells the speaker how far to push out.${n >= 32 ? ' Look closely: every tiny stair is one number.' : ''}`;
 }
 
 /** Seconds that one round of passes lasts. */
@@ -93,10 +93,12 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   const middle = [...p.pattern].sort((a, b) => a - b)[p.pattern.length >> 1];
   const held: GWaveParams = { ...plain, pattern: [middle], cycles: Math.max(1, Math.round((0.8 * clock) / cycleTicks(p, middle))) };
   const close = { close: (cycleTicks(p, middle) * 3) / Math.min(2, copies(p.wave)) };
+  // Steps about the shape show a single trip through the list, big enough to see every number, and loop it
+  const one = { wave: cycleTicks(p, middle) };
   steps.push({
     title: 'Start with one tiny wave',
     text: `${shapes(p)} Play it over and over, ${hz(pitchOf(p, middle, clock))}, and the pushes blur together into a steady note. ${shape(p.wave).sounds}`,
-    picture: close, render: play(renderGWave, held),
+    picture: one, render: play(renderGWave, held),
   });
 
   /** The wave after some sixteenths have been shaved off, with a few words on what is left of it. */
@@ -106,7 +108,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
     const left = Math.min(100, Math.round((100 * range(p.wave.map((v) => v - sixteenths * (v >> 4)))) / (range(p.wave.map((v) => v - from * (v >> 4))) || 1)));
     return {
       note: sixteenths === from ? 'the whole wave' : (sixteenths - from) % 256 === 0 ? 'the whole wave is back!' : over ? `${count(over)} of the ${p.wave.length} numbers ${over === 1 ? 'has' : 'have'} rolled over` : `${left}% of the wave is left`,
-      picture: close, render: play(renderGWave, { ...held, preDecay: sixteenths }),
+      picture: one, render: play(renderGWave, { ...held, preDecay: sixteenths }),
     };
   };
   const original = play(renderGWave, held);
@@ -166,7 +168,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       const whole = by(0).render;
       if (!tune) steps.push({
         title: 'Shave off one sliver', text: `After playing the wave, the program ${each}. The gray line is the wave before, and the green line is after. The pushes are a little smaller, so it sounds a little quieter.`,
-        picture: close, render: by(1).render, before: whole,
+        picture: one, render: by(1).render, before: whole,
       });
       steps.push({
         title: tune ? 'Shave a little off' : 'Keep shaving',
@@ -175,7 +177,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       });
       if (broken) steps.push({
         title: 'Why did it break?', text: `Look at the wave a few shaves after it broke. ${ROLL}${trips ? ` After ${count(around)} shaves, every number has rolled all the way around to where it began, and the wave is whole again.` : ''} ${SHAPING}`,
-        picture: close, render: by(Math.min(shaves, breaks + early + 2)).render, before: whole,
+        picture: one, render: by(Math.min(shaves, breaks + early + 2)).render, before: whole,
       });
     }
     const thinking = 27 + p.wave.length * (65 + 12 * p.echoDecay);

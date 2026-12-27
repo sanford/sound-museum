@@ -61,6 +61,8 @@ export interface Opening {
   caption: string;
   /** The part on show, in samples. Leave it out to show it all. */
   view?: { from: number; to: number };
+  /** Start with Loop on. The view must then hold whole waves exactly, so that it joins up. */
+  loop?: boolean;
   /** Draw something other than the wave. `done` is how much has played, from 0 to 1, or -1. */
   paint?: (canvas: HTMLCanvasElement, done: number) => void;
   /** Another sound to draw faintly behind this one, to compare with. */
@@ -123,6 +125,10 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   const untouched = () => !!opening && look === opening.view;
   const span = () => (look ? look.to - look.from : audio.length);
   const looping = () => !!look && loopBox.checked;
+  /** Looping the whole waves it opened with, which need no trimming. */
+  const exact = () => looping() && untouched() && !!opening?.loop;
+  /** Where the back button goes. */
+  const home = () => (exact() ? look!.from : 0);
   const position = () => {
     if (!playing) return cursor;
     const at = playing.from + (playing.node.context.currentTime - playing.started) * RATE * playing.speed;
@@ -167,7 +173,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     if (!audio.length) return;
     takeTurn(pause);
     const on = sharedContext();
-    const loop = looping() ? loopPoints(audio, look!.from, look!.to) : undefined;
+    const loop = !looping() ? undefined : exact() ? [look!.from, look!.to] as [number, number] : loopPoints(audio, look!.from, look!.to);
     const part = untouched() ? undefined : look;
     const [first, until] = loop ?? [part?.from ?? 0, part?.to ?? audio.length];
     const from = cursor >= first && cursor < until ? cursor : first;
@@ -279,7 +285,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   /** One short line: the most useful thing to know about what is on show. */
   function note() {
     let round = '';
-    if (look && looping()) {
+    if (look && looping() && !exact()) {
       const [from, to] = loopPoints(audio, look.from, look.to);
       const rate = (RATE * speed) / (to - from);
       if (rate >= 25) round = `A note of its own: ${rough(rate)} repeats a second`;
@@ -328,7 +334,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     const share = audio.length ? at / audio.length : 0;
     seekBar.value = String(share * 1000);
     seekBar.style.setProperty('--at', String(share));
-    back.disabled = at <= 0;
+    back.disabled = at <= home();
     clock.textContent = (at / RATE).toFixed(2);
     total.textContent = `${(audio.length / RATE).toFixed(2)} s`;
     seekBar.setAttribute('aria-valuetext', `${(at / RATE).toFixed(2)} of ${(audio.length / RATE).toFixed(2)} seconds`);
@@ -344,7 +350,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
 
   button.onclick = () => void toggle();
   // Zoomed in, go to the start of the part on show first, then to the start of the sound
-  back.onclick = () => seek(look && !untouched() && position() > look.from ? look.from : 0);
+  back.onclick = () => seek(look && !untouched() && position() > look.from ? look.from : home());
   seekBar.oninput = () => seek((seekBar.valueAsNumber / 1000) * audio.length);
   seekBar.onkeydown = (e) => {
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
@@ -375,7 +381,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
     if (by) { e.preventDefault(); zoomBar.value = String(zoomBar.valueAsNumber + by * 40); zoomBar.dispatchEvent(new Event('input')); }
   };
-  loopBox.onchange = () => { if (playing) play(); note(); };
+  loopBox.onchange = () => { if (playing) play(); note(); draw(); };
   if (pitchBox) pitchBox.onchange = lookChanged;
 
   const slide = (samples: number) => { if (look) frameOn(look.from + samples, span()); };
@@ -416,10 +422,13 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     const kept = look && !untouched() ? { from: look.from, wide: span() } : undefined;
     audio = next;
     cursor = 0;
+    // Later versions of the same sound leave Loop as the visitor has it
+    if (how?.loop && !opening) loopBox.checked = true;
     opening = how;
     if (kept) return frameOn(kept.from, kept.wide);
     if (how?.view && how.view.to >= audio.length) how.view = undefined;
     look = how?.view;
+    cursor = home();
     lookChanged();
   }
 

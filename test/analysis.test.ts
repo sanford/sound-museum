@@ -176,3 +176,21 @@ test('waveshaping is named wherever a wave is broken, and only once', () => {
   }
   assert.ok(named > 5, `${named}`);
 });
+
+test('a step that loops one wave shows a wave that really repeats', () => {
+  let looped = 0;
+  for (const { id, engine, params, clock } of sounds) for (const { title, picture, render } of engine.explain(params, clock).steps) {
+    if (typeof picture === 'string' || !('wave' in picture)) continue;
+    looped++;
+    const { times, values, length } = render(clock, clock);
+    const later = Math.round((0.1 * clock) / picture.wave) * picture.wave;
+    assert.ok(length > later + picture.wave * 2, `${id}, ${title}: long enough to loop`);
+    const at = (t: number) => values[times.findLastIndex((x) => x <= t)];
+    for (let k = 0; k < 60; k++) {
+      const t = times[0] + (picture.wave * (k + 0.37)) / 60;
+      assert.equal(at(t), at(t + later), `${id}, ${title}`);
+      assert.equal(at(t + later), at(t + later + picture.wave), `${id}, ${title}`);
+    }
+  }
+  assert.ok(looped > 50, `${looped}`);
+});
