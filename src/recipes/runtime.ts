@@ -45,6 +45,7 @@ export const WORDS: [example: string, meaning: string][] = [
   ['wait(ticks)', 'Wait without changing the output.'],
   ['output()', 'The level being sent right now, from 0 to 255.'],
   ['bit()', 'A random 0 or 1. Many recipes make their own, to show how the original did it.'],
+  ['random()', 'A random number from 0 up to 1. Use `seed` to change the luck.'],
   ['cut(frames, () => { ... })', 'Play something, but cut it off after a number of video frames.'],
   ['SECOND', 'How many ticks there are in a second.'],
   ['hold(ms)', 'Freeze the output where it is.'],

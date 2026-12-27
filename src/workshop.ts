@@ -7,6 +7,7 @@ import { encodeWav, streamToAudio } from './lib/audio.ts';
 import { programKnobs, range, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
 import { surface } from './lib/scope.ts';
+import { prose } from './lib/prose.ts';
 import { run } from './recipes/client.ts';
 import { WORDS } from './recipes/runtime.ts';
 
@@ -189,7 +190,7 @@ export function createWorkshop(game: Exhibit) {
     clearTimeout(typing);
     typing = window.setTimeout(() => { if (tab) { update(); void changed(); } }, 500);
   };
-  for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; dd.textContent = meaning; $('words').append(dt, dd); }
+  for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; prose(dd, meaning); $('words').append(dt, dd); }
   $('slot').onchange = () => { update(); void changed(); };
   $('reset').onclick = () => { params = structuredClone(sound.params); text.setCustomValidity(''); drafts = new Map(); view(tab); void changed(); };
   const pass = () => send({ game, sound }, tab ? code : recipe(params));

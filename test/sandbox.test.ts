@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asCode, command, disk, find, listing, loadable, place, receive, send } from '../src/basic.ts';
 import { emacs } from '../src/lib/emacs.ts';
+import { LISTINGS, program } from '../src/listings.ts';
 import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
 import { SIMPLE } from '../src/recipes/simple.ts';
 import { statements } from '../src/recipes/statements.ts';
@@ -137,4 +138,17 @@ test('Emacs keys move, cut and bring back', () => {
   key('C-o'); assert.deepEqual([text.slice(0, 7), at], ['(440)\n\n', 5]);
   assert.equal(press({ key: 'f', code: 'KeyF', ctrlKey: true, altKey: false, metaKey: false, shiftKey: false }, text, 0, 0), undefined, 'the Mac does this one');
   assert.equal(press({ key: 'a', code: 'KeyA', ctrlKey: false, altKey: false, metaKey: true, shiftKey: false }, text, 0, 0), undefined);
+});
+
+test('every listing plays, fits on a screen, and changes when it is broken', () => {
+  for (const l of LISTINGS) {
+    const code = program(l), lines = code.split('\n'), { stream } = run(code), length = stream.length / CLOCK;
+    assert.ok(lines.length <= 12 && lines.every((s) => s.length <= 56), `${l.name} is short`);
+    assert.ok(length > 0.5 && length < 15 && !stream.truncated, `${l.name} lasts ${length} s`);
+    assert.equal(l.code.split(l.change[0]).length, 2, `${l.name} says exactly what to change`);
+    const broken = run(program({ ...l, code: l.code.replace(...l.change) })).stream;
+    assert.ok(broken.length / CLOCK < 16 && !broken.truncated, `${l.name} broken lasts ${broken.length / CLOCK} s`);
+    assert.notDeepEqual(broken.values.concat(broken.times), stream.values.concat(stream.times), `${l.name} sounds different`);
+    assert.equal(find(l.name), undefined, `${l.name} is not also a museum sound`);
+  }
 });

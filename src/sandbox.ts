@@ -4,8 +4,10 @@ import { emacs } from './lib/emacs.ts';
 import { fromLink, isLink, LONGEST_PROGRAM, toLink } from './lib/link.ts';
 import { programKnobs, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
+import { prose } from './lib/prose.ts';
 import { run } from './recipes/walled.ts';
 import { WORDS } from './recipes/runtime.ts';
+import { LISTINGS, program, type Listing } from './listings.ts';
 import { SIMPLE } from './recipes/simple.ts';
 
 const CLOCK = 3579545 / 4;
@@ -170,15 +172,21 @@ async function open(hash: string) {
 /** Show nothing of a program that has not been run. */
 function rest() { knobs.show([]); player.load(new Float32Array(1), { caption: 'Press Run to hear it' }); stale = true; say(READ_FIRST); }
 
-function load(found: OnDisk, changed?: string) {
-  replace(changed ?? listing(found));
-  // Changes from the workshop are the visitor's own work, so they are kept like any other
-  if (changed) { kept.base = ''; save(); }
+/** Put a program on the screen, ready to run. */
+function show(name: string, code: string) {
+  player.stop();
+  replace(code);
+  say(`Loaded ${name}. Press Run.`);
   box.setSelectionRange(0, 0); // a program is read from the top
   box.scrollTop = 0;
-  say(`Loaded ${changed ? 'your ' : ''}${found.game.title}: ${found.sound.name}. Press Run.`);
   void perform({ quiet: true });
 }
+function load({ game, sound }: OnDisk, changed?: string) {
+  show(`${changed ? 'your ' : ''}${game.title}: ${sound.name}`, changed ?? listing({ game, sound }));
+  // Changes from the workshop are the visitor's own work, so they are kept like any other
+  if (changed) { kept.base = ''; save(); }
+}
+const type = (l: Listing) => show(l.name, program(l));
 
 /** Do what a command says. The line it was typed on is taken away first. */
 function obey({ name, text }: NonNullable<ReturnType<typeof command>>, { from, to }: ReturnType<typeof lineAt>) {
@@ -191,8 +199,9 @@ function obey({ name, text }: NonNullable<ReturnType<typeof command>>, { from, t
   else if (name === 'list') say('Your program is already on the screen.');
   else if (!text) { say('Which sound? Choose one from the list, or type its name after LOAD.'); }
   else {
-    const found = find(text);
-    if (found) load(found);
+    const typed = LISTINGS.find((l) => l.name === text.trim().toUpperCase()), found = find(text);
+    if (typed) type(typed);
+    else if (found) load(found);
     else say(find(text, disk) ? 'That line was spoken by an actor, so it has no program to load.' : `There is no sound called “${text}”. The list has them all.`, 0);
   }
 }
@@ -279,7 +288,20 @@ for (const { name, example, meaning, code } of SIMPLE) {
   li.querySelector('pre')!.textContent = code;
   $('simple').append(li);
 }
-for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; dd.textContent = meaning; $('words').append(dt, dd); }
+for (const [example, meaning] of WORDS) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = example; prose(dd, meaning); $('words').append(dt, dd); }
+
+for (const l of LISTINGS) {
+  const li = document.createElement('li');
+  li.innerHTML = '<h3></h3><p></p><pre></pre><p class="dare"><b>Now break it.</b> <span></span></p><button class="go quiet">Load</button>';
+  li.querySelector('h3')!.textContent = l.name;
+  prose(li.querySelector('p')!, l.story);
+  li.querySelector('pre')!.textContent = l.code;
+  li.querySelector('.dare span')!.textContent = l.dare;
+  const button = li.querySelector('button')!;
+  button.setAttribute('aria-label', `Load ${l.name}`);
+  button.onclick = () => { type(l); document.querySelector('.computer')!.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+  $('listings').append(li);
+}
 
 const picker = $<HTMLSelectElement>('load');
 for (const game of new Set(loadable.map((d) => d.game))) {
