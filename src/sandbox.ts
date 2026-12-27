@@ -1,9 +1,10 @@
 import { asCode, command, disk, find, listing, loadable, receive, type OnDisk } from './basic.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
 import { emacs } from './lib/emacs.ts';
+import { fromLink, isLink, LONGEST_PROGRAM, toLink } from './lib/link.ts';
 import { programKnobs, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
-import { run } from './recipes/client.ts';
+import { run } from './recipes/walled.ts';
 import { WORDS } from './recipes/runtime.ts';
 import { SIMPLE } from './recipes/simple.ts';
 
@@ -16,16 +17,18 @@ const box = $<HTMLTextAreaElement>('code');
 
 // ---- keeping programs
 
-/** `base` is the program as it was loaded, to tell whether the visitor has changed it. `shelf` holds their programs that others took the place of. */
-let kept = { code: START, base: START, shelf: [] as string[] };
+/** `base` is the program as it was loaded, to tell whether the visitor has changed it. `shelf` holds their programs that others took the place of.
+ * `waiting` is set while a program from a link has not been run yet. */
+let kept = { code: START, base: START, shelf: [] as string[], waiting: false };
 try {
   const saved = JSON.parse(localStorage.getItem('sandbox') ?? '{}') as Partial<typeof kept>;
-  kept = { code: String(saved.code ?? START), base: String(saved.base ?? START), shelf: Array.isArray(saved.shelf) ? saved.shelf.map(String) : [] };
+  kept = { code: String(saved.code ?? START), base: String(saved.base ?? START), shelf: Array.isArray(saved.shelf) ? saved.shelf.map(String) : [], waiting: saved.waiting === true };
 } catch { /* nothing usable was saved */ }
 
 function save() {
   kept.code = box.value;
   $('back').hidden = !kept.shelf.length;
+  void prepare();
   try { localStorage.setItem('sandbox', JSON.stringify(kept)); } catch { /* private windows may refuse */ }
 }
 
@@ -77,6 +80,15 @@ function write(text: string, from: number, to: number) {
   save();
 }
 
+/** The program’s link, made ahead of time, because a browser only lets a click copy what is already there. */
+let link = { code: '', hash: '' };
+async function prepare() {
+  const code = box.value;
+  if (code === link.code || !code.trim()) return;
+  const hash = await toLink(code);
+  if (code === box.value) link = { code, hash };
+}
+
 /** Start on another program. If the visitor wrote the one on screen, it goes on the shelf. */
 function replace(code: string, last = false) {
   const now = box.value;
@@ -84,6 +96,7 @@ function replace(code: string, last = false) {
   kept.shelf = kept.shelf.slice(-20);
   if (now !== code) write(code, 0, now.length);
   kept.base = code;
+  kept.waiting = false;
   box.setSelectionRange(code.length, code.length);
   save();
 }
@@ -115,6 +128,9 @@ function say(message: string, line?: number) {
 /** Work out the sound of the program, or of one line of it. True if there is something to hear. */
 async function perform({ line, quiet = false }: { line?: number; quiet?: boolean }): Promise<boolean> {
   clearTimeout(typing);
+  // A program from a link stays still until the visitor asks for it
+  if (kept.waiting && quiet) return false;
+  if (kept.waiting) { kept.waiting = false; save(); }
   const reply = await run({ code: box.value, clock: CLOCK, maxCycles: LONGEST * CLOCK, line });
   if (!reply) return false;
   if (reply.error !== undefined) {
@@ -137,6 +153,22 @@ const lineAt = (at: number) => {
   const from = box.value.lastIndexOf('\n', at - 1) + 1, end = box.value.indexOf('\n', at), to = end < 0 ? box.value.length : end;
   return { from, to, text: box.value.slice(from, to), number: box.value.slice(0, from).split('\n').length - 1 };
 };
+
+const READ_FIRST = 'This came from a link. Read it, then press Run.';
+/** Show a program from a link, without running it. */
+async function open(hash: string) {
+  const code = await fromLink(hash);
+  if (code === undefined) { say('That link is damaged. Part of it may be missing.', 0); void perform({ quiet: true }); return; }
+  player.stop();
+  replace(code);
+  kept.waiting = true;
+  save();
+  rest();
+  box.setSelectionRange(0, 0);
+  box.scrollTop = 0;
+}
+/** Show nothing of a program that has not been run. */
+function rest() { knobs.show([]); player.load(new Float32Array(1), { caption: 'Press Run to hear it' }); stale = true; say(READ_FIRST); }
 
 function load(found: OnDisk, changed?: string) {
   replace(changed ?? listing(found));
@@ -224,7 +256,8 @@ box.oninput = (e) => {
 function add(example: string) {
   const line = lineAt(box.selectionEnd), empty = !line.text.trim();
   write(empty ? example : `\n${example}`, empty ? line.from : line.to, line.to);
-  void play(lineAt(box.selectionEnd).number);
+  if (kept.waiting) say(READ_FIRST);
+  else void play(lineAt(box.selectionEnd).number);
 }
 function clear() { player.stop(); replace(''); say('READY.'); void perform({ quiet: true }); }
 
@@ -262,6 +295,14 @@ for (const button of document.querySelectorAll('#taps button, #simple button, .a
 $('run').onclick = () => void play();
 $('new').onclick = clear;
 $('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say('READY.'); void perform({ quiet: true }); };
+$('share').onclick = async () => {
+  if (!box.value.trim()) { say('There is no program to send yet.', 0); return; }
+  if (box.value.length > LONGEST_PROGRAM) { say('This program is too long for a link.', 0); return; }
+  if (link.code !== box.value) await prepare();
+  const url = location.origin + location.pathname + link.hash;
+  try { await navigator.clipboard.writeText(url); say('Link copied. The whole program is in it, so anyone can open it.'); }
+  catch { history.replaceState(null, '', url); say('Copy the address of this page. The whole program is in it.'); }
+};
 $('download').onclick = async () => {
   const reply = await run({ code: box.value, clock: CLOCK, maxCycles: LONGEST * CLOCK });
   if (!reply) return;
@@ -281,10 +322,11 @@ reveal(box.value.length);
 save();
 /** Open the sound the address asks for, then forget it, so that a reload brings back the visitor's program and not the sound again. */
 function arrive() {
-  const asked = receive(location.hash);
+  const hash = location.hash, asked = receive(hash);
   if (location.hash) history.replaceState(null, '', location.pathname);
   if (asked) { player.stop(); load(asked.found, asked.changed); }
+  else if (isLink(hash)) { void open(hash); return true; }
   return !!asked;
 }
 window.addEventListener('hashchange', arrive);
-if (!arrive()) void perform({ quiet: true });
+if (!arrive()) { if (kept.waiting) rest(); else void perform({ quiet: true }); }
