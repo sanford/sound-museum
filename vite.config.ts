@@ -17,5 +17,5 @@ const workerText = (): Plugin => ({
 export default defineConfig({
   appType: 'mpa',
   plugins: [workerText()],
-  build: { rollupOptions: { input: ['index.html', 'blip/index.html', 'blip-64/index.html', 'board/index.html', 'defender/index.html', 'joust/index.html', 'primer/index.html', 'robotron/index.html', 'sandbox/index.html', 'sinistar/index.html', 'speech/index.html', 'stargate/index.html'] } },
+  build: { rollupOptions: { input: ['index.html', 'blip/index.html', 'blip-64/index.html', 'board/index.html', 'defender/index.html', 'joust/index.html', 'primer/index.html', 'qbert/index.html', 'robotron/index.html', 'sandbox/index.html', 'sinistar/index.html', 'speech/index.html', 'stargate/index.html'] } },
 });

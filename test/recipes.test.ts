@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { joust } from '../src/exhibits/joust.ts';
+import { qbert } from '../src/exhibits/qbert.ts';
 import { robotron } from '../src/exhibits/robotron.ts';
 import { sinistar } from '../src/exhibits/sinistar.ts';
 import { stargate } from '../src/exhibits/stargate.ts';
@@ -17,7 +18,7 @@ for (const { engine } of sinistar.sounds) engine.recording?.use(robotVoice(48000
 const START = stargate.sounds[0].recipes(stargate.sounds[0].params);
 
 // The controls are checked against the original ROM's output, so matching them means matching the ROM.
-for (const { id, sounds } of [stargate, robotron, joust, sinistar]) for (const { name, engine, params, recipes } of sounds) {
+for (const { id, sounds } of [stargate, robotron, joust, sinistar, qbert]) for (const { name, engine, params, recipes } of sounds) {
   test(`the ${id} ${name} recipe plays exactly what the controls play`, () => {
     const r = runRecipe(recipes(params)[0].code, 60 * stargate.clock, stargate.clock, engine.recording?.bits(params, stargate.clock)).stream;
     assert.ok(r.values.length);
@@ -51,7 +52,7 @@ test('sliders are reported', () => {
 });
 
 test('recipes still run when the controls are at their extremes', () => {
-  for (const { name, engine, params, recipes } of [...stargate.sounds, ...robotron.sounds, ...joust.sounds, ...sinistar.sounds]) {
+  for (const { name, engine, params, recipes } of [...stargate.sounds, ...robotron.sounds, ...joust.sounds, ...sinistar.sounds, ...qbert.sounds]) {
     for (const s of engine.sliders) for (const v of [s.min, s.max]) {
       for (const recipe of recipes({ ...params, [s.key]: v })) {
         assert.doesNotThrow(() => run(recipe.code, 1), `${name}: ${s.key}=${v}\n${recipe.code}`);

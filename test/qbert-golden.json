@@ -1,0 +1,77 @@
+{
+ "Q*bert hops": {
+  "writes": 773,
+  "hashed": 773,
+  "sha256": "99cbc0a9a0d597b93e35716b9061785c12b38f4b71494ce5fd17161d41d4637d"
+ },
+ "Purple egg bounces": {
+  "writes": 516,
+  "hashed": 516,
+  "sha256": "40cc567c1dfd552651f64b2ba9872a312ec8eb43b375ac18df111ebf3f965eee"
+ },
+ "Ugg hops": {
+  "writes": 259,
+  "hashed": 259,
+  "sha256": "0dc84ee13d0fd86bb3cda0059665c093957c6606b33ec7ac6624c903e57a503e"
+ },
+ "Coily hops": {
+  "writes": 1285,
+  "hashed": 1285,
+  "sha256": "74cd791f49aa3c3cc8610693077f193a12a5b177bd9703ab77082452184b669d"
+ },
+ "Red ball bounces": {
+  "writes": 1816,
+  "hashed": 1816,
+  "sha256": "e97c11a75541478bf400dd6cab840cc21913aa704492701773e929edee570dbe"
+ },
+ "Off the disc": {
+  "writes": 10106,
+  "hashed": 10106,
+  "sha256": "9cd41648ebb82d516f627c7d470dddf93127649c1eee70166685c4bc8450dd53"
+ },
+ "Q*bert hit": {
+  "writes": 181,
+  "hashed": 181,
+  "sha256": "ba02474cf66e830321cebca969f98516e6c66c87e3d620571506f467c16f751b"
+ },
+ "Caught by Coily": {
+  "writes": 13137,
+  "hashed": 13137,
+  "sha256": "2d387db355efe87cda73eae60a07e9307056b61b81fee324a3363fb3ce91382a"
+ },
+ "Q*bert lands": {
+  "writes": 241,
+  "hashed": 241,
+  "sha256": "30ec10d402226a0732e9dbc64670261b6fe5a992a589a3fef51c828f6e7cc3ab"
+ },
+ "Q*bert falls": {
+  "writes": 21446,
+  "hashed": 20000,
+  "sha256": "e602b7b9046ac7a2fa97e7bbd9dc47729d95c0b8b5079beb060e04c4dfbab66c"
+ },
+ "Coin": {
+  "writes": 8827,
+  "hashed": 8827,
+  "sha256": "058919009d9dcffa6cd0c0ec99de0b1ec8cd1ebb839046e97dde8b8f41dc8315"
+ },
+ "Riding a disc": {
+  "writes": 66194,
+  "hashed": 20000,
+  "sha256": "24fd6794e5705cecfacb2a12e4b10e106ccaf8c072ef2e23499d3b6ab9e8074e"
+ },
+ "Time stops": {
+  "writes": 157744,
+  "hashed": 20000,
+  "sha256": "2c4d0520741023cd126c68df2278db6660a9861fc8509e667bc4a445ca5608f2"
+ },
+ "Time starts again": {
+  "writes": 13656,
+  "hashed": 13656,
+  "sha256": "2eebe700dcec0b69629c36143bc713582942037bfc05b8d63be331a09120cb17"
+ },
+ "Extra life": {
+  "writes": 12997,
+  "hashed": 12997,
+  "sha256": "704dc68018bb8cc2ce597475617d6a9c7fb729f30e79df094e9c7f49bf6764fe"
+ }
+}

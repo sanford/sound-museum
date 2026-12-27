@@ -59,7 +59,7 @@ export const SOUND_SOURCE: [name: string, link: string] = ['Williams sound sourc
 
 /** The address, picture and icon that go with a sound's name. */
 export function files(game: string, name: string, hasPicture: boolean) {
-  const slug = name.toLowerCase().replaceAll(' ', '-');
+  const slug = name.toLowerCase().replaceAll(' ', '-').replaceAll('*', '');
   return {
     slug,
     picture: hasPicture ? `${game}/${slug}.png` : undefined,

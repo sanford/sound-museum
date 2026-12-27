@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Q*bert - Digital Sound Museum</title>
+  <meta name="description" content="Play the sounds of Q*bert, see how they were made, and change them.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Digital Sound Museum">
+  <meta property="og:title" content="The sounds of Q*bert">
+  <meta property="og:description" content="Play the sounds of Q*bert, see how they were made, and change them.">
+  <meta property="og:url" content="https://sanford.github.io/sound-museum/qbert/">
+  <meta property="og:image" content="https://sanford.github.io/sound-museum/qbert/card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Q*bert logo above screenshots of the game">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/editor.css">
+  <link rel="stylesheet" href="/src/game.css">
+</head>
+<body class="room game" data-game="qbert">
+  <nav class="top" aria-label="Museum">
+    <div class="wrap">
+      <a class="brand" href="../"><svg viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital Sound Museum</span></a>
+      <a href="../#games">Games</a>
+      <a href="../#tricks">Tricks</a>
+      <a href="../#map">Sound map</a>
+      <a href="../primer/">How sound works</a>
+      <a href="../speech/">Speech chip</a>
+      <a href="../blip/">BLIP-64</a>
+    </div>
+  </nav>
+  <div class="columns wrap">
+    <nav id="sounds" aria-label="Sounds in this game"></nav>
+    <main>
+      <header class="game-head">
+        <h1><picture><source id="logo-still" media="(prefers-reduced-motion: reduce)"><img id="logo" alt=""></picture></h1>
+        <p id="credit"><b></b><span></span></p>
+      </header>
+      <section class="sound" aria-labelledby="name">
+        <div class="title">
+          <nav class="turn" aria-label="Other sounds"><a data-turn="before">Previous</a><a data-turn="after">Next</a></nav>
+          <h2 id="name"></h2>
+          <p id="plain"></p>
+          <p id="links" hidden></p>
+        </div>
+        <div id="player"></div>
+        <div class="scene" id="scene"><img id="picture" alt=""><img id="sprite" alt=""><p id="ask" hidden>We have not found where the game plays this one. Do you know? <a id="help-link">Tell us on GitHub</a></p></div>
+      </section>
+      <a class="learn" id="learn" href="../speech/" hidden><img src="/speech/chip.svg" width="256" height="180" alt=""><span><b>Want to learn more about the speech chip in Sinistar?</b> See how a voice fits into single bits, then record your own and hear the chip say it.</span></a>
+      <nav class="bar" aria-label="More sounds"><a class="to-all" href="#all"></a><a data-turn="before">Previous</a><a data-turn="after">Next</a></nav>
+      <section class="story" aria-labelledby="story-title">
+        <h2 id="story-title">How is this sound made?</h2>
+        <ol id="steps"></ol>
+        <p id="end"></p>
+      </section>
+      <section class="shop" id="workshop" aria-labelledby="workshop-title">
+        <h2 id="workshop-title">Sound design workshop</h2>
+        <p id="details"></p>
+        <div class="panel">
+          <div id="work-player"></div>
+          <div class="tool-row">
+            <div id="views" role="group" aria-label="How to change this sound"></div>
+            <div class="ticks">
+              <label><input type="checkbox" id="auto" checked> Play after each change</label>
+              <label id="slot-label"><input type="checkbox" id="slot"> <span id="slot-text"></span></label>
+            </div>
+          </div>
+          <div id="control-panel">
+            <fieldset id="wave-editor"><legend>Waveform</legend>
+              <label class="pick-row">Start from <select id="wave-preset"></select></label>
+              <canvas id="wave" class="draw" aria-label="Waveform editor: drag to draw"></canvas>
+              <p class="hint">Drag to draw one cycle of the wave.</p>
+            </fieldset>
+            <fieldset id="pattern-editor"><legend>Pitch pattern</legend>
+              <label class="pick-row">Delays <input id="pattern-text" spellcheck="false" autocomplete="off"></label>
+              <canvas id="pattern" class="draw" aria-label="Pitch pattern editor: drag to draw"></canvas>
+              <p class="hint" id="pattern-hint"></p>
+            </fieldset>
+            <fieldset class="full"><legend>Settings</legend><div id="sliders"></div></fieldset>
+            <fieldset class="full" id="chain" hidden><legend>Into the chip</legend>
+              <div class="stages">
+                <div><h3>1. The source recording</h3><div id="before"></div></div>
+                <div><h3>2. Evened out (compressed)</h3><div id="even"></div></div>
+                <div><h3>3. What the chip says</h3><div id="after"></div></div>
+              </div>
+            </fieldset>
+          </div>
+          <div id="recipe-panel" hidden>
+            <div id="computer"></div>
+            <fieldset id="recipe-settings"><legend>Settings</legend><div id="recipe-sliders"></div></fieldset>
+            <h3>Sound Language Functions</h3>
+            <dl id="words"></dl>
+          </div>
+          <div class="actions">
+            <button class="go quiet" id="reset">Reset to original</button>
+            <a class="go quiet" id="to-blip" href="../blip/">Open in BLIP-64</a>
+            <button class="go" id="download">Download .wav</button>
+          </div>
+        </div>
+      </section>
+      <section class="who" id="who">
+        <h2>Who made these sounds</h2>
+        <div class="facts"><div id="makers-text"></div><dl id="makers"></dl></div>
+        <h2 id="machine">The game hardware</h2>
+        <div class="facts"><div id="notes-text"></div><dl id="specs"></dl></div>
+      </section>
+      <section class="all-sounds" id="all" aria-labelledby="more">
+        <h2 id="more"></h2>
+        <div id="tiles"></div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/src/game.ts"></script>
+</body>
+</html>

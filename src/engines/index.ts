@@ -1,4 +1,5 @@
 import { explainBurst, explainCrackle, explainExplosion, explainFlap, explainFlutter, explainRumble } from '../analysis/noise.ts';
+import { explainChime, explainHop, explainOctaves, explainPing, explainRide, explainScramble, explainSplat, explainSpring, explainSwoop, explainThwack, explainTwinkle, explainUnwind, explainWhistle } from '../analysis/qbert.ts';
 import { explainBleeps, explainBuzz, explainClicks, explainDrop, explainHum, explainSiren, explainStairs, explainStorm, explainTrio } from '../analysis/robot.ts';
 import { explainDrone, explainOrgan, explainStatic } from '../analysis/sinistar.ts';
 import { explainPulse, explainRiser, explainRisingSquare, explainScream, explainSquare } from '../analysis/tones.ts';
@@ -30,6 +31,8 @@ import { BELLOW_SLIDERS, FANFARE_SLIDERS, SCREECH_SLIDERS, SKID_SLIDERS, renderB
 import { DRONE_SLIDERS, ORGAN_SLIDERS, STATIC_SLIDERS, renderDrone, renderOrgan, renderStatic, type DroneParams, type OrganParams, type StaticParams } from './sinistar.ts';
 import { bellowRecipe, droneRecipe, fanfareRecipe, organRecipe, staticRecipe } from '../recipes/sinistar.ts';
 import { flapRecipe, flutterRecipe, screechRecipe, skidRecipe } from '../recipes/joust.ts';
+import * as q from './qbert.ts';
+import * as qr from '../recipes/qbert.ts';
 import type { Engine } from './types.ts';
 
 export const wavetable: Engine<GWaveParams> = { sliders: GWAVE_SLIDERS, render: renderGWave, recipe: wavetableRecipe, explain: explainWavetable };
@@ -61,3 +64,16 @@ export const drone: Engine<DroneParams> = { sliders: DRONE_SLIDERS, render: rend
 export const crackling: Engine<StaticParams> = { sliders: STATIC_SLIDERS, render: renderStatic, recipe: staticRecipe, explain: explainStatic };
 export const fanfare: Engine<FanfareParams> = { sliders: FANFARE_SLIDERS, render: renderFanfare, recipe: fanfareRecipe, explain: explainFanfare };
 export const bellow: Engine<BellowParams> = { sliders: BELLOW_SLIDERS, render: renderBellow, recipe: bellowRecipe, explain: explainBellow };
+export const hop: Engine<q.HopParams> = { sliders: q.HOP_SLIDERS, render: q.renderHop, recipe: qr.hopRecipe, explain: explainHop };
+export const spring: Engine<q.SpringParams> = { sliders: q.SPRING_SLIDERS, render: q.renderSpring, recipe: qr.springRecipe, explain: explainSpring };
+export const swoop: Engine<q.SwoopParams> = { sliders: q.SWOOP_SLIDERS, render: q.renderSwoop, recipe: qr.swoopRecipe, explain: explainSwoop };
+export const ping: Engine<q.PingParams> = { sliders: q.PING_SLIDERS, render: q.renderPing, recipe: qr.pingRecipe, explain: explainPing };
+export const thwack: Engine<q.ThwackParams> = { sliders: q.THWACK_SLIDERS, render: q.renderThwack, recipe: qr.thwackRecipe, explain: explainThwack };
+export const scramble: Engine<q.ScrambleParams> = { sliders: q.SCRAMBLE_SLIDERS, render: q.renderScramble, recipe: qr.scrambleRecipe, explain: explainScramble };
+export const splat: Engine<q.SplatParams> = { sliders: q.SPLAT_SLIDERS, render: q.renderSplat, recipe: qr.splatRecipe, explain: explainSplat };
+export const whistle: Engine<q.WhistleParams> = { sliders: q.WHISTLE_SLIDERS, render: q.renderWhistle, recipe: qr.whistleRecipe, explain: explainWhistle };
+export const chime: Engine<q.ChimeParams> = { sliders: q.CHIME_SLIDERS, render: q.renderChime, recipe: qr.chimeRecipe, explain: explainChime };
+export const ride: Engine<q.RideParams> = { sliders: q.RIDE_SLIDERS, render: q.renderRide, recipe: qr.rideRecipe, explain: explainRide };
+export const twinkle: Engine<q.TwinkleParams> = { sliders: q.TWINKLE_SLIDERS, render: q.renderTwinkle, recipe: qr.twinkleRecipe, explain: explainTwinkle };
+export const unwind: Engine<q.UnwindParams> = { sliders: q.UNWIND_SLIDERS, render: q.renderUnwind, recipe: qr.unwindRecipe, explain: explainUnwind };
+export const octaves: Engine<q.OctavesParams> = { sliders: q.OCTAVES_SLIDERS, render: q.renderOctaves, recipe: qr.octavesRecipe, explain: explainOctaves };
