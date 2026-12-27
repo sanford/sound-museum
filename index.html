@@ -32,7 +32,12 @@
   <main>
     <h2>Exhibits</h2>
     <div id="games"></div>
-    <p class="next">Sinistar is on its way. Until then, <a href="speech/">record your voice and hear it through its speech chip</a>.</p>
+    <p class="next">Sinistar is on its way.</p>
+    <h2 id="hardware">Special sound hardware</h2>
+    <a class="marquee chip" href="speech/">
+      <div class="title"><h3>Make a chip talk</h3><p>Harris HC-55516, 1977. Sinistar’s voice is stored as single bits. Record your own, and hear what the chip makes of it.</p></div>
+      <canvas id="chip" aria-label="The chip’s wave, drawn one bit at a time"></canvas>
+    </a>
     <p class="next">What should the museum add next? <a href="https://github.com/sanford/sound-museum/issues/new?template=suggestion.yml">Suggest a game, a device or a sound</a> on GitHub, or <a href="https://github.com/sanford/sound-museum/issues">see what others have asked for</a>.</p>
   </main>
   <script type="module" src="/src/home.ts"></script>

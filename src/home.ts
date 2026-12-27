@@ -1,6 +1,8 @@
 import { exhibits, wall } from './exhibits/index.ts';
 import { streamToAudio } from './lib/audio.ts';
-import { drawPeaks, measurePeaks, type Peaks } from './lib/scope.ts';
+import { encode, SpeechChip } from './engines/cvsd.ts';
+import { drawBits, drawPeaks, measurePeaks, type Peaks } from './lib/scope.ts';
+import { evenOut, robotVoice } from './lib/voice.ts';
 
 const RATE = 48000;
 /** Some sounds run for half a minute. This is only a taste. */
@@ -118,6 +120,16 @@ for (const { game, shots } of exhibits) {
   }
   $('games').append(a);
 }
+
+/** A moment of our robot voice, as the speech chip hears it. */
+const speech = encode(evenOut(robotVoice(15500), 15500)).subarray(0, 4000);
+const chip = new SpeechChip();
+const spoken = Array.from(speech, (bit) => chip.step(bit));
+const chipCanvas = $<HTMLCanvasElement>('chip');
+new ResizeObserver(() => {
+  const shown = Math.min(128, Math.floor(chipCanvas.clientWidth / 5));
+  drawBits(chipCanvas, speech.subarray(3000, 3000 + shown), spoken.slice(3000, 3000 + shown));
+}).observe(chipCanvas);
 
 load(0);
 draw();

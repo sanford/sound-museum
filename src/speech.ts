@@ -1,7 +1,7 @@
 import { bitsPerSecond, encode, pack } from './engines/cvsd.ts';
 import type { DacStream } from './engines/types.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
-import { drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
+import { drawBits, drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 import { evenOut, prepare, resample, robotVoice } from './lib/voice.ts';
 import { run } from './recipes/client.ts';
 import { SPEECH_RECIPE } from './recipes/speech.ts';
@@ -84,25 +84,10 @@ function setAudio(view: View, audio: Audio) {
   draw(view);
 }
 
-/** A few bits, as arrows, with the wave they draw. */
-function drawBits() {
-  const { g, w, h } = surface($<HTMLCanvasElement>('bits'));
-  if (!bits.length || !stream) return;
+/** The bits around the place the slider points to. */
+function drawCloseUp() {
   const first = Math.round((Math.max(0, bits.length - CLOSE_UP) * $<HTMLInputElement>('where').valueAsNumber) / 1000);
-  const step = w / CLOSE_UP;
-  const wave = stream.values.slice(first, first + CLOSE_UP);
-  const low = Math.min(...wave), range = Math.max(8, Math.max(...wave) - low);
-  const y = (v: number) => (h - 34) * (1 - (v - low) / range) + 8;
-  g.strokeStyle = '#78dc00';
-  g.lineWidth = 2;
-  g.beginPath();
-  wave.forEach((v, i) => { g.lineTo(i * step, y(v)); g.lineTo((i + 1) * step, y(v)); });
-  g.stroke();
-  for (let i = 0; i < CLOSE_UP && first + i < bits.length; i++) {
-    const up = !bits[first + i];
-    g.fillStyle = up ? '#ff5000' : '#5d8cff';
-    g.fillRect(i * step + 1, up ? h - 20 : h - 11, Math.max(1, step - 2), 9);
-  }
+  drawBits($<HTMLCanvasElement>('bits'), bits.subarray(first, first + CLOSE_UP), stream?.values.slice(first, first + CLOSE_UP) ?? []);
 }
 
 // ---- the chip
@@ -119,7 +104,7 @@ async function decode(thenPlay = false) {
   $('code-error').textContent = '';
   stream = reply.result.stream;
   setAudio('after', streamToAudio(stream, CLOCK, RATE));
-  drawBits();
+  drawCloseUp();
   if (thenPlay) play('after');
 }
 
@@ -268,7 +253,7 @@ $('record').onclick = () => void record();
 $('choose').onclick = () => file.click();
 file.onchange = () => { if (file.files?.[0]) pick(); if (file.files?.[0]) void useBlob(file.files[0], file.files[0].name); file.value = ''; };
 for (const view of VIEWS) for (const id of [view, `play-${view}`]) $(id).onclick = () => { if (!recorder) play(view); };
-$('where').oninput = drawBits;
+$('where').oninput = drawCloseUp;
 codeBox.value = SPEECH_RECIPE;
 codeBox.oninput = () => void decode();
 $('reset').onclick = () => { codeBox.value = SPEECH_RECIPE; void decode(true); };
@@ -276,6 +261,6 @@ $('save').onclick = () => save(encodeWav(views.after.audio, RATE), 'audio/wav', 
 $('save-bits').onclick = () => save(pack(bits), 'application/octet-stream', 'chip-voice.bin');
 new ResizeObserver(() => {
   for (const view of VIEWS) setAudio(view, views[view].audio);
-  drawBits();
+  drawCloseUp();
 }).observe($('bits'));
 void useLine($('lines').querySelector('button')!, LINES[0][1], false);

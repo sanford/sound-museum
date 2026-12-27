@@ -36,3 +36,21 @@ export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1) {
     g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2));
   });
 }
+
+/** The speech chip at work: the wave it draws, above the bits that draw it. A 0 goes up and a 1 goes down. */
+export function drawBits(c: HTMLCanvasElement, bits: ArrayLike<number>, wave: number[]) {
+  const { g, w, h } = surface(c);
+  if (!bits.length || !wave.length) return;
+  const step = w / bits.length;
+  const low = Math.min(...wave), range = Math.max(8, Math.max(...wave) - low);
+  const y = (v: number) => (h - 34) * (1 - (v - low) / range) + 8;
+  g.strokeStyle = '#78dc00';
+  g.lineWidth = 2;
+  g.beginPath();
+  wave.forEach((v, i) => { g.lineTo(i * step, y(v)); g.lineTo((i + 1) * step, y(v)); });
+  g.stroke();
+  for (let i = 0; i < bits.length; i++) {
+    g.fillStyle = bits[i] ? '#5d8cff' : '#ff5000';
+    g.fillRect(i * step + 1, bits[i] ? h - 11 : h - 20, Math.max(1, step - 2), 9);
+  }
+}
