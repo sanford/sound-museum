@@ -20,7 +20,9 @@ import {
   bleepsRecipe, buzzRecipe, clicksRecipe, dropRecipe, humRecipe, sirenRecipe, stairsRecipe, stormRecipe, trioRecipe,
 } from '../recipes/robot.ts';
 import { FLAP_SLIDERS, FLUTTER_SLIDERS, renderFlap, renderFlutter, type FlapParams, type FlutterParams } from './flutter.ts';
-import { SCREECH_SLIDERS, SKID_SLIDERS, renderScreech, renderSkid, type ScreechParams, type SkidParams } from './walsh.ts';
+import { BELLOW_SLIDERS, FANFARE_SLIDERS, SCREECH_SLIDERS, SKID_SLIDERS, renderBellow, renderFanfare, renderScreech, renderSkid, type BellowParams, type FanfareParams, type ScreechParams, type SkidParams } from './walsh.ts';
+import { DRONE_SLIDERS, ORGAN_SLIDERS, STATIC_SLIDERS, renderDrone, renderOrgan, renderStatic, type DroneParams, type OrganParams, type StaticParams } from './sinistar.ts';
+import { bellowRecipe, droneRecipe, fanfareRecipe, organRecipe, staticRecipe } from '../recipes/sinistar.ts';
 import { flapRecipe, flutterRecipe, screechRecipe, skidRecipe } from '../recipes/joust.ts';
 import type { Engine } from './types.ts';
 
@@ -48,3 +50,8 @@ export const flutter: Engine<FlutterParams> = { sliders: FLUTTER_SLIDERS, render
 export const flap: Engine<FlapParams> = { sliders: FLAP_SLIDERS, render: renderFlap, recipe: flapRecipe };
 export const screech: Engine<ScreechParams> = { sliders: SCREECH_SLIDERS, render: renderScreech, recipe: screechRecipe };
 export const skid: Engine<SkidParams> = { sliders: SKID_SLIDERS, render: renderSkid, recipe: skidRecipe };
+export const organ: Engine<OrganParams> = { sliders: ORGAN_SLIDERS, render: renderOrgan, recipe: organRecipe };
+export const drone: Engine<DroneParams> = { sliders: DRONE_SLIDERS, render: renderDrone, recipe: droneRecipe };
+export const crackling: Engine<StaticParams> = { sliders: STATIC_SLIDERS, render: renderStatic, recipe: staticRecipe };
+export const fanfare: Engine<FanfareParams> = { sliders: FANFARE_SLIDERS, render: renderFanfare, recipe: fanfareRecipe };
+export const bellow: Engine<BellowParams> = { sliders: BELLOW_SLIDERS, render: renderBellow, recipe: bellowRecipe };

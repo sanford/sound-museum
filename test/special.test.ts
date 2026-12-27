@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { renderSlot, slotSeconds } from '../src/engines/slot.ts';
 import { joust } from '../src/exhibits/joust.ts';
 import { robotron } from '../src/exhibits/robotron.ts';
+import { sinistar } from '../src/exhibits/sinistar.ts';
 import { stargate } from '../src/exhibits/stargate.ts';
 
 const golden = JSON.parse(readFileSync(new URL('./stargate-special-golden.json', import.meta.url), 'utf8'));
@@ -23,12 +24,13 @@ for (const [name, command] of [['Coin', 0x19], ['Fire', 0x14], ['Thrust', 0x16],
   });
 }
 
-for (const game of [robotron, joust]) for (const [name, g] of Object.entries<{ writes: number | null; hashed: number; sha256: string }>(
+for (const game of [robotron, joust, sinistar]) for (const [name, g] of Object.entries<{ writes: number | null; hashed: number; sha256: string }>(
   JSON.parse(readFileSync(new URL(`./${game.id}-golden.json`, import.meta.url), 'utf8')),
 )) {
   test(`${game.title} ${name} matches the original DAC writes`, () => {
     const { engine, params } = game.sounds.find((s) => s.name === name)!;
-    const s = engine.render(params, 40 * game.clock, game.clock);
+    // Sinistar's hum never ends by itself
+    const s = engine.render(game === sinistar && name === 'Sound 05' ? { ...params, hold: 400 } : params, 40 * game.clock, game.clock);
     const h = createHash('sha256');
     for (let i = 0; i < g.hashed; i++) h.update(`${s.times[i] - s.times[0]},${s.values[i]};`);
     assert.equal(h.digest('hex'), g.sha256);
@@ -37,7 +39,7 @@ for (const game of [robotron, joust]) for (const [name, g] of Object.entries<{ w
 }
 
 test('every sound survives every slider at both ends', () => {
-  for (const { name, engine, params } of [...stargate.sounds, ...robotron.sounds, ...joust.sounds]) {
+  for (const { name, engine, params } of [...stargate.sounds, ...robotron.sounds, ...joust.sounds, ...sinistar.sounds]) {
     for (const s of engine.sliders) for (const v of [s.min, s.max]) {
       const out = engine.render({ ...params, [s.key]: v }, 2 * stargate.clock, stargate.clock);
       assert.ok(out.length <= 2.5 * stargate.clock, `${name}: ${s.key}=${v} ran too long`);
@@ -54,7 +56,7 @@ test('the Warp restarts 128 times and lasts 160 video frames', () => {
 });
 
 test('time slots stop every sound on time', () => {
-  for (const { name, engine, params, slot } of [...stargate.sounds, ...robotron.sounds, ...joust.sounds]) {
+  for (const { name, engine, params, slot } of [...stargate.sounds, ...robotron.sounds, ...joust.sounds, ...sinistar.sounds]) {
     if (!slot) continue;
     const s = renderSlot(engine, params, slot, stargate.clock);
     assert.ok(Math.abs(s.length / stargate.clock - slotSeconds(slot)) < 1e-9, name);

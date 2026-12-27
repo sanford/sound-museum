@@ -87,9 +87,10 @@ function swing(first, second) {
 export function wavetableRecipe(p: GWaveParams): Recipe {
   const shifts = p.sweepStep !== 0 && p.sweepCount !== 1;
   const single = p.pattern.length === 1 && !shifts;
+  const halve = p.half ? ', halve: true' : '';
   const pass = `${single
-    ? '  samples(wave, { delay, cycles })'
-    : '  for (const delay of delays) samples(wave, { delay, cycles })'}
+    ? `  samples(wave, { delay, cycles${halve} })`
+    : `  for (const delay of delays) samples(wave, { delay, cycles${halve} })`}
 
   // Lose some sixteenths of the original. Below zero, it wraps around to 255.
   // The sound waits while the CPU works this out.

@@ -328,9 +328,16 @@ for (const [name, sounds] of game.groups) {
   }
   $('sounds').append(group);
 }
+const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
 for (const text of game.notes.text) {
   const p = document.createElement('p');
   p.textContent = text;
+  $('notes-text').append(p);
+}
+if (game.notes.more) {
+  const [before, name, page] = game.notes.more;
+  const p = document.createElement('p');
+  p.append(before, ' ', link(name, import.meta.env.BASE_URL + page), '.');
   $('notes-text').append(p);
 }
 for (const [name, value] of game.notes.specs) {
@@ -345,7 +352,6 @@ for (const text of game.makers.text) {
   p.textContent = text;
   $('makers-text').append(p);
 }
-const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
 const sources = document.createElement('p');
 sources.append('Sources: ', ...game.makers.sources.flatMap(([name, href], i) => [i ? ', ' : '', link(name, href)]), '.');
 $('makers-text').append(sources);

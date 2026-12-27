@@ -21,12 +21,13 @@ export type PitchStep =
 
 /**
  * One instruction for the wave: set a single function's strength, keep adding a list of changes, move the
- * whole wave up or down, wait for some cycles, or repeat. A mix can list functions that it leaves alone,
+ * whole wave up or down, wait for some cycles, or repeat a few times or forever. A mix can list functions that it leaves alone,
  * which costs a little time.
  */
 export type ShapeStep =
   | { do: 'strength'; of: number; to: number } | { do: 'mix'; changes: number[]; passes: number; listed?: number[] }
-  | { do: 'lift'; to: number } | { do: 'rest'; cycles: number } | { do: 'repeat'; times: number; steps: ShapeStep[] };
+  | { do: 'lift'; to: number } | { do: 'rest'; cycles: number } | { do: 'repeat'; times: number; steps: ShapeStep[] }
+  | { do: 'forever'; steps: ShapeStep[] };
 
 /** The two programs, written as lists. The recipe language has the same words. */
 export const steps = {
@@ -41,6 +42,7 @@ export const steps = {
   lift: (to: number): ShapeStep => ({ do: 'lift', to }),
   rest: (cycles: number): ShapeStep => ({ do: 'rest', cycles }),
   repeat: (times: number, list: ShapeStep[]): ShapeStep => ({ do: 'repeat', times, steps: list }),
+  forever: (list: ShapeStep[]): ShapeStep => ({ do: 'forever', steps: list }),
 };
 
 export interface WalshProgram {
@@ -123,6 +125,7 @@ function* runShape(wave: number[], list: ShapeStep[], again: boolean, clock: { c
         for (let i = 0; i < s.times; i++) { yield* run(s.steps); yield* idle(4); }
         continue;
       }
+      if (s.do === 'forever') for (;;) { yield* run(s.steps); yield* idle(3); }
       if (s.do === 'rest') {
         yield;
         for (const until = clock.cycles + s.cycles; clock.cycles < until;) yield;
@@ -339,5 +342,42 @@ export function renderFanfare(p: FanfareParams, maxCycles: number): DacStream {
     functions: FANFARE_SHAPES,
     pitch: [loop(first, waver), loop(p.wavers - first, waver)],
     shape: [lift(0), strength(2, 5), rest(5), lift(128), strength(2, p.strength), repeat(some, churn), ...(p.rounds > some ? [repeat(p.rounds - some, churn)] : [])],
+  }, maxCycles);
+}
+
+// ---- bellow: a rough scream that dives up and back
+
+export interface BellowParams {
+  delay: number;
+  /** How fast the pitch climbs, then falls, in 1/256ths of a count per cycle of the wave. */
+  slide: number;
+  /** Cycles spent going each way. */
+  width: number;
+  /** How far the whole wave heaves up and down on each pass. */
+  heave: number;
+  passes: number;
+  /** How much of the fourth function, which adds a buzz. */
+  buzz: number;
+}
+
+export const BELLOW_SLIDERS: SliderDef<BellowParams>[] = [
+  { key: 'delay', label: 'Starting delay', hint: 'Longer delays sound lower', min: 25, max: 250 },
+  { key: 'slide', label: 'Slide', hint: 'How fast the pitch climbs and falls', min: 0, max: 1024 },
+  { key: 'width', label: 'Slide length', hint: 'Cycles of the wave spent going each way', min: 1, max: 60 },
+  { key: 'heave', label: 'Heave', hint: 'How far the whole wave moves up and down on each pass', min: 0, max: 32 },
+  { key: 'passes', label: 'Passes', hint: 'How many times it moves before turning back', min: 1, max: 16 },
+  { key: 'buzz', label: 'Buzz', hint: 'How much of the fourth function to add', min: 0, max: 127 },
+];
+
+export function renderBellow(p: BellowParams, maxCycles: number): DacStream {
+  const { slide, stay, strength, lift, mix, forever } = steps;
+  return render({
+    delay: p.delay,
+    functions: FANFARE_SHAPES,
+    pitch: [slide(-p.slide), stay(p.width - 1), slide(p.slide), stay(p.width - 1)],
+    shape: [
+      lift(128), strength(0, 136), strength(2, 16), strength(1, 8), strength(3, p.buzz), strength(4, 32), strength(4, 5),
+      forever([mix([-p.heave], p.passes), mix([p.heave], p.passes)]),
+    ],
   }, maxCycles);
 }

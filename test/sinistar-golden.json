@@ -1,0 +1,107 @@
+{
+ "Player start": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "f150db13b6715e86c390d7d17269341ad3d7b73f404aebaf92dc2151eb6e45ac"
+ },
+ "Message": {
+  "writes": null,
+  "hashed": 7946,
+  "sha256": "11d94511994ff27bfb2a101ab3295114ea8849ec12167186f55fb1fb54b26066"
+ },
+ "Extra ship": {
+  "writes": null,
+  "hashed": 5682,
+  "sha256": "f3055eaaf175c9c5d92e76eeaef1714e09295a41d8321f4f7e448826890ce685"
+ },
+ "Game over": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "38c74650be63711aa02f060914e0101e0f687bcd0ca24752af847b0f4225620d"
+ },
+ "Fire": {
+  "writes": null,
+  "hashed": 1152,
+  "sha256": "8d0c2476c06001e02e2bf33ac0dade2490f190b73c1eddcd620750b880f8b045"
+ },
+ "Sinibomb launched": {
+  "writes": null,
+  "hashed": 4480,
+  "sha256": "0a470d31c9516ac39953755de364d316d27aff1dd6d4f1deef10c48ff0cca55d"
+ },
+ "Explosion": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "298a1fec422cc87cffe6bb2b9c4daf22d0695c34efe976867db4ae2a0d6c7942"
+ },
+ "Bounce": {
+  "writes": null,
+  "hashed": 224,
+  "sha256": "da42220766ab1fc047eaab1e45246f7f8da905119a97d9b67f46721df320fed2"
+ },
+ "Crystal flashes": {
+  "writes": null,
+  "hashed": 1470,
+  "sha256": "c487ed870139ceeaf58736920640bd57d5f5872ca1c64505bad8c05042f4a7a1"
+ },
+ "Crystal picked up": {
+  "writes": null,
+  "hashed": 1280,
+  "sha256": "0e59ed3fd890977002a1538d99a0694e69f277b0d7ef68903a1f0db4366e0934"
+ },
+ "Bomb bay full": {
+  "writes": null,
+  "hashed": 3840,
+  "sha256": "140e1b613dcafc2e27533e08ec15aceca072d74615693e509aa40b8c18f98ac6"
+ },
+ "Worker grabs crystal": {
+  "writes": null,
+  "hashed": 1056,
+  "sha256": "937114c976a8232bbc24d245a3eb91ec29836675295051aba1adb0e03344ca1e"
+ },
+ "Sinistar grows": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "38c74650be63711aa02f060914e0101e0f687bcd0ca24752af847b0f4225620d"
+ },
+ "Warrior fire": {
+  "writes": null,
+  "hashed": 2048,
+  "sha256": "4388473799f3b5fe6dbf00a8eb47bd804f7a4ddc9ec7e9481f0825314cf5bfbc"
+ },
+ "Stand-in roar": {
+  "writes": null,
+  "hashed": 690,
+  "sha256": "efcb8e97eca19fbda5b9f3ee68b490f9f7c44d78bc27d4e1f0a6741bcfd7ed0c"
+ },
+ "Stand-in speech": {
+  "writes": null,
+  "hashed": 5824,
+  "sha256": "f17a13b1541d53745c14b71c7c0dd3ee50349ee5b7255c3ee4d20ca8378c4c9a"
+ },
+ "Sound 05": {
+  "writes": null,
+  "hashed": 1675,
+  "sha256": "7b60e29e52b9d4746ce3ff6bc6027cbc167a28104f05574d60c694d939f24857"
+ },
+ "Sound 09": {
+  "writes": null,
+  "hashed": 780,
+  "sha256": "29790fe3878e3cecf1d86e7b3bb772185780f45e2e225f01f1c7dd50a06a7e3b"
+ },
+ "Sound 0A": {
+  "writes": null,
+  "hashed": 325,
+  "sha256": "76b9555d9f674ae4fd8530358a8c87ed0238cf15927d0aa56f08300441731da5"
+ },
+ "Sound 16": {
+  "writes": null,
+  "hashed": 1080,
+  "sha256": "585b18132c44e22d31523b1facb759e1e30594c95d51b21b6054b6ec80f4d511"
+ },
+ "Sound 1A": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "b46064abff01cc15c5f9ebf32fa61d92bcd4330886fffa8ec44fe3838e7fdfee"
+ }
+}

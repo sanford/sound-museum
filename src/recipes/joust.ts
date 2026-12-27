@@ -8,11 +8,13 @@ const ABOUT_WALSH = `// The wave is a sum of eight Walsh functions: patterns of 
 // together to make any shape, as sine waves do. Two jobs run at the same time.
 // One bends the pitch, and the other reshapes the wave between samples.`;
 
-/** The whole of Tim Murphy's sound machine. The recipe adds `bend` and `shape`, then calls `play`. */
-const MACHINE = `// The eight Walsh functions, each 16 samples long, from the brightest to the deepest
+/**
+ * The whole of Tim Murphy's sound machine. The recipe adds a pitch and a shape, then calls `play`.
+ * With `counting`, it also keeps count of the cycles and lets a shape step finish a little early.
+ */
+export const machine = (about: string, patterns: string[], counting = false) => `${about}
 const patterns = [
-  '+-+-+-+-+-+-+-+-', '-+-+-+-++-+-+-+-', '+-+--+-++-+--+-+', '-++-+--++--+-++-',
-  '+--++--++--++--+', '--++--++++--++--', '++----++++----++', '++++--------++++',
+${[0, 4].map((n) => `  ${patterns.slice(n, n + 4).map((x) => `'${x}'`).join(', ')},`).join('\n')}
 ]
 const amount = [0, 0, 0, 0, 0, 0, 0, 0] // how much of each function is in the wave
 const wave = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] // their sum, which is what you hear
@@ -48,7 +50,7 @@ const add = function* (f, n) {
 }
 
 // ---- The player. The pitch and the shape take their turns inside the wait between samples.
-// These are the counts each kind of pitch step uses up, for the first few samples of its cycle.
+${counting ? 'let cycles = 0 // cycles of the wave so far\nlet quick = 0 // ticks saved by a step that finishes early\n' : ''}// These are the counts each kind of pitch step uses up, for the first few samples of its cycle.
 const busy = {
   opening: [3], stay: [9, 8], startStay: [9, 6, 9], bend: [9, 6, 13, 10], slide: [9, 6, 13, 12],
   loop: [9, 6, 13, 12, 10], jump: [9, 6, 13, 10], again: [9, 6, 7, 9, 10], leave: [9, 6, 7, 10],
@@ -56,7 +58,7 @@ const busy = {
 function play(pitch, shape) {
   let place = 0
   let count = 0
-  let early = 0 // time owed to the next wait
+${counting ? '  cycles = 0\n' : ''}  let early = 0 // time owed to the next wait
   let extra = 0
   let extraStep = 0
   function sample(used) {
@@ -64,8 +66,8 @@ function play(pitch, shape) {
     for (; spare > 20; spare -= 13) shape.next()
     extra += extraStep
     const left = spare - 9
-    wait(6 * (count - left + max(1, left + floor(extra / 256))) + early)
-    early = 0
+    wait(6 * (count - left + max(1, left + floor(extra / 256))) + early${counting ? ' - quick' : ''})
+    early = 0${counting ? '\n    quick = 0' : ''}
     extra = wrap(extra)
     place = (place + 1) % 16
     put(wave[place])
@@ -77,7 +79,7 @@ function play(pitch, shape) {
         early = step === 'slide' ? -1 : step === 'loop' ? 4 : 0
       }
       sample(busy[step][i] ?? 2)
-    }
+${counting ? '      if (i === 0) cycles++\n' : ''}    }
   }
   count = max(25, floor(delay))
   cycle('opening')
@@ -92,6 +94,11 @@ function play(pitch, shape) {
   sample(6)
 }
 `;
+
+const MACHINE = machine('// The eight Walsh functions, each 16 samples long, from the brightest to the deepest', [
+  '+-+-+-+-+-+-+-+-', '-+-+-+-++-+-+-+-', '+-+--+-++-+--+-+', '-++-+--++--+-++-',
+  '+--++--++--++--+', '--++--++++--++--', '++----++++----++', '++++--------++++',
+]);
 
 export function screechRecipe(p: ScreechParams): Recipe {
   return original(`${ABOUT_WALSH}

@@ -31,7 +31,7 @@ const byte = (v: number) => ((v % 256) + 256) % 256;
 
 /** One line on each word, shown beside the editor. */
 export const WORDS: [example: string, meaning: string][] = [
-  ['samples(table, { delay, cycles })', 'Step through a list of numbers from 0 to 255, waiting `delay` between them.'],
+  ['samples(table, { delay, cycles })', 'Step through a list of numbers from 0 to 255, waiting `delay` between them. Add `halve: true` to halve each number on its way out, as Sinistar does.'],
   ['samples(table, { speed, cycles })', 'Send samples at a fixed rate and move through the list faster or slower. 256 moves one place per sample.'],
   ['tone(shape, { hz, cycles })', 'Generate a wave from a formula. Each tone carries on exactly where the last one ended.'],
   ['tone(shape, { delay, size, cycles })', 'The same, at the pitch `samples` would give a list of that size.'],
@@ -86,7 +86,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
   };
 
   const words = {
-    samples(table: number[], options: { delay?: number; speed?: number; cycles?: number } = {}) {
+    samples(table: number[], options: { delay?: number; speed?: number; cycles?: number; halve?: boolean } = {}) {
       checkTable(table, 'samples');
       const cycles = number(options.cycles ?? 1, 'cycles', 1, 65536);
       if (starts('samples')) dac.t += ready ? 16 : dac.times.length ? 9 : 27;
@@ -109,9 +109,9 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
       for (let c = 0; c < cycles; c++) {
         if (c) dac.t += 43;
         for (const v of table) {
-          dac.t += 13 + wait;
+          dac.t += 13 + wait + (options.halve ? 2 : 0);
           checkTime();
-          dac.write(byte(v));
+          dac.write(options.halve ? byte(v) >> 1 : byte(v));
           dac.t += 12;
         }
         dac.t += 6;
@@ -238,7 +238,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
     seed(n: number) { random = new ShiftRegister(number(n, 'seed', 1, 65535)); },
     random: () => { let v = 0; for (let i = 0; i < 16; i++) v = v * 2 + random.next(); return v / 65536; },
 
-    sin: Math.sin, cos: Math.cos, abs: Math.abs, floor: Math.floor, round: Math.round, min: Math.min, max: Math.max, PI: Math.PI,
+    sin: Math.sin, cos: Math.cos, abs: Math.abs, floor: Math.floor, ceil: Math.ceil, round: Math.round, min: Math.min, max: Math.max, PI: Math.PI,
   };
 
   let truncated = false;

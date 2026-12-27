@@ -69,8 +69,10 @@
         <p>Harris put the whole thing on one chip. Its 1977 data sheet describes the HC-55516 as able to turn a voice into bits or bits into a voice, depending on the level of a single pin. A game only needs the second half: the recording is made once, and the bits go into ROM.</p>
         <p>Williams first gave a machine a voice with Gorgar, a pinball game from December 1979 that is widely called the first to talk. It knew seven words, and used a Motorola chip that works the same way. Sinistar followed with the Harris chip. The Chicago radio announcer John Doremus is credited as the voice of both, though not of Sinistar’s roar.</p>
         <p>In Sinistar the speech parts sit on a board of their own, which plugs into the usual Williams sound board. The sound board’s processor does all the work. It reads a byte from the speech ROMs, puts one bit on a data line, then raises a clock line to tell the chip to take it. Then it does the same for the next bit, about 15,500 times a second. It can do nothing else while the voice is speaking.</p>
-        <p>The sound program also checks whether the speech ROMs are there. If they are missing, it plays an ordinary sound effect instead of each line.</p>
+        <p>The sound program also checks whether the speech ROMs are there. If they are missing, it plays an ordinary sound effect instead of each line. <a href="../sinistar/#stand-in-roar">Hear the stand-ins</a>.</p>
       </div>
+      <div>
+        <img class="part" src="/speech/chip.svg" width="256" height="180" alt="Drawing of the chip, a black package with seven metal legs along each side">
       <dl class="specs">
         <dt>Chip</dt><dd>Harris HC-55516</dd>
         <dt>Method</dt><dd>Continuously variable slope delta modulation (CVSD)</dd>
@@ -80,6 +82,7 @@
         <dt>Board</dt><dd>Williams C-8228 speech board</dd>
         <dt>Sources</dt><dd><a href="https://archive.org/details/Harris-HC-55516and55532All-DigitalCVSDModulatorOCR">Harris data sheet</a>, <a href="https://en.wikipedia.org/wiki/Continuously_variable_slope_delta_modulation">history of the method</a>, <a href="https://en.wikipedia.org/wiki/Gorgar">Gorgar</a>, <a href="https://mayapinball.com/blog/gorgar-speaks/">Gorgar’s speech</a>, <a href="https://en.wikipedia.org/wiki/John_Doremus">John Doremus</a>, <a href="https://www.robotron-2084.co.uk/williams/hardware?page=2">Williams boards</a>, <a href="https://github.com/mamedev/mame/blob/master/src/devices/sound/hc55516.cpp">MAME’s study of the chip</a></dd>
       </dl>
+      </div>
       <ol class="wiring" aria-label="How Sinistar’s speech is wired">
         <li><b>Speech ROMs</b><span>The voice, eight bits to a byte</span></li>
         <li data-by="8 bits"><b>6808 processor</b><span>Splits each byte into bits</span></li>

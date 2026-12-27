@@ -52,3 +52,4 @@ dl { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:8px 20
 .wiring li + li::after { content:attr(data-by); position:absolute; right:100%; bottom:calc(50% + 12px); width:44px; text-align:center; font-size:11px; line-height:1.1; color:var(--dim); }
 @media (max-width:900px) { .wiring { grid-template-columns:minmax(0,1fr); gap:32px; } .wiring li + li::before { content:"\2193"; right:auto; left:12px; top:-16px; width:auto; }
   .wiring li + li::after { right:auto; left:40px; bottom:calc(100% + 9px); width:auto; } }
+.speech .part { display:block; border-radius:6px; margin-bottom:20px; }

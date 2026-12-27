@@ -35,12 +35,12 @@ export interface Exhibit {
   groups: [name: string, sounds: string[]][];
   sounds: Sound[];
   /** About the hardware and how the sounds were made. */
-  notes: { text: string[]; specs: [name: string, value: string][] };
+  notes: { text: string[]; more?: [before: string, name: string, link: string]; specs: [name: string, value: string][] };
   /** Who made the sounds, and how we know. */
   makers: { text: string[]; people: [name: string, work: string, link?: string][]; sources: [name: string, link: string][] };
 }
 
-/** Williams used the same sound board in Defender, Stargate, Robotron and Joust. */
+/** Williams used the same sound board in Defender, Stargate, Robotron, Joust and Sinistar. */
 export const WILLIAMS_BOARD: [name: string, value: string][] = [
   ['Sound CPU', 'Motorola 6808, an 8-bit chip running at 0.895 MHz (a 3.58 MHz crystal divided by 4)'],
   ['Sound output', 'MC1408 8-bit DAC, which turns a number from 0 to 255 into a voltage. One channel, mono'],
