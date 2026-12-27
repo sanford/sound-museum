@@ -33,10 +33,10 @@ export class SpeechChip {
 export const VOLUME = 0.35;
 
 /** Turn sound (-1 to 1, one number per bit) into bits, by always nudging the chip towards it. */
-export function encode(sound: ArrayLike<number>): Uint8Array<ArrayBuffer> {
+export function encode(sound: ArrayLike<number>, volume = VOLUME): Uint8Array<ArrayBuffer> {
   const chip = new SpeechChip();
   return Uint8Array.from({ length: sound.length }, (_, i) => {
-    const bit = chip.level > sound[i] * 384 * VOLUME ? 1 : 0;
+    const bit = chip.level > sound[i] * 384 * volume ? 1 : 0;
     chip.step(bit);
     return bit;
   });

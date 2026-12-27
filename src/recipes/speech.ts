@@ -1,3 +1,5 @@
+import { slider, type Recipe } from './templates.ts';
+
 /** What the speech chip does, in the recipe language. `bits` holds the recording. */
 export const SPEECH_RECIPE = `let level = 0     // the output, from -512 to 511
 let loudness = 63 // how strong the nudges are, from 0 to 4032
@@ -28,3 +30,8 @@ for (let i = 0; i < bits.length; i++) {
   analog(128 + level / 4, i % 8 === 7 ? 70 : 56)
 }
 `;
+
+/** The same recipe with a slider for the speed. */
+export const speechRecipe = (ticks: number): Recipe['code'] => `// \`bits\` holds the recording, one 0 or 1 after another. This is all the chip does with them.
+const ticks = ${slider('Ticks between bits', ticks, 28, 112)}
+${SPEECH_RECIPE.replace('i % 8 === 7 ? 70 : 56', 'i % 8 === 7 ? ticks + 14 : ticks')}`;

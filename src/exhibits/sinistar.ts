@@ -1,6 +1,8 @@
 import { chain, type Step } from '../engines/chain.ts';
 import { POWER_ON_SEED } from '../engines/dac.ts';
 import { bellow, crackling, drone, fanfare, organ, rumble, wavetable } from '../engines/index.ts';
+import { voice, VOICE } from '../engines/voice.ts';
+import { LINES } from '../lib/recording.ts';
 import type { Engine } from '../engines/types.ts';
 import { SINISTAR_BELLOW, SINISTAR_DRONE, SINISTAR_FANFARE, SINISTAR_GWAVE, SINISTAR_ORGAN, SINISTAR_RUMBLE, SINISTAR_STATIC } from './sinistar-data.ts';
 import { stargate } from './stargate.ts';
@@ -14,6 +16,15 @@ function sound<P extends object>(name: string, note: string, engine: Engine<P>, 
 
 const step = <P extends object>(label: string, engine: Engine<P>, params: P): Step => ({ label, engine: engine as unknown as Engine<never>, params });
 
+/** A spoken line, in our own actor's voice. */
+function spoken(name: string, note: string): Sound {
+  const [, file] = LINES.find(([text]) => text === name)!;
+  return { ...sound(name, note, voice(file), VOICE), slug: file, picture: `sinistar/${file}.png`, icon: `sinistar/icon-${file}.png`, recreated: true,
+    links: ['* Recreated by our own actor to avoid any copyright issues. ', ['Hear the originals on YouTube', 'https://www.youtube.com/watch?v=S-XEINagmaU'], '.'] };
+}
+
+const MISSING = 'The program looks for the speech board before every line. If the board is missing, it covers for it.';
+
 const UNUSED = 'This sound is on Sinistar’s board, but we have not found anything in the game that plays it.';
 
 export const sinistar: Exhibit = {
@@ -24,11 +35,12 @@ export const sinistar: Exhibit = {
   year: 1982,
   clock: stargate.clock,
   groups: [
+    ['Sinistar’s voice', LINES.map(([text]) => text)],
+    ['Without the speech board', ['Stand-in roar', 'Stand-in speech']],
     ['Game', ['Player start', 'Message', 'Extra ship', 'Game over']],
     ['Your ship', ['Fire', 'Sinibomb launched', 'Explosion', 'Bounce', 'Player death']],
     ['Crystals', ['Crystal flashes', 'Crystal picked up', 'Bomb bay full']],
     ['Workers and Warriors', ['Worker grabs crystal', 'Sinistar grows', 'Warrior fire']],
-    ['Without the speech board', ['Stand-in roar', 'Stand-in speech']],
     ['Unassigned', ['05', '09', '0A', '16', '1A'].map((c) => `Sound ${c}`)],
   ],
   notes: {
@@ -39,7 +51,7 @@ export const sinistar: Exhibit = {
       'Most cabinets have one sound board. The rare sit-down cockpit has a second one behind you, with a slightly different program. A reconstruction of it shows that it waits about a twenty-fifth of a second before each wavetable sound, so the sound seems to pass from front to back. It leaves out the extra ship tune.',
       'The board can play one sound at a time, so each new command cuts off the last. The game also gives every sound a priority and a length, and silences it when the time is up. That matters here: left alone, the tune that starts your turn would go on for minutes.',
     ],
-    more: ['Sinistar’s voice has its own exhibit.', 'Record yourself and hear it through the speech chip', 'speech/'],
+    more: ['The speech chip has its own exhibit.', 'Record yourself and hear it through the chip', 'speech/'],
     specs: [
       ...WILLIAMS_BOARD.map(([name, value]): [string, string] => [name,
         name === 'Sound ROM' ? '4 KB for the sound effects, plus 16 KB of speech' : name === 'Screen' ? '240 by 292 pixels, a wide screen turned on its side, 60.1 frames a second' : value]),
@@ -75,6 +87,13 @@ export const sinistar: Exhibit = {
     ],
   },
   sounds: [
+    spoken('Beware! I live!', 'Sinistar has all its pieces. This is the only line that can reach you from far away, and you hear it again at the start of a turn if Sinistar is already alive.'),
+    spoken('I hunger!', 'Sinistar is close. It is also what you hear when you put in a coin, before you have any idea what it means.'),
+    spoken('Run, coward!', 'One of Sinistar’s taunts. It only talks to you once it is alive and near.'),
+    spoken('Beware, coward!', 'Another taunt. The game never lets one line interrupt another. Only a roar can do that.'),
+    spoken('I am Sinistar!', 'Sinistar introduces itself. Its mouth moves along with every line.'),
+    spoken('Run! Run! Run!', 'Good advice.'),
+
     { ...sound('Player start', 'The start of your turn, while the screen counts your Sinibombs. Four notes repeat at a low, lumpy buzz. It would sink lower and lower for minutes, but the game stops it after three seconds.', wavetable, SINISTAR_GWAVE[0x1b], 188), seconds: 12 },
     sound('Message', 'A message appearing beside the scanner. Three organ notes, each made of two square waves an octave apart.', organ, SINISTAR_ORGAN, 48),
     sound('Extra ship', 'Earning another ship, first at 30,000 points. One wavering note whose tone keeps changing. The game plays about a second of it.', fanfare, SINISTAR_FANFARE, 64),
@@ -95,8 +114,8 @@ export const sinistar: Exhibit = {
     sound('Sinistar grows', 'A Worker delivering a crystal, which adds a piece to Sinistar. You hear only the first clang, about a seventh of a second.', wavetable, SINISTAR_GWAVE[0x19], 9),
     sound('Warrior fire', 'A Warrior shooting at you. The same idea as your own gun, with four pitches in place of three and a square wave in place of a rough one.', wavetable, SINISTAR_GWAVE[0x12]),
 
-    sound('Stand-in roar', 'What you hear in place of Sinistar’s roar if the speech board is missing. A rough wave climbs in pitch and falls back while it heaves up and down.', bellow, SINISTAR_BELLOW),
-    sound('Stand-in speech', 'What you hear in place of “Beware, I live” and Sinistar’s other lines if the speech board is missing. High notes that fall and low notes that rise meet in the middle, seven times over.', wavetable, SINISTAR_GWAVE[0x1d]),
+    sound('Stand-in roar', `${MISSING} In place of the roar you get this scream, made from pure math: a rough wave climbs in pitch and falls back while it heaves up and down.`, bellow, SINISTAR_BELLOW),
+    sound('Stand-in speech', `${MISSING} In place of the words you get high notes that fall and low notes that rise, meeting in the middle, seven times over.`, wavetable, SINISTAR_GWAVE[0x1d]),
 
     sound('Sound 05', `${UNUSED} A hum that breathes in and out forever. We play it at its lowest pitch, because on the board its pitch depends on what the last sound left behind.`, drone, SINISTAR_DRONE),
     sound('Sound 09', `${UNUSED} Twelve bursts of crackling noise at different volumes.`, crackling, SINISTAR_STATIC[0x09]),

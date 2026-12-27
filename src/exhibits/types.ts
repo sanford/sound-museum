@@ -12,6 +12,10 @@ export interface Sound {
   note: string;
   picture?: string;
   icon?: string;
+  /** Links to show with the note: some text, then a link, and so on. */
+  links?: (string | [name: string, href: string])[];
+  /** Marked with a star, because it is a new recording and not the game's own. */
+  recreated?: boolean;
   params: Params;
   engine: Engine<Params>;
   slot?: Slot;

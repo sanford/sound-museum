@@ -29,4 +29,14 @@ export interface Engine<P> {
   render(params: P, maxCycles: number, clock: number, level?: number): DacStream;
   /** The same sound as an editable recipe, written from these settings. */
   recipe(params: P): Recipe;
+  /** For a sound that starts from a recording, which has to be fetched first. */
+  recording?: {
+    load(): Promise<void>;
+    /** Use this sound in place of the file. */
+    use(sound: ArrayLike<number>): void;
+    /** The recording on its way to the chip. */
+    stages(params: P, clock: number): { before: Float32Array; even: Float32Array };
+    /** What the chip is sent, for the recipe to decode. */
+    bits(params: P, clock: number): Uint8Array;
+  };
 }

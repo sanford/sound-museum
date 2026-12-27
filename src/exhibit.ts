@@ -35,7 +35,13 @@ let ready: Promise<boolean> = Promise.resolve(true);
 const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) ?? [];
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
 let context: AudioContext | undefined;
-let playing: { node: AudioBufferSourceNode; started: number } | undefined;
+let playing: { node: AudioBufferSourceNode; started: number; stage: Stage; length: number } | undefined;
+
+/** A voice passes through three stages. The last is the finished sound, which every other kind of sound has too. */
+const STAGES = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
+type Stage = keyof typeof STAGES;
+const stageIds = Object.keys(STAGES) as Stage[];
+const early: Record<'before' | 'even', Float32Array<ArrayBuffer>> = { before: new Float32Array(0), even: new Float32Array(0) };
 
 // ---- playback
 
@@ -43,17 +49,21 @@ function stop() {
   if (!playing) return;
   playing.node.onended = null;
   playing.node.stop();
+  const { stage } = playing;
   playing = undefined;
   $('play').textContent = 'Play';
+  $(`play-${stage}`).textContent = STAGES[stage];
   drawScope();
 }
 
-function play() {
+function play(stage: Stage = 'after') {
   stop();
+  const heard = stage === 'after' ? audio : early[stage];
+  if (!heard.length) return;
   context ??= new AudioContext();
   void context.resume();
-  const buffer = context.createBuffer(1, audio.length, RATE);
-  buffer.copyToChannel(audio, 0);
+  const buffer = context.createBuffer(1, heard.length, RATE);
+  buffer.copyToChannel(heard, 0);
   const node = context.createBufferSource();
   const gain = context.createGain();
   gain.gain.value = 0.4;
@@ -61,8 +71,9 @@ function play() {
   node.connect(gain).connect(context.destination);
   node.onended = stop;
   node.start();
-  playing = { node, started: context.currentTime };
-  $('play').textContent = 'Stop';
+  playing = { node, started: context.currentTime, stage, length: heard.length };
+  if (stage === 'after') $('play').textContent = 'Stop';
+  $(`play-${stage}`).textContent = 'Stop';
   requestAnimationFrame(tick);
 }
 
@@ -75,10 +86,19 @@ function tick() {
 // ---- drawing
 
 let peaks: Peaks = [];
-const measure = () => { peaks = measurePeaks(audio, canvas('scope').clientWidth); };
+let stagePeaks: Record<Stage, Peaks> = { before: [], even: [], after: [] };
+function measure() {
+  peaks = measurePeaks(audio, canvas('scope').clientWidth);
+  if (!$('chain').hidden && !tab) {
+    const wave = (stage: Stage) => measurePeaks(stage === 'after' ? audio : early[stage], canvas(stage).clientWidth);
+    stagePeaks = { before: wave('before'), even: wave('even'), after: wave('after') };
+  }
+}
 
 function drawScope() {
-  drawPeaks(canvas('scope'), peaks, playing && context ? ((context.currentTime - playing.started) * RATE) / audio.length : -1);
+  const at = (stage: Stage) => (playing?.stage === stage && context ? ((context.currentTime - playing.started) * RATE) / playing.length : -1);
+  drawPeaks(canvas('scope'), peaks, at('after'));
+  if (!$('chain').hidden && !tab) for (const stage of stageIds) drawPeaks(canvas(stage), stagePeaks[stage], at(stage));
 }
 
 function drawBars(id: string, values: number[], fromMiddle: boolean) {
@@ -136,8 +156,30 @@ function show(stream: DacStream, original: boolean) {
   $<HTMLButtonElement>('reset').disabled = original;
 }
 
+const loaded = new Set<Sound>();
+/** Fetch a sound's recording, then show it if it is still the one chosen. */
+async function load(wanted: Sound): Promise<boolean> {
+  stop();
+  audio = new Float32Array(0);
+  early.before = early.even = audio;
+  measure();
+  drawScope();
+  $('status').textContent = 'Loading the recording';
+  try {
+    await wanted.engine.recording!.load();
+  } catch {
+    if (wanted === sound) $('status').textContent = 'The recording did not load. Try again?';
+    return false;
+  }
+  loaded.add(wanted);
+  if (wanted !== sound) return false;
+  update();
+  return ready;
+}
+
 /** Re-render the sound and refresh the page to match the current settings. */
 function update() {
+  if (sound.engine.recording && !loaded.has(sound)) { ready = load(sound); return; }
   if (tab) ready = updateRecipe();
   else { updateControls(); ready = Promise.resolve(true); }
 }
@@ -147,7 +189,7 @@ const originalCode = () => sound.recipes(sound.params)[tab - 1].code;
 async function updateRecipe(): Promise<boolean> {
   const current = code;
   const slot = slotted() ? sound.slot! : undefined;
-  const reply = await run({ code, clock: game.clock, maxCycles: slot ? slotCycles(slot, game.clock) : longest() * game.clock });
+  const reply = await run({ code, clock: game.clock, maxCycles: slot ? slotCycles(slot, game.clock) : longest() * game.clock, bits: sound.engine.recording?.bits(params, game.clock) });
   if (!reply || code !== current || !tab) return false;
   const silent = reply.error === undefined && !reply.result.stream.times.length;
   if (reply.error !== undefined || silent) {
@@ -159,7 +201,9 @@ async function updateRecipe(): Promise<boolean> {
   $('code-error').textContent = '';
   const { stream, sliders } = reply.result;
   showRecipeSliders(sliders);
-  show(slot ? fillSlot(stream, slot, game.clock) : stream, code === originalCode());
+  // A voice's controls also change the bits that its recipe is given.
+  const sameBits = !sound.engine.recording || JSON.stringify(params) === JSON.stringify(sound.params);
+  show(slot ? fillSlot(stream, slot, game.clock) : stream, code === originalCode() && sameBits);
   return true;
 }
 
@@ -211,6 +255,8 @@ let draftsFor = '';
 function updateControls() {
   const now = JSON.stringify(params);
   if (now !== draftsFor) { drafts = new Map(); draftsFor = now; }
+  const stages = sound.engine.recording?.stages(params, game.clock);
+  if (stages) for (const stage of ['before', 'even'] as const) early[stage] = stages[stage].map((v) => v * 0.95);
   const stream = slotted()
     ? renderSlot(sound.engine, params, sound.slot!, game.clock)
     : sound.engine.render(params, longest() * game.clock, game.clock);
@@ -258,6 +304,8 @@ function buildSliders() {
   }
 }
 
+const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
+
 function select(next: Sound) {
   sound = next;
   params = structuredClone(next.params);
@@ -269,6 +317,11 @@ function select(next: Sound) {
   }));
   $('wave-editor').hidden = !params.wave;
   $('pattern-editor').hidden = !params.pattern;
+  $('chain').hidden = !next.engine.recording;
+  const learn = document.getElementById('learn') as HTMLAnchorElement | null; // only on Sinistar's page
+  if (learn) { learn.hidden = !next.recreated; learn.hash = next.slug; }
+  $('links').hidden = !next.links;
+  $('links').replaceChildren(...(next.links ?? []).map((x) => (typeof x === 'string' ? x : link(x[0], x[1].startsWith('http') ? x[1] : import.meta.env.BASE_URL + x[1]))));
   $('help').hidden = !sound.name.startsWith('Sound ');
   $<HTMLAnchorElement>('help-link').href = newIssue('correction.yml', `${game.title}: ${sound.name}`);
   $('slot-label').hidden = !sound.slot;
@@ -278,7 +331,7 @@ function select(next: Sound) {
   }
   buildSliders();
   document.title = `${next.name} - ${game.title} - Digital Sound Museum`;
-  $('sound-name').textContent = next.name;
+  $('sound-name').textContent = next.recreated ? `${next.name}*` : next.name;
   $('note').textContent = next.note;
   const picture = $<HTMLImageElement>('picture');
   picture.hidden = !next.picture;
@@ -322,13 +375,12 @@ for (const [name, sounds] of game.groups) {
     const icon = document.createElement(s.icon ? 'img' : 'span');
     icon.className = 'icon';
     if (icon instanceof HTMLImageElement) { icon.src = import.meta.env.BASE_URL + s.icon; icon.alt = ''; }
-    b.append(icon, s.name);
+    b.append(icon, s.recreated ? `${s.name}*` : s.name);
     b.onclick = async () => { history.replaceState(null, '', `#${s.slug}`); select(s); if (await ready) play(); };
     group.append(b);
   }
   $('sounds').append(group);
 }
-const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
 for (const text of game.notes.text) {
   const p = document.createElement('p');
   p.textContent = text;
@@ -399,9 +451,10 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
-const togglePlay = async () => { if (playing) stop(); else if (await ready) play(); };
-$('play').onclick = togglePlay;
-$('scope').onclick = togglePlay;
+const togglePlay = async (stage: Stage = 'after') => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
+for (const stage of stageIds) for (const id of [stage, `play-${stage}`]) $(id).onclick = () => void togglePlay(stage);
+$('play').onclick = () => void togglePlay();
+$('scope').onclick = () => void togglePlay();
 $('reset').onclick = () => {
   params = structuredClone(sound.params);
   patternText.setCustomValidity('');
@@ -413,7 +466,7 @@ $('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([encodeWav(audio, RATE)], { type: 'audio/wav' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${game.title}-${sound.name}${tab > 1 ? '-modern' : ''}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
+  a.download = `${game.title}-${sound.name}${tab > 1 ? '-modern' : ''}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replace(/[!,]/g, '').replaceAll(' ', '-');
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };

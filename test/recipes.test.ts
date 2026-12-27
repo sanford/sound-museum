@@ -5,15 +5,22 @@ import { robotron } from '../src/exhibits/robotron.ts';
 import { sinistar } from '../src/exhibits/sinistar.ts';
 import { stargate } from '../src/exhibits/stargate.ts';
 import { exhibits, wall } from '../src/exhibits/index.ts';
+import { bitsPerSecond, encode } from '../src/engines/cvsd.ts';
+import { LINES } from '../src/lib/recording.ts';
+import { SPEECH_RECIPE } from '../src/recipes/speech.ts';
+import { evenOut, resample, robotVoice } from '../src/lib/voice.ts';
 import { runRecipe } from '../src/recipes/runtime.ts';
 
 const run = (code: string, seconds = 60) => runRecipe(code, seconds * stargate.clock, stargate.clock);
+// There are no sound files here, so every spoken line is the robot voice.
+for (const { engine } of sinistar.sounds) engine.recording?.use(robotVoice(48000));
 const START = stargate.sounds[0].recipes(stargate.sounds[0].params);
 
 // The controls are checked against the original ROM's output, so matching them means matching the ROM.
 for (const { id, sounds } of [stargate, robotron, joust, sinistar]) for (const { name, engine, params, recipes } of sounds) {
   test(`the ${id} ${name} recipe plays exactly what the controls play`, () => {
-    const r = run(recipes(params)[0].code).stream;
+    const r = runRecipe(recipes(params)[0].code, 60 * stargate.clock, stargate.clock, engine.recording?.bits(params, stargate.clock)).stream;
+    assert.ok(r.values.length);
     const e = engine.render(params, 60 * stargate.clock, stargate.clock);
     const at = r.values.findIndex((v, i) => v !== e.values[i] || Math.abs(r.times[i] - r.times[0] - (e.times[i] - e.times[0])) > 0.01);
     assert.equal(at, -1, `differs at write ${at}: ${r.values[at]} at ${r.times[at] - r.times[0]}, not ${e.values[at]} at ${e.times[at] - e.times[0]}`);
@@ -60,6 +67,23 @@ test('mistakes give a readable message and a line number', () => {
 
 test('endless sounds stop at the time limit', () => {
   assert.ok(run('for (;;) tone(sine, { hz: 440 })', 1).stream.truncated);
+});
+
+test('a spoken line comes out of the game page as it does on the speech page', () => {
+  const { engine, params } = sinistar.sounds.find((s) => s.name === 'I hunger!')!;
+  const rate = bitsPerSecond(stargate.clock);
+  const bits = encode(resample(evenOut(robotVoice(48000), 48000), 48000, rate));
+  assert.deepEqual(engine.recording!.bits(params, stargate.clock), bits);
+  assert.deepEqual(engine.render(params, 60 * stargate.clock, stargate.clock).values, runRecipe(SPEECH_RECIPE, 60 * stargate.clock, stargate.clock, bits).stream.values);
+});
+
+test('every spoken line has its recording, links and a star', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const [name, file] of LINES) {
+    const s = sinistar.sounds.find((x) => x.name === name)!;
+    assert.ok(existsSync(new URL(`../public/speech/${file}.mp3`, import.meta.url)), file);
+    assert.ok(s.recreated && s.links && s.slug === file);
+  }
 });
 
 test('every sound picture exists', async () => {

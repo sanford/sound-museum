@@ -27,7 +27,7 @@
   <main>
     <nav id="sounds" aria-label="Sounds"></nav>
     <section class="exhibit" aria-labelledby="sound-name">
-      <div class="about"><h2 id="sound-name"></h2><p id="note"></p><p id="help" hidden>Do you know where the game plays it? <a id="help-link">Tell us on GitHub</a>.</p></div>
+      <div class="about"><h2 id="sound-name"></h2><p id="note"></p><p id="links" class="hint" hidden></p><p id="help" hidden>Do you know where the game plays it? <a id="help-link">Tell us on GitHub</a>.</p></div>
       <div class="screen">
         <div>
           <canvas id="scope" aria-label="Waveform of the whole sound" title="Click to play or stop"></canvas>
@@ -60,6 +60,13 @@
           <label class="row" for="pattern-text">Delays <input id="pattern-text" spellcheck="false" autocomplete="off"></label>
           <canvas id="pattern" class="draw" aria-label="Pitch pattern editor: drag to draw"></canvas>
           <p class="hint">Drag the bars, or type numbers from 0 to 255. Longer delays sound lower.</p>
+        </fieldset>
+        <fieldset id="chain" class="wide" hidden><legend>Into the chip</legend>
+          <div class="steps">
+            <div><h3>1. The source recording</h3><canvas id="before" class="wave" aria-label="Waveform of the source recording"></canvas><button id="play-before">Play the Source Recording</button></div>
+            <div><h3>2. Evened out (compressed)</h3><canvas id="even" class="wave" aria-label="Waveform after evening out the volume"></canvas><button id="play-even">Play the Evened-Out Voice</button></div>
+            <div><h3>3. What the chip says</h3><canvas id="after" class="wave" aria-label="Waveform from the chip"></canvas><button id="play-after">Play the Chip</button></div>
+          </div>
         </fieldset>
         <fieldset class="wide"><legend>Settings</legend><div id="sliders" class="sliders"></div></fieldset>
       </div>

@@ -111,7 +111,7 @@ for (const { game, shots } of exhibits) {
   const logo = a.querySelector('img')!;
   logo.src = BASE + game.logo.moving;
   logo.alt = game.title;
-  a.querySelector('p')!.textContent = `${game.credit}, ${game.year}. ${game.sounds.length} in-game sounds that show you how they were made.`;
+  a.querySelector('p')!.textContent = `${game.credit}, ${game.year}. ${game.sounds.filter((s) => !s.recreated).length} in-game sounds that show you how they were made.`;
   for (const name of shots) {
     const img = document.createElement('img');
     img.src = BASE + game.sounds.find((s) => s.name === name)!.picture;

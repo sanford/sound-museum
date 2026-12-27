@@ -2,6 +2,7 @@ import { bitsPerSecond, encode, pack } from './engines/cvsd.ts';
 import type { DacStream } from './engines/types.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
 import { drawBits, drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
+import { LINES, readRecording } from './lib/recording.ts';
 import { evenOut, prepare, resample, robotVoice } from './lib/voice.ts';
 import { run } from './recipes/client.ts';
 import { SPEECH_RECIPE } from './recipes/speech.ts';
@@ -26,11 +27,6 @@ let stream: DacStream | undefined;
 
 let context: AudioContext | undefined;
 let playing: { view: View; node: AudioBufferSourceNode; started: number } | undefined;
-/** Lines from the game, recorded for the museum. */
-const LINES: [text: string, file: string][] = [
-  ['Beware! I live!', 'beware-i-live'], ['I hunger!', 'i-hunger'], ['Run, coward!', 'run-coward'],
-  ['Beware, coward!', 'beware-coward'], ['I am Sinistar!', 'i-am-sinistar'], ['Run! Run! Run!', 'run-run-run'],
-];
 const labels = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
 
 function stop() {
@@ -124,9 +120,7 @@ async function use(sound: Audio, name: string, thenPlay = false) {
 
 async function useBlob(blob: Blob, name: string, thenPlay = true, trimmed = false) {
   try {
-    const buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
-    const mono = new Float32Array(buffer.length);
-    for (let c = 0; c < buffer.numberOfChannels; c++) buffer.getChannelData(c).forEach((v, i) => { mono[i] += v / buffer.numberOfChannels; });
+    const mono = await readRecording(blob);
     await use(trimmed ? mono : prepare(mono, RATE), name, thenPlay);
   } catch {
     $('source').textContent = 'This browser can’t read that file.';
@@ -263,4 +257,6 @@ new ResizeObserver(() => {
   for (const view of VIEWS) setAudio(view, views[view].audio);
   drawCloseUp();
 }).observe($('bits'));
-void useLine($('lines').querySelector('button')!, LINES[0][1], false);
+/** The address can name a line, as in /speech/#i-hunger. */
+const first = Math.max(0, LINES.findIndex(([, name]) => name === location.hash.slice(1)));
+void useLine($('lines').querySelectorAll('button')[first], LINES[first][1], false);
