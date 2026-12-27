@@ -57,3 +57,14 @@ test('mistakes give a readable message and a line number', () => {
 test('endless sounds stop at the time limit', () => {
   assert.ok(run('for (;;) tone(sine, { hz: 440 })', 1).stream.truncated);
 });
+
+test('every sound picture exists', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const path of [...stargate.sounds.flatMap((s) => [s.picture, s.icon].filter((x) => x !== undefined)), stargate.logo.moving, stargate.logo.still]) {
+    assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
+  }
+});
+
+test('the sound list shows every sound once', () => {
+  assert.deepEqual(stargate.groups.flatMap(([, names]) => names).sort(), stargate.sounds.map((s) => s.name).sort());
+});

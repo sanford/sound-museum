@@ -299,7 +299,13 @@ function select(next: Sound) {
   buildSliders();
   $('sound-name').textContent = next.name;
   $('note').textContent = next.note;
-  document.querySelectorAll('#sounds button').forEach((b, i) => b.setAttribute('aria-current', String(stargate.sounds[i] === next)));
+  const picture = $<HTMLImageElement>('picture');
+  picture.hidden = !next.picture;
+  if (next.picture) {
+    picture.src = import.meta.env.BASE_URL + next.picture;
+    picture.alt = `${stargate.title} screenshot: ${next.name}`;
+  }
+  document.querySelectorAll<HTMLButtonElement>('#sounds button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.sound === next.name)));
   drafts = new Map();
   view(0);
 }
@@ -320,13 +326,26 @@ function view(next: number) {
 
 // ---- build the page
 
-$('title').textContent = stargate.title;
+$<HTMLSourceElement>('logo-still').srcset = import.meta.env.BASE_URL + stargate.logo.still;
+$<HTMLImageElement>('logo').src = import.meta.env.BASE_URL + stargate.logo.moving;
+$<HTMLImageElement>('logo').alt = stargate.title;
 $('credit').textContent = stargate.credit;
-for (const s of stargate.sounds) {
-  const b = document.createElement('button');
-  b.textContent = s.name;
-  b.onclick = async () => { select(s); if (await ready) play(); };
-  $('sounds').append(b);
+for (const [name, sounds] of stargate.groups) {
+  const group = document.createElement('div');
+  const heading = document.createElement('h2');
+  heading.textContent = name;
+  group.append(heading);
+  for (const s of sounds.map((n) => stargate.sounds.find((x) => x.name === n)!)) {
+    const b = document.createElement('button');
+    b.dataset.sound = s.name;
+    const icon = document.createElement(s.icon ? 'img' : 'span');
+    icon.className = 'icon';
+    if (icon instanceof HTMLImageElement) { icon.src = import.meta.env.BASE_URL + s.icon; icon.alt = ''; }
+    b.append(icon, s.name);
+    b.onclick = async () => { select(s); if (await ready) play(); };
+    group.append(b);
+  }
+  $('sounds').append(group);
 }
 const waves = $<HTMLSelectElement>('wave-preset');
 for (const [value, name] of Object.entries(WAVE_NAMES)) waves.add(new Option(name, value));

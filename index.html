@@ -4,19 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Digital Sound Museum</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 40 40'%3E%3Cpath fill='%23000' d='M-4-4h40v40H-4z'/%3E%3Cg fill='%23ff5000'%3E%3Crect x='0' y='14' width='4' height='4'/%3E%3Crect x='4' y='6' width='4' height='4'/%3E%3Crect x='8' y='2' width='4' height='4'/%3E%3Crect x='12' y='6' width='4' height='4'/%3E%3Crect x='16' y='14' width='4' height='4'/%3E%3Crect x='20' y='22' width='4' height='4'/%3E%3Crect x='24' y='26' width='4' height='4'/%3E%3Crect x='28' y='22' width='4' height='4'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-  <header><p class="museum">Digital Sound Museum</p></header>
+  <header>
+    <p class="museum"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="0" y="14" width="4" height="4"/><rect x="4" y="6" width="4" height="4"/><rect x="8" y="2" width="4" height="4"/><rect x="12" y="6" width="4" height="4"/><rect x="16" y="14" width="4" height="4"/><rect x="20" y="22" width="4" height="4"/><rect x="24" y="26" width="4" height="4"/><rect x="28" y="22" width="4" height="4"/></svg><span>Digital<br>Sound<br>Museum</span></p>
+    <h1><picture><source id="logo-still" media="(prefers-reduced-motion: reduce)"><img id="logo" width="248" height="37" alt=""></picture></h1>
+    <p id="credit"></p>
+  </header>
   <main>
-    <div class="label"><h1 id="title"></h1><p id="credit"></p></div>
     <nav id="sounds" aria-label="Sounds"></nav>
     <section class="exhibit" aria-labelledby="sound-name">
       <div class="about"><h2 id="sound-name"></h2><p id="note"></p></div>
       <div class="screen">
-        <canvas id="scope" aria-label="Waveform of the whole sound"></canvas>
-        <p id="status" role="status"></p>
+        <div>
+          <canvas id="scope" aria-label="Waveform of the whole sound"></canvas>
+          <p id="status" role="status"></p>
+        </div>
+        <img id="picture" width="240" height="180" alt="">
       </div>
       <div class="transport">
         <button id="play" class="primary">Play</button>

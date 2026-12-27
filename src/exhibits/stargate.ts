@@ -9,13 +9,19 @@ import { STARGATE_GWAVE, WARP_PRESET } from './stargate-data.ts';
 
 /** Parameter values are numbers, or lists for a drawable `wave` and `pattern`. */
 export type Params = Record<string, number | number[]>;
-export interface Sound { name: string; note: string; params: Params; engine: Engine<Params>; slot?: Slot;
+export interface Sound { name: string; note: string; picture?: string; icon?: string; params: Params; engine: Engine<Params>; slot?: Slot;
   /** The sound as recipes, written from the settings given. */
   recipes(params: Params): Recipe[];
 }
 
+/** Sounds we have not caught on screen. The rest have a screenshot in public/stargate. */
+const NO_PICTURE = new Set(['Planet explodes', 'Free ship', 'Sound 04', 'Sound 1D']);
+
 function sound<P extends object>(name: string, note: string, engine: Engine<P>, params: P, frames?: number, repeats = 1): Sound {
-  return { name, note, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined,
+  const file = name.toLowerCase().replaceAll(' ', '-');
+  const picture = NO_PICTURE.has(name) ? undefined : `stargate/${file}.png`;
+  const icon = name.startsWith('Sound ') ? undefined : `stargate/icon-${file}.png`;
+  return { name, note, picture, icon, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined,
     recipes: (p) => [engine.recipe(p as unknown as P)] };
 }
 
@@ -49,8 +55,18 @@ const WAVETABLE_SOUNDS: [command: number, name: string, note: string, frames?: n
  */
 export const stargate = {
   title: 'Stargate',
+  /** The game's own title, colours cycling as on screen, and a still for people who prefer less motion. */
+  logo: { moving: 'stargate/title.webp', still: 'stargate/title.png' },
   credit: 'Williams Electronics, 1981',
   clock: 3579545 / 4,
+  /** How the sound list is divided up. */
+  groups: [
+    ['Game', ['Start', 'Coin', 'Free ship']],
+    ['Your ship', ['Fire', 'Thrust', 'Thrust released', 'Smart Bomb', 'Warp', 'Player death']],
+    ['Humans', ['Lander grab', 'Lander pick-up', 'Lander absorbs human', 'Human scream', 'Human caught', 'Human lands', 'Bonus catch', 'Planet explodes']],
+    ['Enemies', ['Appear', 'Lander or Baiter shot', 'Mutant shot', 'Swarmer shot', 'Yllabian shot', 'Lander hit', 'Bomber hit', 'Pod hit', 'Baiter or Swarmer hit']],
+    ['Not found in the game', ['Sound 04', 'Sound 1D']],
+  ] as [name: string, sounds: string[]][],
   sounds: [
     sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps round below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
     sound('Coin', 'Inserting a coin. A steady tone whose pulse edge moves along one count each cycle, so it sweeps from thin to full and back to thin without changing pitch.', pulse, { delay: 18, steps: 128 }, 24),

@@ -11,4 +11,4 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/exhibits/`: the settings and notes for each game
 - `src/lib/audio.ts`: DAC output to audio, and `.wav` export
 
-No ROMs belong in this repo.
+No ROMs belong in this repo. The pictures in `public/stargate` are screenshots of the game; the script that takes them, `tools/stargate-shots.sh`, is in the internal repo.
