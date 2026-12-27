@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bitsPerSecond, encode, pack, SpeechChip, unpack, VOLUME } from '../src/engines/cvsd.ts';
-import { robotVoice, resample } from '../src/lib/voice.ts';
+import { prepare, robotVoice, resample } from '../src/lib/voice.ts';
 import { runRecipe } from '../src/recipes/runtime.ts';
 import { SPEECH_RECIPE } from '../src/recipes/speech.ts';
 
@@ -30,4 +30,19 @@ test('a voice survives the trip through single bits', () => {
 test('bits pack into bytes and back', () => {
   const bits = encode(voice).slice(0, 800);
   assert.deepEqual(unpack(pack(bits)), bits);
+});
+
+test('silence, room noise and mouse clicks are cut from both ends', () => {
+  const talk = robotVoice(48000);
+  for (const noise of [0, 0.005, 0.02]) {
+    let state = 1;
+    const sound = Float32Array.from({ length: 48000 * 2 + talk.length }, (_, i) => {
+      state = (state * 16807) % 2147483647;
+      const click = i % (48000 * 2 + talk.length - 9000) < 960 && i > 100 ? 0.8 * Math.sin(i) : 0;
+      return (state / 1073741824 - 1) * noise + click + 0.5 * (talk[i - 48000] ?? 0);
+    });
+    const extra = (prepare(sound, 48000).length - talk.length) / 48000;
+    assert.ok(extra > -0.12 && extra < 0.15, `noise ${noise}: ${extra.toFixed(3)} s longer than the voice`);
+  }
+  assert.equal(prepare(new Float32Array(48000), 48000).length, 0);
 });

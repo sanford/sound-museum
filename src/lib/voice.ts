@@ -35,21 +35,47 @@ export function robotVoice(rate: number): Float32Array<ArrayBuffer> {
     });
     out[i] = sum * Math.min(1, i / (0.02 * rate), (out.length - i) / (0.08 * rate));
   }
-  return prepare(out);
+  return prepare(out, rate);
 }
 
-/** Cut the silence off both ends and bring the loudest point to full volume. */
-export function prepare(sound: Float32Array): Float32Array<ArrayBuffer> {
+/** Cut the silence off both ends, then bring the loudest point to full volume. */
+export function prepare(sound: Float32Array, rate: number): Float32Array<ArrayBuffer> {
   let mean = 0;
   for (const v of sound) mean += v / sound.length;
+  const clip = trim(Float32Array.from(sound, (v) => v - mean), rate);
   let peak = 0;
-  for (const v of sound) peak = Math.max(peak, Math.abs(v - mean));
-  if (!peak) return new Float32Array(0);
-  let first = 0, last = sound.length - 1;
-  while (Math.abs(sound[first] - mean) < peak * 0.04) first++;
-  while (Math.abs(sound[last] - mean) < peak * 0.04) last--;
-  const margin = Math.round(sound.length * 0.01);
-  return Float32Array.from(sound.subarray(Math.max(0, first - margin), last + margin), (v) => (v - mean) / peak);
+  for (const v of clip) peak = Math.max(peak, Math.abs(v));
+  return peak ? clip.map((v) => v / peak) : new Float32Array(0);
+}
+
+/**
+ * Find where the voice starts and stops. The quietest moments show how noisy the room is, and
+ * anything not clearly louder counts as silence. So does a sound too short to be a voice, such
+ * as the click of a mouse.
+ */
+function trim(sound: Float32Array<ArrayBuffer>, rate: number): Float32Array<ArrayBuffer> {
+  const size = Math.round(rate / 100);
+  const loud = Array.from({ length: Math.ceil(sound.length / size) }, (_, i) => {
+    const part = sound.subarray(i * size, (i + 1) * size);
+    return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length);
+  });
+  const sorted = [...loud].sort((x, y) => x - y);
+  const room = sorted[Math.floor(sorted.length / 10)];
+  const voice = sorted[Math.floor(sorted.length * 0.95)]; // not the very loudest, which may be a click
+  const limit = Math.min(voice * 0.15, Math.max(voice * 0.03, room * 2.5));
+
+  let first = -1, last = -1, from = -1;
+  for (let i = 0; i <= loud.length; i++) {
+    if (i < loud.length && loud[i] > limit) { if (from < 0) from = i; continue; }
+    if (from >= 0 && i - from >= 5) { if (first < 0) first = from; last = i; }
+    from = -1;
+  }
+  if (first < 0) return sound; // only very short sounds, so keep them all
+  // Leave a little room, so soft consonants at the edges survive.
+  const start = Math.max(0, first - 4) * size;
+  const end = Math.min(sound.length, (last + 8) * size);
+  const fade = rate / 200;
+  return sound.slice(start, end).map((v, i, all) => v * Math.min(1, i / fade, (all.length - 1 - i) / fade));
 }
 
 /** Change the sample rate by averaging the samples that fall in each new one, which also softens what won't fit. */

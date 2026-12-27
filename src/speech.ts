@@ -133,7 +133,7 @@ async function useBlob(blob: Blob, name: string) {
     const buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
     const mono = new Float32Array(buffer.length);
     for (let c = 0; c < buffer.numberOfChannels; c++) buffer.getChannelData(c).forEach((v, i) => { mono[i] += v / buffer.numberOfChannels; });
-    await use(prepare(mono), name, true);
+    await use(prepare(mono, RATE), name, true);
   } catch {
     $('source').textContent = 'This browser can’t read that file.';
   }
