@@ -25,7 +25,7 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
   host.classList.add('computer');
   host.classList.toggle('embedded', embedded);
   // Within a page there is nothing below the program. The line above it says READY. until there is something else to say
-  const swap = '<button class="swap" aria-pressed="false">Show as JavaScript</button>';
+  const swap = '<button class="swap" aria-pressed="false">Show JavaScript</button>';
   const go = '<button class="go run">Run</button>';
   const says = `<p class="says"><span class="message" role="status"></span> <button class="show-line" hidden></button></p>`;
   const paper = `<div class="paper"><textarea spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea><i class="cursor" aria-hidden="true"></i><pre class="translated" tabindex="0" aria-label="The program as JavaScript" hidden></pre>${embedded ? go : ''}</div>`;
@@ -58,7 +58,7 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
     translated.hidden = !on;
     find('.paper').classList.toggle('swapped', on);
     swapper.ariaPressed = String(on);
-    swapper.textContent = on ? 'Back to BLIP-64' : 'Show as JavaScript';
+    swapper.textContent = on ? 'Back to BLIP-64' : 'Show JavaScript';
     if (on) { translate(); translated.scrollTop = box.scrollTop; }
     else { box.scrollTop = translated.scrollTop; blink(); }
   }
