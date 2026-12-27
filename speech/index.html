@@ -28,7 +28,8 @@
     <header class="intro">
       <div>
         <h1>Make a chip talk</h1>
-        <p>Early talking arcade games such as Sinistar had no room for ordinary recordings. Their speech chip stores a voice as single bits, and each one only says “go up a little” or “go down a little”. Record something, and hear what the chip makes of it.</p>
+        <p>Digital sound is a long list of numbers that say where the wave is, moment by moment. Give each number 8 bits, and it can be any of 256 levels. Early talking games such as Sinistar had no room for that. Their speech chip gets just one bit for each moment: did the wave go up, or down? It has to guess how far from the bits just before.</p>
+        <p>This is a kind of compression. It takes an eighth of the space, but the chip is always chasing the voice and never quite catches it. It falls behind, overshoots and turns back, and you hear that as fuzz and grit. It’s a flaw with a lot of charm, and part of what gives Sinistar its growl. Record something, and hear what the chip does to you.</p>
       </div>
       <img src="/speech/chip.svg" width="256" height="180" alt="Drawing of the HC-55516 speech chip, a black package with seven metal legs along each side">
     </header>
@@ -49,7 +50,7 @@
       <ol class="stages">
         <li class="panel" id="live"><h3 id="before-title">The source recording</h3><p>The sound we start with.</p><div id="before"></div></li>
         <li class="panel"><h3>Evened out (compressed)</h3><p>We lift the soft parts and hold back the loud ones, so the chip can follow.</p><div id="even"></div></li>
-        <li class="panel"><h3>What the chip says</h3><p>Rebuilt from nothing but ups and downs.</p><div id="after"></div></li>
+        <li class="panel"><h3>What the chip says</h3><p>Rebuilt from ups and downs alone. Listen for the fuzz that wasn’t there before.</p><div id="after"></div></li>
       </ol>
     </section>
     <section aria-labelledby="bits-title">
