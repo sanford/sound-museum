@@ -1,8 +1,8 @@
 /* The sandbox: a small computer, ready to type on */
-.sandbox { --deep:#1d1a6e; --glow:#5a3cff; } .sandbox main { padding-bottom:80px; } .sandbox main > section { margin-top:44px; } .sandbox h1 { padding-top:8px; font-size:clamp(2.2rem,4.6vw,3.6rem); } .lead { margin:14px 0 24px; font-size:1.15rem; color:var(--pale); } .under { max-width:68ch; margin:10px 0 18px; color:var(--pale); }
+.sandbox { --deep:#1d1a6e; --glow:#5a3cff; } .sandbox main { padding-bottom:80px; } .sandbox main > section { margin-top:44px; } .sandbox h1 { padding-top:8px; font-size:clamp(2.2rem,4.6vw,3.6rem); } .desk { margin-top:24px; } .under { max-width:68ch; margin:10px 0 18px; color:var(--pale); }
 .desk { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:24px; align-items:start; }
 /* A screen has one size. A long program scrolls inside it, with a scrollbar that never hides. */
-.computer { display:flex; flex-direction:column; height:clamp(420px,100svh - 246px,720px); padding:26px 28px 24px; border:14px solid #6d6bd0; border-radius:20px; background:#1c1a72; color:#d9dcff; font:600 18px/1.55 ui-monospace,Menlo,Consolas,monospace; }
+.computer { display:flex; flex-direction:column; height:clamp(420px,100svh - 206px,720px); padding:26px 28px 24px; border:14px solid #6d6bd0; border-radius:20px; background:#1c1a72; color:#d9dcff; font:600 18px/1.55 ui-monospace,Menlo,Consolas,monospace; }
 /* The cursor is ours, so that it is a block in every browser and never goes away */
 #cursor { position:absolute; top:0; left:0; width:1ch; background:#fff; opacity:.28; pointer-events:none; animation:blink 1.1s steps(1) infinite; } #code:focus + #cursor { opacity:.9; } #code:focus + #cursor.over { opacity:.5; }
 @keyframes blink { 50% { opacity:0; } } @media (prefers-reduced-motion:reduce) { #cursor { animation:none; } }
