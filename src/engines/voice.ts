@@ -1,3 +1,4 @@
+import { explainVoice } from '../analysis/voice.ts';
 import { bitsPerSecond, BIT_TICKS, BYTE_TICKS, encode, SpeechChip } from './cvsd.ts';
 import type { DacStream, Engine, SliderDef } from './types.ts';
 import { evenOut, resample } from '../lib/voice.ts';
@@ -39,7 +40,7 @@ export function voice(file: string): Engine<VoiceParams> {
     return made;
   };
 
-  return {
+  const player: Engine<VoiceParams> = {
     sliders: SLIDERS,
     recording: {
       load: () => loading ??= loadRecording(file).then((sound) => { source = sound; }, (error) => { loading = undefined; throw error; }),
@@ -59,5 +60,7 @@ export function voice(file: string): Engine<VoiceParams> {
       return out;
     },
     recipe: (p) => ({ name: 'Original recipe', code: speechRecipe(p.ticks) }),
+    explain: (p, clock) => explainVoice(source, make(p, clock).sound, make(p, clock).bits.length, clock, (max, c) => player.render(p, max, c)),
   };
+  return player;
 }

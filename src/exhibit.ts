@@ -7,7 +7,8 @@ import { run } from './recipes/client.ts';
 import { newIssue } from './lib/github.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
-import { drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
+import { seconds, times, type Step } from './analysis/kit.ts';
+import { drawClose, drawPeaks, drawPitch, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 
 const RATE = 48000;
 const MAX_SECONDS = 30;
@@ -35,12 +36,14 @@ let ready: Promise<boolean> = Promise.resolve(true);
 const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) ?? [];
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
 let context: AudioContext | undefined;
-let playing: { node: AudioBufferSourceNode; started: number; stage: Stage; length: number } | undefined;
+let playing: { node: AudioBufferSourceNode; started: number; stage: Heard; length: number } | undefined;
 
 /** A voice passes through three stages. The last is the finished sound, which every other kind of sound has too. */
 const STAGES = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
 type Stage = keyof typeof STAGES;
 const stageIds = Object.keys(STAGES) as Stage[];
+/** Something that can be heard: a stage, or a step of the explanation by its number. */
+type Heard = Stage | number;
 const early: Record<'before' | 'even', Float32Array<ArrayBuffer>> = { before: new Float32Array(0), even: new Float32Array(0) };
 
 // ---- playback
@@ -52,13 +55,13 @@ function stop() {
   const { stage } = playing;
   playing = undefined;
   $('play').textContent = 'Play';
-  $(`play-${stage}`).textContent = STAGES[stage];
-  drawScope();
+  $(`play-${stage}`).textContent = typeof stage === 'number' ? `Play step ${stage + 1}` : STAGES[stage];
+  if (typeof stage === 'number') drawStep(stage); else drawScope();
 }
 
-function play(stage: Stage = 'after') {
+function play(stage: Heard = 'after') {
   stop();
-  const heard = stage === 'after' ? audio : early[stage];
+  const heard = typeof stage === 'number' ? hearStep(stage) : stage === 'after' ? audio : early[stage];
   if (!heard.length) return;
   context ??= new AudioContext();
   void context.resume();
@@ -79,7 +82,7 @@ function play(stage: Stage = 'after') {
 
 function tick() {
   if (!playing) return;
-  drawScope();
+  if (typeof playing.stage === 'number') drawStep(playing.stage); else drawScope();
   requestAnimationFrame(tick);
 }
 
@@ -115,6 +118,87 @@ function drawBars(id: string, values: number[], fromMiddle: boolean) {
 function drawEditors() {
   if (params.wave) drawBars('wave', list('wave'), true);
   if (params.pattern) drawBars('pattern', list('pattern'), false);
+}
+
+// ---- the explanation
+
+interface Shown { step: Step; canvas: HTMLCanvasElement; stream?: DacStream; audio?: Float32Array<ArrayBuffer>; peaks?: Peaks; wide?: number }
+let shown: Shown[] = [];
+let explained = '';
+const CAPTIONS = { close: 'A close look at the first few moments', loudest: 'A close look at the loudest moment', pitch: 'Pitch from start to end, high at the top', whole: 'The whole step, from start to end' };
+
+/** Work a step out the first time it is needed. Some last half a minute, so none are made until they are close to the screen. */
+function hearStep(i: number) {
+  const s = shown[i];
+  s.stream ??= s.step.render(longest() * game.clock, game.clock);
+  return s.audio ??= streamToAudio(s.stream, game.clock, RATE);
+}
+
+function drawStep(i: number) {
+  const s = shown[i];
+  if (!s?.canvas.clientWidth) return;
+  const heard = hearStep(i);
+  const done = playing?.stage === i && context ? ((context.currentTime - playing.started) * RATE) / playing.length : -1;
+  const { picture } = s.step;
+  if (typeof picture !== 'string' && 'close' in picture) drawClose(s.canvas, s.stream!, picture.close, picture.loudest);
+  else if (typeof picture !== 'string') drawPitch(s.canvas, picture.pitch, done);
+  else {
+    if (s.wide !== s.canvas.clientWidth) { s.wide = s.canvas.clientWidth; s.peaks = measurePeaks(heard, s.wide); }
+    drawPeaks(s.canvas, s.peaks!, done);
+  }
+}
+
+const nearby = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { nearby.unobserve(e.target); drawStep(shown.findIndex((s) => s.canvas === e.target)); }
+}, { rootMargin: '200px' });
+
+let waiting = 0;
+/** Rewrite the explanation once the controls have settled. */
+function explainSoon() { clearTimeout(waiting); waiting = window.setTimeout(explain, 200); }
+
+function explain() {
+  const now = sound.name + JSON.stringify(params);
+  if (now === explained) return;
+  explained = now;
+  if (typeof playing?.stage === 'number') stop();
+  const { steps, tries } = sound.engine.explain(params, game.clock);
+  nearby.disconnect();
+  shown = [];
+  $('analysis-steps').replaceChildren(...steps.map((step, i) => {
+    const li = document.createElement('li');
+    const kind = typeof step.picture === 'string' ? 'whole' : 'pitch' in step.picture ? 'pitch' : step.picture.loudest ? 'loudest' : 'close';
+    li.innerHTML = `<div><h3></h3><p></p><button id="play-${i}">Play step ${i + 1}</button></div><figure><canvas role="img"></canvas><figcaption>${CAPTIONS[kind]}</figcaption></figure>`;
+    li.querySelector('h3')!.textContent = step.title;
+    li.querySelector('p')!.textContent = step.text;
+    const canvas = li.querySelector('canvas')!;
+    canvas.setAttribute('aria-label', `${CAPTIONS[kind]}: ${step.title}`);
+    canvas.onclick = li.querySelector('button')!.onclick = () => void togglePlay(i);
+    shown.push({ step, canvas });
+    return li;
+  }));
+  for (const { canvas } of shown) nearby.observe(canvas);
+
+  const slot = sound.slot;
+  const cut = slot && sound.engine.render(params, slotCycles(slot, game.clock) * 1.1, game.clock).truncated;
+  $('analysis-end').textContent = !steps.length ? 'There is nothing to hear with these settings.'
+    : `That’s the whole sound.${!slot ? '' : slot.repeats > 1 ? ` In the game it starts ${times(slot.repeats)}, ${seconds(slotSeconds(slot) / slot.repeats)} apart.` : cut ? ` In the game you may hear less of it, because other sounds can cut in after ${seconds(slotSeconds(slot))}.` : ''}`;
+
+  $('tries').hidden = !tries.length;
+  $('try-list').replaceChildren(...tries.map(({ text, set }) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.textContent = 'Show me';
+    b.onclick = async () => {
+      for (const [key, value] of Object.entries(set)) if (value !== undefined) params[key] = structuredClone(value);
+      view(0);
+      document.querySelector('.screen')!.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (await ready) play();
+    };
+    const words = document.createElement('p');
+    words.textContent = text;
+    li.append(words, b);
+    return li;
+  }));
 }
 
 /** Drag across a canvas to set values, filling in any columns the pointer skipped. */
@@ -199,6 +283,7 @@ async function updateRecipe(): Promise<boolean> {
     return false;
   }
   $('code-error').textContent = '';
+  $('analysis-edited').hidden = code === sound.recipes(params)[tab - 1].code;
   const { stream, sliders } = reply.result;
   showRecipeSliders(sliders);
   // A voice's controls also change the bits that its recipe is given.
@@ -262,6 +347,8 @@ function updateControls() {
     : sound.engine.render(params, longest() * game.clock, game.clock);
   show(stream, JSON.stringify(params) === JSON.stringify(sound.params));
   drawEditors();
+  $('analysis-edited').hidden = true;
+  explainSoon();
 
   const text = $<HTMLInputElement>('pattern-text');
   if (document.activeElement !== text) text.value = list('pattern').join(' ');
@@ -451,7 +538,7 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
-const togglePlay = async (stage: Stage = 'after') => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
+const togglePlay = async (stage: Heard = 'after') => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
 for (const stage of stageIds) for (const id of [stage, `play-${stage}`]) $(id).onclick = () => void togglePlay(stage);
 $('play').onclick = () => void togglePlay();
 $('scope').onclick = () => void togglePlay();
@@ -470,7 +557,7 @@ $('download').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measure(); drawScope(); if (!tab) drawEditors(); }).observe(document.body);
+new ResizeObserver(() => { measure(); drawScope(); if (!tab) drawEditors(); shown.forEach((s, i) => { if (s.stream) drawStep(i); }); }).observe(document.body);
 /** The address can name a sound, as in /stargate/#mutant-shot. */
 const fromAddress = () => game.sounds.find((s) => s.slug === location.hash.slice(1)) ?? game.sounds[0];
 window.addEventListener('hashchange', () => select(fromAddress()));

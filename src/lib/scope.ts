@@ -54,3 +54,47 @@ export function drawBits(c: HTMLCanvasElement, bits: ArrayLike<number>, wave: nu
     g.fillRect(i * step + 1, bits[i] ? h - 11 : h - 20, Math.max(1, step - 2), 9);
   }
 }
+
+/** A few moments of a sound, close enough to see each push of the speaker: its first ones, or the loudest scaled to fit. */
+export function drawClose(c: HTMLCanvasElement, stream: { times: number[]; values: number[] }, ticks: number, loudest = false) {
+  const { g, w, h } = surface(c);
+  const { times, values } = stream;
+  let first = 0, low = 0, high = 255;
+  if (loudest) {
+    const top = values.reduce((best, v, i) => (v > values[best] ? i : best), 0);
+    first = Math.max(0, times.findIndex((t) => t >= times[top] - ticks / 2));
+    const near = values.filter((_, i) => i >= first && times[i] <= times[first] + ticks);
+    low = Math.min(...near);
+    high = Math.max(...near, low + 1);
+  }
+  const y = (v: number) => h - 10 - ((v - low) / (high - low)) * (h - 20);
+  g.strokeStyle = '#78dc00';
+  g.lineWidth = 2;
+  g.beginPath();
+  let last = values[first] ?? 128;
+  for (let i = first; i < times.length; i++) {
+    const x = ((times[i] - times[first]) / ticks) * w;
+    g.lineTo(Math.min(x, w), y(last));
+    if (x > w) break;
+    last = values[i];
+    g.lineTo(x, y(last));
+  }
+  g.lineTo(w, y(last));
+  g.stroke();
+}
+
+/** Pitch over time, high at the top. A pitch of 0 is a pause. Each octave takes the same height, as it does to the ear. */
+export function drawPitch(c: HTMLCanvasElement, notes: [hz: number, ticks: number][], done = -1) {
+  const { g, w, h } = surface(c);
+  const total = notes.reduce((sum, [, ticks]) => sum + ticks, 0);
+  const pitches = notes.map(([hz]) => Math.log2(hz));
+  const heard = pitches.filter(Number.isFinite);
+  const low = heard.reduce((a, b) => Math.min(a, b), Infinity) - 0.25, high = heard.reduce((a, b) => Math.max(a, b), -Infinity) + 0.25;
+  let x = 0;
+  notes.forEach(([, ticks], i) => {
+    const wide = (ticks / total) * w;
+    g.fillStyle = x <= done * w ? '#ff5000' : '#78dc00';
+    if (notes[i][0]) g.fillRect(x, 8 + (h - 16) * (1 - (pitches[i] - low) / (high - low)) - 2, Math.max(1, wide), 4);
+    x += wide;
+  });
+}

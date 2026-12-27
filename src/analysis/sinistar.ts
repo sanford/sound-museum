@@ -1,0 +1,50 @@
+import { renderDrone, renderOrgan, renderStatic, type DroneParams, type OrganParams, type StaticParams } from '../engines/sinistar.ts';
+import { count, hz, play, seconds, some, steady, type Explain, type Step } from './kit.ts';
+
+export const explainOrgan: Explain<OrganParams> = (p, clock) => {
+  const bits = [0, 1, 2, 3, 4, 5, 6].filter((b) => p.voices & (1 << b));
+  const pitch = (delay: number, bit: number) => clock / ((72 + delay) * 2 ** (bit + 1));
+  const first: OrganParams = { ...p, count2: 0, count3: 0 };
+  const long = (p.count1 * (72 + p.delay1) + p.count2 * (72 + p.delay2) + p.count3 * (72 + p.delay3)) / clock;
+  const steps: Step[] = [{ title: 'Start by counting', text: `The program just counts: one, two, three, four. The speaker goes out on some counts and in on others. It counts so fast that the speaker moves ${hz(pitch(p.delay1, bits[0] ?? 0))}, and you hear a note.`, picture: { close: (clock / pitch(p.delay1, bits[0] ?? 0)) * 4 }, render: play(renderOrgan, { ...first, voices: 1 << (bits[0] ?? 0) }) }];
+  if (bits.length > 1) steps.push({ title: 'Add a deeper copy', text: `Listen to a slower beat in the same counting and you get a second note, exactly ${bits[1] - bits[0] === 1 ? 'half as fast. Musicians call that an octave' : 'in step with the first'}. Add ${bits.length > 2 ? `all ${count(bits.length)}` : 'the two'} together. They fit so well that you hear one bigger, richer note, like an organ with several pipes open.`, picture: { close: (clock / pitch(p.delay1, bits[bits.length - 1])) * 3 }, render: play(renderOrgan, first) });
+  steps.push({ title: 'Play three notes', text: `Count at three different speeds, one after another. Faster counting gives a higher note. Three notes in ${seconds(long)}, and it says “look over here”.`, picture: { pitch: ([[p.delay1, p.count1], [p.delay2, p.count2], [p.delay3, p.count3]] as const).map(([d, n]) => [pitch(d, bits[0] ?? 0), n * (72 + d)]) }, render: play(renderOrgan, p) });
+  return {
+    gist: 'three organ notes', steps,
+    tries: [
+      { text: 'Open more pipes. Set “Voices” to 15 to add two deeper copies.', set: { voices: p.voices === 15 ? 31 : 15 } },
+      { text: 'Write your own tune. Move the three “delay” sliders. Smaller is higher.', set: { delay1: 90, delay2: 60, delay3: 36 } },
+    ],
+  };
+};
+
+export const explainDrone: Explain<DroneParams> = (p, clock) => {
+  const ticks = 2 * (9 + 122 * p.delay);
+  const breath = (2 * Math.max(1, p.high - p.low) * ticks) / clock;
+  return {
+    gist: 'a deep hum that breathes in and out',
+    steps: [
+      { title: 'Start with out and in', text: `Push the speaker out, let it back in, ${hz(clock / ticks)}. That is a very low hum. You may need headphones to hear it well.`, picture: { close: ticks * 4 }, render: steady(ticks) },
+      { title: 'Let it breathe', text: `Bring the out and the in slowly closer together, until they almost meet and the hum almost disappears. Then pull them apart again. One breath takes ${seconds(breath)}, and it never stops until the game says so.`, picture: 'whole', render: play(renderDrone, p) },
+    ],
+    tries: [
+      { text: 'Make it buzz. Bring “Delay” down to 40, which also makes it breathe faster.', set: { delay: p.delay === 40 ? 80 : 40 } },
+      { text: 'Take a deeper breath. Bring “Loudest level” down to 0.', set: { low: p.low ? 0 : 60 } },
+    ],
+  };
+};
+
+export const explainStatic: Explain<StaticParams> = (p) => {
+  const loud = p.pattern.length ? p.pattern.reduce((best, v) => (Math.abs(v - 127) > Math.abs(best - 127) ? v : best)) : 0;
+  return {
+    gist: 'bursts of random crackle',
+    steps: [
+      { title: 'Flip at random times', text: 'Push the speaker to one side, wait for a random time, flip it to the other side, and wait for a new random time. With no steady beat there is no note, only crackle, like a radio between stations.', picture: 'whole', render: play(renderStatic, { ...p, pattern: [loud, loud, loud] }, 0.8) },
+      { title: 'Change the volume in bursts', text: `Now do it in ${some(p.pattern.length, 'burst')}, ${count(p.flips)} flips each. Every burst has its own size of push, big for loud and small for quiet. ${p.pattern.some((v) => Math.abs(v - 127) < 3) ? 'Some pushes are so small that the burst is silent.' : 'It crackles, dips and crackles again.'}`, picture: 'whole', render: play(renderStatic, p) },
+    ],
+    tries: [
+      { text: 'Make a different storm. Change “Random seed”.', set: { seed: p.seed === 4242 ? 999 : 4242 } },
+      { text: 'Hurry it along. Bring “Flips” down to 10.', set: { flips: p.flips === 10 ? 25 : 10 } },
+    ],
+  };
+};

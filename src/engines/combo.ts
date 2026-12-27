@@ -1,5 +1,8 @@
+import { explainHit } from '../analysis/parts.ts';
+import { explainRumble } from '../analysis/noise.ts';
+import { play } from '../analysis/kit.ts';
 import { Dac, FRAMES_PER_SECOND, ShiftRegister } from './dac.ts';
-import { rumble } from './noise.ts';
+import { renderRumble, rumble, type RumbleParams } from './noise.ts';
 import type { DacStream, Engine, SliderDef } from './types.ts';
 import { hitThenBlastRecipe } from '../recipes/templates.ts';
 
@@ -22,7 +25,7 @@ const BLAST_SLIDERS: SliderDef<BlastParams>[] = [
 
 /** Play any sound for a few video frames, then cut to an explosion. */
 export function hitThenBlast<P extends object>(hit: Engine<P>): Engine<P & BlastParams> {
-  return {
+  const player: Engine<P & BlastParams> = {
     sliders: [...hit.sliders, ...BLAST_SLIDERS] as SliderDef<P & BlastParams>[],
     render(p, maxCycles, clock): DacStream {
       const end = Math.min(maxCycles, (p.hitFrames * clock) / FRAMES_PER_SECOND);
@@ -39,5 +42,10 @@ export function hitThenBlast<P extends object>(hit: Engine<P>): Engine<P & Blast
         { speed: p.blastSpeed, randomSpeed: 1, slows: 1, segment: p.segment, slowShift: p.slowShift }, maxCycles));
     },
     recipe: (p) => hitThenBlastRecipe(hit.recipe(p).code, p),
+    explain(p, clock) {
+      const blast: RumbleParams = { speed: p.blastSpeed, randomSpeed: 1, slows: 1, segment: p.segment, slowShift: p.slowShift, hold: 20, seed: p.seed };
+      return explainHit(hit.explain(p, clock), explainRumble(blast, clock), p.hitFrames, play(hit.render, p, p.hitFrames / FRAMES_PER_SECOND), play(renderRumble, blast), play(player.render, p));
+    },
   };
+  return player;
 }

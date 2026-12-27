@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { exhibits } from '../src/exhibits/index.ts';
+import { seconds, sixteenths, movement } from '../src/analysis/kit.ts';
+import { streamToAudio } from '../src/lib/audio.ts';
+import { robotVoice } from '../src/lib/voice.ts';
+import type { DacStream } from '../src/engines/types.ts';
+
+const sounds = exhibits.flatMap(({ game }) => game.sounds.map((s) => ({ ...s, id: `${game.id} ${s.name}`, clock: game.clock })));
+for (const { engine } of sounds) engine.recording?.use(robotVoice(48000));
+const same = (a: DacStream, b: DacStream) => a.values.length === b.values.length && a.length === b.length && a.values.every((v, i) => v === b.values[i] && a.times[i] === b.times[i]);
+const words = (e: ReturnType<(typeof sounds)[number]['engine']['explain']>) => [e.gist, e.how ?? '', ...e.steps.flatMap((s) => [s.title, s.text]), ...e.tries.map((t) => t.text)];
+const BROKEN = /undefined|NaN|Infinity|\[object| {2}|\$\{|\.\.| ,|once times|every about| \.(?!\d)/;
+
+test('every sound is explained, and the last step is the sound itself', () => {
+  for (const { id, engine, params, clock } of sounds) {
+    const { steps, tries } = engine.explain(params, clock);
+    assert.ok(steps.length >= 2 && steps.length <= 7, `${id}: ${steps.length} steps`);
+    assert.ok(tries.length, `${id} has nothing to try`);
+    assert.ok(same(steps[steps.length - 1].render(30 * clock, clock), engine.render(params, 30 * clock, clock)), id);
+  }
+});
+
+test('every step can be heard', () => {
+  for (const { id, engine, params, clock } of sounds) for (const step of engine.explain(params, clock).steps) {
+    const stream = step.render(30 * clock, clock);
+    assert.ok(stream.length / clock > 0.01, `${id}: ${step.title} lasts ${stream.length / clock} s`);
+    assert.ok(new Set(stream.values).size > 1, `${id}: ${step.title} is silent`);
+    assert.ok(streamToAudio({ ...stream, length: Math.min(stream.length, clock) }, clock, 8000).some((v) => Math.abs(v) > 0.5), `${id}: ${step.title}`);
+  }
+});
+
+test('the words have no gaps in them', () => {
+  for (const { id, engine, params, clock } of sounds) for (const text of words(engine.explain(params, clock))) assert.doesNotMatch(text, BROKEN, id);
+});
+
+test('everything to try uses real sliders, stays in range and changes the sound', () => {
+  for (const { id, engine, params, clock } of sounds) for (const { text, set } of engine.explain(params, clock).tries) {
+    for (const [, label] of text.matchAll(/“([A-Z][^”]*)”/g)) assert.ok(engine.sliders.some((s) => s.label === label), `${id}: there is no “${label}”`);
+    for (const [key, value] of Object.entries(set)) {
+      if (typeof value !== 'number') continue;
+      const slider = engine.sliders.find((s) => s.key === key);
+      assert.ok(slider && value >= slider.min && value <= slider.max, `${id}: ${key} = ${value}`);
+    }
+    const changed = { ...params, ...Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined)) } as typeof params;
+    assert.ok(!same(engine.render(changed, 30 * clock, clock), engine.render(params, 30 * clock, clock)), `${id}: “${text}” changes nothing`);
+  }
+});
+
+test('explanations survive any slider setting, and still end with the real sound', () => {
+  const seen = new Set<unknown>();
+  for (const { id, engine, params, clock } of sounds) {
+    if (seen.has(engine)) continue;
+    seen.add(engine);
+    for (const s of engine.sliders) for (const v of [s.min, s.max]) {
+      const p = { ...params, [s.key]: v };
+      const e = engine.explain(p, clock);
+      for (const text of words(e)) assert.doesNotMatch(text, BROKEN, `${id}: ${s.key} = ${v}`);
+      assert.ok(same(e.steps[e.steps.length - 1].render(2 * clock, clock), engine.render(p, 2 * clock, clock)), `${id}: ${s.key} = ${v}`);
+    }
+  }
+});
+
+test('the pitches drawn are the pitches played', () => {
+  let checked = 0;
+  for (const { id, engine, params, clock } of sounds) {
+    const { steps } = engine.explain(params, clock);
+    const last = steps[steps.length - 1];
+    if (typeof last.picture === 'string' || !('pitch' in last.picture)) continue;
+    const real = engine.render(params, 30 * clock, clock);
+    const drawn = last.picture.pitch.reduce((sum, [, ticks]) => sum + ticks, 0);
+    assert.ok(Math.abs(drawn / real.length - 1) < 0.05, `${id}: ${(drawn / clock).toFixed(3)} s drawn, ${(real.length / clock).toFixed(3)} s played`);
+    checked++;
+  }
+  assert.ok(checked > 25, `only ${checked} checked`);
+});
+
+test('a held wavetable note has the pitch the words give', () => {
+  let checked = 0;
+  for (const { id, engine, params, clock } of sounds) {
+    const [first] = engine.explain(params, clock).steps;
+    const said = /Play it over and over, ([\d,.]+) times a second/.exec(first.text);
+    if (!said) continue;
+    // Find how far apart the repeats are by matching the wave with itself
+    const { times, values } = first.render(clock, clock);
+    const size = values.findIndex((_, n) => n > 1 && values.length > n * 3 && values.slice(0, n * 2).every((v, i) => v === values[i + n]));
+    const hz = clock / (times[size] - times[0]);
+    assert.ok(Math.abs(Number(said[1].replace(',', '')) / hz - 1) < 0.08, `${id}: says ${said[1]}, plays ${hz.toFixed(0)}`);
+    checked++;
+  }
+  assert.ok(checked > 60, `only ${checked} checked`);
+});
+
+test('lengths of time are true', () => {
+  const parts: Record<string, number> = { 'a second': 1, 'almost a second': 0.87, 'three quarters': 0.75, 'two thirds': 2 / 3, 'half a second': 0.5, 'four tenths': 0.4, 'a third': 1 / 3, 'a quarter': 0.25, 'a fifth': 0.2, 'a sixth': 1 / 6, 'a seventh': 1 / 7, 'an eighth': 1 / 8, 'a ninth': 1 / 9, 'a tenth': 0.1 };
+  for (let s = 0.01; s < 40; s *= 1.03) {
+    const text = seconds(s);
+    const value = /^[\d.]+ seconds$/.test(text) ? parseFloat(text) : text.startsWith('1/') ? 1 / parseFloat(text.slice(2)) : parts[text.replace(/ of a second$/, '')];
+    assert.ok(Math.abs(value / s - 1) < 0.18, `${s.toFixed(3)} s is not ${text}`);
+  }
+  assert.deepEqual([1, 2, 4, 8, 3, 6, 15].map(sixteenths), ['a sixteenth', 'an eighth', 'a quarter', 'half', '3/16', '3/8', '15/16']);
+});
+
+test('the shape of a tune is described correctly', () => {
+  assert.equal(movement([900, 500, 100]).shape, 'falls');
+  assert.equal(movement([100, 500, 100, 500, 100]).shape, 'jumps');
+  assert.equal(movement([900, 500, 100, 300, 800]).shape, 'turns');
+  assert.deepEqual([movement([9, 5, 1, 9, 5, 1, 9, 5, 1].map((v) => v * 100))].map(({ shape, runs }) => [shape, runs]), [['falls', 3]]);
+  assert.equal(movement([400, 400]).shape, 'steady');
+});

@@ -1,3 +1,4 @@
+import { explainMedley } from '../analysis/parts.ts';
 import { chain, type Step } from './chain.ts';
 import type { Engine } from './types.ts';
 
@@ -8,13 +9,13 @@ export interface MedleyParams { speed: number }
 /** A few sounds played in a set order, like a tune with a whole sound for each note. The last one plays to its end. */
 export function medley(parts: Record<string, Pick<Step, 'engine' | 'params'>>, tune: Tune): Engine<MedleyParams> {
   const steps: Step[] = tune.map(([part]) => ({ label: part, ...parts[part] }));
-  const player = chain(steps);
+  const all = chain(steps);
   const functionName = (part: string) => `play${part.replace(/(^| )(.)/g, (_, _space, c: string) => c.toUpperCase())}`;
-  return {
+  const player: Engine<MedleyParams> = {
     sliders: [{ key: 'speed', label: 'Speed', hint: 'Percent of the original. The sounds keep their pitch', min: 25, max: 400 }],
     render(p, maxCycles, clock, level) {
       const frames = Object.fromEntries(tune.map(([, n], i) => [`frames${i + 1}`, (n * 100) / p.speed]));
-      return player.render({ ...frames, seed: 0 }, maxCycles, clock, level);
+      return all.render({ ...frames, seed: 0 }, maxCycles, clock, level);
     },
     recipe(p) {
       const functions = Object.entries(parts).map(([part, { engine, params }]) => {
@@ -36,5 +37,7 @@ ${functionName(last)}()
 `,
       };
     },
+    explain: (p, clock) => explainMedley(parts, tune, (max, c) => player.render(p, max, c), clock),
   };
+  return player;
 }

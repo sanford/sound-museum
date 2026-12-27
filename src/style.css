@@ -59,3 +59,10 @@ dl { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:8px 20
 @media (max-width:760px) { .learn { flex-direction:column; align-items:flex-start; gap:0; padding:0 20px 20px; } .learn img { align-self:center; } .learn b { font-size:21px; } }
 .speech .about { display:flex; justify-content:space-between; align-items:flex-start; gap:40px; } .speech .about img { flex:none; width:200px; height:auto; border-radius:6px; }
 @media (max-width:760px) { .speech .about { gap:16px; } .speech .about img { width:104px; } }
+/* What's going on? */
+.analysis { margin-top:36px; padding-top:28px; border-top:1px solid var(--line); } .analysis ol,.analysis ul { list-style:none; margin:0; padding:0; } .analysis h3 { margin:0 0 6px; font-size:20px; line-height:1.3; }
+#analysis-steps { counter-reset:step; } #analysis-steps li { counter-increment:step; position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; align-items:start; padding:24px 0 24px 52px; }
+#analysis-steps li::before { content:counter(step); position:absolute; left:0; top:20px; font-size:34px; font-weight:700; line-height:1.1; color:var(--hot); font-variant-numeric:tabular-nums; }
+#analysis-steps p { max-width:62ch; margin-bottom:14px; } .analysis figure { margin:0; } .analysis figure canvas { height:150px; background:var(--screen); border-radius:6px; cursor:pointer; } figcaption { margin-top:6px; color:var(--dim); font-size:14px; }
+#analysis-end { padding:8px 0 0 52px; font-weight:600; } #tries { margin-top:32px; } #try-list li { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:12px 0; border-bottom:1px solid var(--line); } #try-list button { flex:none; }
+@media (max-width:760px) { #analysis-steps li { grid-template-columns:minmax(0,1fr); gap:16px; padding-left:40px; } #analysis-end { padding-left:40px; } }

@@ -1,3 +1,4 @@
+import type { Explanation } from '../analysis/kit.ts';
 import type { Recipe } from '../recipes/templates.ts';
 
 /** A stream of writes to a DAC. `times` are in CPU cycles, `values` are raw DAC codes (0-255). */
@@ -29,6 +30,8 @@ export interface Engine<P> {
   render(params: P, maxCycles: number, clock: number, level?: number): DacStream;
   /** The same sound as an editable recipe, written from these settings. */
   recipe(params: P): Recipe;
+  /** How the sound is made, step by step, in plain words written from these settings. */
+  explain(params: P, clock: number): Explanation;
   /** For a sound that starts from a recording, which has to be fetched first. */
   recording?: {
     load(): Promise<void>;

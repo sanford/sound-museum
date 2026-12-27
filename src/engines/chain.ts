@@ -1,3 +1,4 @@
+import { explainChain } from '../analysis/parts.ts';
 import { Dac, FRAMES_PER_SECOND } from './dac.ts';
 import type { DacStream, Engine, SliderDef } from './types.ts';
 
@@ -23,7 +24,7 @@ export function chain(steps: Step[], finish = true): Engine<ChainParams> {
   /** A sound that only plays once, to its end, has no length to set. */
   const timed = (step: Step, i: number) => !(finish && isLast(i) && (step.repeats ?? 1) === 1);
   const seeded = steps.some((s) => 'seed' in s.params);
-  return {
+  const player: Engine<ChainParams> = {
     sliders: [
       ...steps.flatMap((s, i): SliderDef<ChainParams>[] => (timed(s, i) ? [{
         key: `frames${i + 1}`, label: `${s.label} length`, hint: 'Video frames before it is cut off', min: 1, max: s.most ?? 60,
@@ -73,5 +74,8 @@ export function chain(steps: Step[], finish = true): Engine<ChainParams> {
         code: `${parts.map((x) => x.define).join('\n\n')}\n\n// Play each for a few video frames, then cut to the next\n${parts.map((x) => x.play).join('\n')}\n`,
       };
     },
+
+    explain: (p, clock) => explainChain(steps, p, clock, finish, (step) => settings(step, p), (max, c) => player.render(p, max, c)),
   };
+  return player;
 }
