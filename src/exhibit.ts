@@ -6,12 +6,11 @@ import type { Params, Sound } from './exhibits/types.ts';
 import { run } from './recipes/client.ts';
 import { newIssue } from './lib/github.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
-import { encodeWav, loopPoints, nextRise, peakOf, streamToAudio } from './lib/audio.ts';
-import { rough, seconds, times, type Dial, type Step, type Try } from './analysis/kit.ts';
-import { pitchedShare, tooQuick, trackPitch, type Heard as Pitch } from './lib/pitch.ts';
-import { drawClose, drawMap, drawPeaks, drawPitch, drawPitchLine, measurePeaks, surface, type Peaks } from './lib/scope.ts';
+import { encodeWav, nextRise, peakOf, streamToAudio } from './lib/audio.ts';
+import { seconds, times, type Dial, type Step, type Try } from './analysis/kit.ts';
+import { createPlayer, fadeOut, hush, RATE, sharedContext, source, takeTurn, VOLUME, type Player } from './lib/player.ts';
+import { drawClose, drawPeaks, drawPitch, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 
-const RATE = 48000;
 const MAX_SECONDS = 30;
 const longest = () => sound.seconds ?? MAX_SECONDS;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -36,63 +35,35 @@ let code = '';
 let ready: Promise<boolean> = Promise.resolve(true);
 const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) ?? [];
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
-let context: AudioContext | undefined;
-/** `from` is the sample at which it was at time `started`. */
-let playing: { node: AudioBufferSourceNode; started: number; from: number; speed: number; stage: Heard; length: number; gain: GainNode; heard: Float32Array; until?: number; loop?: [from: number, to: number] } | undefined;
-const position = () => {
-  if (!playing || !context) return -1;
-  const at = playing.from + (context.currentTime - playing.started) * RATE * playing.speed;
-  if (!playing.loop) return at;
-  const [from, to] = playing.loop;
-  return from + ((at - from) % (to - from));
-};
-/** The part of the sound on show, in samples, when zoomed in. */
-let look: { from: number; to: number } | undefined;
-let speed = 1;
+/** The player at the top of the page, which has the finished sound. */
+let player: Player | undefined;
+/** What else is playing: a stage of a voice, or a step of the explanation. `from` is the sample at which it was at time `started`. */
+let playing: { node: AudioBufferSourceNode; gain: GainNode; started: number; from: number; stage: Heard; heard: Float32Array } | undefined;
+const position = () => (playing ? playing.from + (playing.node.context.currentTime - playing.started) * RATE : -1);
 
 /** A voice passes through three stages. The last is the finished sound, which every other kind of sound has too. */
 const STAGES = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
 type Stage = keyof typeof STAGES;
 const stageIds = Object.keys(STAGES) as Stage[];
-/** Something that can be heard: a stage, or a step of the explanation by its number. */
-type Heard = Stage | number;
+/** Something that can be heard outside the player: an earlier stage, or a step of the explanation by its number. */
+type Heard = 'before' | 'even' | number;
 const early: Record<'before' | 'even', Float32Array<ArrayBuffer>> = { before: new Float32Array(0), even: new Float32Array(0) };
 
 // ---- playback
 
-const playName = () => (look ? 'Play this part' : 'Play');
-
 function stop() {
   if (!playing) return;
-  playing.node.onended = null;
-  // Fade out over a few thousandths of a second, because stopping dead in the middle of a wave makes a click
-  const now = context!.currentTime;
-  playing.gain.gain.cancelScheduledValues(now);
-  playing.gain.gain.setTargetAtTime(0, now, 0.002);
-  playing.node.stop(now + 0.02);
+  fadeOut(playing);
   const { stage } = playing;
   playing = undefined;
-  $('play').textContent = playName();
   $(`play-${stage}`).textContent = typeof stage === 'number' ? `Play step ${stage + 1}` : STAGES[stage];
-  if (typeof stage === 'number') drawStep(stage); else drawScope();
-}
-
-const VOLUME = 0.4;
-function source(on: AudioContext, heard: Float32Array<ArrayBuffer>) {
-  const buffer = on.createBuffer(1, heard.length, RATE);
-  buffer.copyToChannel(heard, 0);
-  const node = on.createBufferSource();
-  const gain = on.createGain();
-  gain.gain.value = VOLUME;
-  node.buffer = buffer;
-  node.connect(gain).connect(on.destination);
-  return { node, gain };
+  if (typeof stage === 'number') drawStep(stage); else drawChain();
 }
 
 /** Swap the step that is playing for its new version without a click: both cross zero on the way up as one hands over to the other. */
 function handOver(stage: number) {
-  if (playing?.stage !== stage || !context) return play(stage);
-  const old = playing, heard = hearStep(stage);
+  if (playing?.stage !== stage) return play(stage);
+  const context = sharedContext(), old = playing, heard = hearStep(stage);
   const soon = context.currentTime + 0.005;
   const place = old.from + (soon - old.started) * RATE;
   const rise = nextRise(old.heard, place, 0.03 * RATE);
@@ -110,271 +81,44 @@ function handOver(stage: number) {
   old.node.stop(at + across);
   node.onended = stop;
   node.start(at, from / RATE);
-  playing = { node, started: at, from, speed: 1, stage, length: heard.length, gain, heard };
+  playing = { node, gain, started: at, from, stage, heard };
 }
 
-/** Fade in and out over the first and last moments of a part, because cutting into the middle of a wave makes a click. */
-function softenEnds() {
-  if (!playing?.until || !context) return;
-  const { gain, until, loop } = playing, now = context.currentTime;
-  if (loop) {
-    if (playing.started !== now) return;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(VOLUME, now + 0.002);
-    return;
-  }
-  const left = (until - position()) / (RATE * playing.speed), edge = Math.min(0.002, left / 8);
-  if (left <= 0) return;
-  gain.gain.cancelScheduledValues(now);
-  gain.gain.setValueAtTime(playing.started === now && playing.from ? 0 : VOLUME, now);
-  gain.gain.linearRampToValueAtTime(VOLUME, now + edge);
-  gain.gain.setValueAtTime(VOLUME, now + left - edge);
-  gain.gain.linearRampToValueAtTime(0, now + left);
-}
-
-function play(stage: Heard = 'after') {
+function play(stage: Heard) {
   stop();
-  const heard = typeof stage === 'number' ? hearStep(stage) : stage === 'after' ? audio : early[stage];
+  const heard = typeof stage === 'number' ? hearStep(stage) : early[stage];
   if (!heard.length) return;
-  context ??= new AudioContext();
-  void context.resume();
+  takeTurn(stop);
+  const context = sharedContext();
   const { node, gain } = source(context, heard);
-  // Zoomed in, only the part on show plays. Only the finished sound can be slowed down.
-  const main = stage === 'after';
-  const part = main ? look : undefined;
-  const loop = part && looping() ? loopPoints(audio, part.from, part.to) : undefined;
-  const from = loop?.[0] ?? part?.from ?? 0;
-  node.playbackRate.value = main ? speed : 1;
   node.onended = stop;
-  if (loop) {
-    node.loop = true;
-    node.loopStart = loop[0] / RATE;
-    node.loopEnd = loop[1] / RATE;
-    node.start(0, from / RATE);
-  } else if (part) node.start(0, from / RATE, (part.to - part.from) / RATE); else node.start();
-  playing = { node, started: context.currentTime, from, until: part?.to, loop, speed: main ? speed : 1, stage, length: heard.length, gain, heard };
-  softenEnds();
-  if (stage === 'after') $('play').textContent = 'Stop';
+  node.start();
+  playing = { node, gain, started: context.currentTime, from: 0, stage, heard };
   $(`play-${stage}`).textContent = 'Stop';
   requestAnimationFrame(tick);
 }
 
 function tick() {
   if (!playing) return;
-  if (typeof playing.stage === 'number') drawStep(playing.stage); else drawScope();
+  if (typeof playing.stage === 'number') drawStep(playing.stage); else drawChain();
   requestAnimationFrame(tick);
-}
-
-// ---- looking closer
-
-const LEAST = 0.002 * RATE;
-function measureLook() { peaks = measurePeaks(audio, canvas('scope').clientWidth, look?.from, look?.to); }
-
-/** Keep the marker in the middle once it gets there, unless it would rush by too fast to see. */
-const looping = () => !!look && $<HTMLInputElement>('loop').checked;
-let relooping = 0;
-/** Keep a loop on the part on show while the visitor zooms or drags. */
-function loopSoon() {
-  if (!playing?.loop || relooping) return;
-  relooping = window.setTimeout(() => { relooping = 0; if (playing?.loop) play(); }, 60);
-}
-
-/** Show part of the sound. Anything as long as the sound shows all of it. */
-function frameOn(from: number, span: number) {
-  span = Math.max(Math.min(LEAST, audio.length), span);
-  from = Math.max(0, Math.min(from, audio.length - span));
-  look = span < audio.length ? { from, to: from + span } : undefined;
-  lookChanged();
-}
-
-/** Zoom by a factor, keeping the point `at`, from 0 to 1 across the view, where it is. */
-function zoom(factor: number, at = 0.5) {
-  const { from, to } = look ?? { from: 0, to: audio.length };
-  const span = Math.max(Math.min(LEAST, audio.length), Math.min(audio.length, (to - from) * factor));
-  frameOn(from + (to - from - span) * at, span);
-}
-
-let zooming = 0;
-/** The zoom buttons glide, so that you can see where you are going. */
-function glide(factor: number) {
-  cancelAnimationFrame(zooming);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return zoom(factor);
-  const start = performance.now();
-  let done = 0;
-  const step = (now: number) => {
-    const next = Math.min(1, Math.max(0, now - start) / 220);
-    zoom(factor ** (next - done));
-    done = next;
-    if (done < 1) zooming = requestAnimationFrame(step);
-  };
-  zooming = requestAnimationFrame(step);
-}
-
-function lookChanged() {
-  measureLook();
-  drawScope();
-  const s = (look ? look.to - look.from : audio.length) / RATE;
-  $<HTMLButtonElement>('zoom-out').disabled = !look;
-  $<HTMLButtonElement>('zoom-in').disabled = s * RATE <= LEAST;
-  if (!playing) $('play').textContent = playName();
-  const slider = $<HTMLInputElement>('zoom'), most = audio.length / Math.min(LEAST, audio.length || 1);
-  slider.value = String(most > 1 ? Math.round((1000 * Math.log(audio.length / (s * RATE))) / Math.log(most)) : 0);
-  slider.setAttribute('aria-valuetext', look ? `${across(s)} across` : 'The whole sound');
-  $('loop-label').style.visibility = look ? 'visible' : 'hidden';
-  loopSoon();
-  noteLook();
-  trackSoon();
-}
-
-const across = (s: number) => (s < 0.0995 ? `${s * 1000 < 9.95 ? Number((s * 1000).toFixed(1)) : Math.round(s * 1000)} thousandths of a second` : seconds(s));
-
-/** Say how much is on show, and what the pitch line can and can’t tell you. */
-function noteLook() {
-  const s = (look ? look.to - look.from : audio.length) / RATE;
-  const width = look ? `${across(s)} across` : '';
-  const on = $<HTMLInputElement>('pitch').checked && track.audio === audio;
-  const noted = !on ? '' : !track.steady ? 'No pitch to draw. This wave never settles into a repeat long enough to make a note.' : tooQuick(track.shown.filter((p) => !look || (p.at >= look.from && p.at <= look.to))) ? 'The pitch moves too quickly to follow from here. Zoom in to see it.' : 'Each dot is the pitch at that moment.';
-  let round = '';
-  if (look && looping()) {
-    const [from, to] = loopPoints(audio, look.from, look.to);
-    const rate = (RATE * speed) / (to - from);
-    if (rate >= 25) round = `On repeat, this part comes around ${rough(rate)} times a second, which makes a note of its own`;
-  }
-  $('look-note').textContent = [width && width[0].toUpperCase() + width.slice(1), round, noted].filter(Boolean).join('. ');
-}
-
-/** The pitch of the sound on show. It takes a moment to work out, so it waits until the view has settled. */
-const track: { audio?: Float32Array; steady: boolean; whole: Pitch[]; shown: Pitch[]; range: [number, number]; view: string } = { steady: false, whole: [], shown: [], range: [50, 5000], view: '' };
-let tracking = 0;
-function trackSoon() {
-  clearTimeout(tracking);
-  if ($<HTMLInputElement>('pitch').checked) tracking = window.setTimeout(findPitch, 120);
-}
-function findPitch() {
-  const moments = 500;
-  if (track.audio !== audio) {
-    const whole = trackPitch(audio, RATE, 0, audio.length, moments);
-    const sorted = whole.map((p) => p.hz).sort((a, b) => a - b);
-    // Leave a few stray points out of the scale
-    const range: [number, number] = [sorted[Math.floor(sorted.length * 0.02)] ?? 50, sorted[Math.floor(sorted.length * 0.98)] ?? 5000];
-    Object.assign(track, { audio, whole, shown: whole, range, view: '', steady: pitchedShare(audio, whole, moments) >= 0.12 });
-    lookChanged();
-  }
-  const view = look ? `${look.from} ${look.to}` : '';
-  if (view === track.view) return;
-  track.view = view;
-  track.shown = look ? [...trackPitch(audio, RATE, look.from, look.to, moments), ...track.whole.filter((p) => p.at < look!.from || p.at > look!.to)] : track.whole;
-  drawScope();
-  noteLook();
-}
-
-/** The stops on the speed slider: each plays one part in this many of full speed. */
-const SPEEDS = [100, 30, 10, 4, 2, 1];
-function setSpeed(next: number) {
-  speed = next;
-  const slider = $<HTMLInputElement>('speed'), part = Math.round(1 / next);
-  slider.value = String(SPEEDS.indexOf(part));
-  $('speed-name').textContent = part === 1 ? 'Full' : `1/${part}`;
-  slider.setAttribute('aria-valuetext', part === 1 ? 'Full speed' : `1/${part} speed`);
-}
-
-/** Go back to the whole sound at full speed. */
-function lookAway() {
-  look = undefined;
-  setSpeed(1);
-  $<HTMLInputElement>('loop').checked = false;
-}
-
-function setUpLook() {
-  const scope = canvas('scope');
-  const speeds = $<HTMLInputElement>('speed');
-  speeds.max = String(SPEEDS.length - 1);
-  $('speed-stops').replaceChildren(...SPEEDS.map((_, i) => new Option('', String(i))));
-  setSpeed(1);
-  // The speed changes as the slider moves, even in the middle of a sound
-  speeds.oninput = () => {
-    setSpeed(1 / SPEEDS[speeds.valueAsNumber]);
-    noteLook();
-    if (playing?.stage !== 'after' || !context) return;
-    Object.assign(playing, { from: position(), started: context.currentTime, speed });
-    playing.node.playbackRate.value = speed;
-    softenEnds();
-  };
-  $('zoom-in').onclick = () => glide(1 / 3);
-  $('zoom-out').onclick = () => glide(3);
-  $('zoom').oninput = () => {
-    cancelAnimationFrame(zooming);
-    const { from, to } = look ?? { from: 0, to: audio.length };
-    const least = Math.min(LEAST, audio.length);
-    // Every step of the slider zooms by the same factor
-    zoom((audio.length * (least / audio.length) ** (Number($<HTMLInputElement>('zoom').value) / 1000)) / (to - from));
-  };
-  $('loop').onchange = () => {
-    const again = playing?.stage === 'after';
-    if (again) play();
-    lookChanged();
-  };
-  $('pitch').onchange = lookChanged;
-
-  const span = () => (look ? look.to - look.from : audio.length);
-  const slide = (samples: number) => { if (look) { frameOn(look.from + samples, span()); } };
-  scope.onkeydown = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const act = { '+': () => glide(1 / 3), '=': () => glide(1 / 3), '-': () => glide(3), 0: () => frameOn(0, audio.length), ArrowLeft: () => slide(-span() / 5), ArrowRight: () => slide(span() / 5), Home: () => frameOn(0, span()), End: () => frameOn(audio.length, span()), Enter: () => void togglePlay(), ' ': () => void togglePlay() }[e.key];
-    if (act) { e.preventDefault(); act(); }
-  };
-  scope.addEventListener('wheel', (e) => {
-    const box = scope.getBoundingClientRect();
-    if (e.ctrlKey) { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.01), (e.clientX - box.left) / box.width); }
-    else if (look && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); slide((e.deltaX / box.width) * span()); }
-  }, { passive: false });
-
-  // One finger or the mouse drags the wave along. Two fingers zoom. A tap or click still plays.
-  const down = new Map<number, number>();
-  let moved = 0;
-  scope.onpointerdown = (e) => { if (!down.size) moved = 0; down.set(e.pointerId, e.clientX); };
-  scope.onpointermove = (e) => {
-    const was = down.get(e.pointerId);
-    if (was === undefined) return;
-    const box = scope.getBoundingClientRect();
-    const other = [...down].find(([id]) => id !== e.pointerId)?.[1];
-    moved += Math.abs(e.clientX - was);
-    if (moved > 5) scope.setPointerCapture(e.pointerId);
-    if (other !== undefined) {
-      const before = Math.max(20, Math.abs(was - other)), after = Math.max(20, Math.abs(e.clientX - other));
-      zoom(before / after, ((e.clientX + other) / 2 - box.left) / box.width);
-    } else if (moved > 5) slide(((was - e.clientX) / box.width) * span());
-    down.set(e.pointerId, e.clientX);
-  };
-  scope.onpointerup = scope.onpointercancel = (e) => { down.delete(e.pointerId); };
-  scope.onclick = () => { if (moved <= 5) void togglePlay(); };
 }
 
 // ---- drawing
 
-let peaks: Peaks = [];
 let stagePeaks: Record<Stage, Peaks> = { before: [], even: [], after: [] };
+const chained = () => !$('chain').hidden && !tab;
 function measure() {
-  if (look) {
-    const span = Math.min(look.to - look.from, audio.length), from = Math.max(0, Math.min(look.from, audio.length - span));
-    look = span < audio.length ? { from, to: from + span } : undefined;
-  }
-  measureLook();
-  if (!$('chain').hidden && !tab) {
-    const wave = (stage: Stage) => measurePeaks(stage === 'after' ? audio : early[stage], canvas(stage).clientWidth);
-    stagePeaks = { before: wave('before'), even: wave('even'), after: wave('after') };
-  }
+  if (!chained()) return;
+  const wave = (stage: Stage) => measurePeaks(stage === 'after' ? audio : early[stage], canvas(stage).clientWidth);
+  stagePeaks = { before: wave('before'), even: wave('even'), after: wave('after') };
 }
 
-function drawScope() {
-  const at = (stage: Stage) => (playing?.stage === stage ? position() / playing.length : -1);
-  const { from, to } = look ?? { from: 0, to: audio.length };
-  const line = $<HTMLInputElement>('pitch').checked && track.audio === audio && track.steady;
-  drawPeaks(canvas('scope'), peaks, playing?.stage === 'after' ? (position() - from) / (to - from) : -1, !!line);
-  if (line) drawPitchLine(canvas('scope'), track.shown.map(({ at, hz }) => ({ x: (at - from) / (to - from), hz })), track.range);
-  if (look) drawMap(canvas('scope'), from / audio.length, to / audio.length);
-  if (trying) drawTry(trying);
-  if (!$('chain').hidden && !tab) for (const stage of stageIds) drawPeaks(canvas(stage), stagePeaks[stage], at(stage));
+/** The stages of a voice. The last of them is the sound in the player. */
+function drawChain() {
+  if (!chained()) return;
+  for (const stage of stageIds) drawPeaks(canvas(stage), stagePeaks[stage], stage === 'after' ? player?.progress : playing?.stage === stage ? position() / playing.heard.length : -1);
+  $('play-after').textContent = player?.playing ? 'Pause' : STAGES.after;
 }
 
 function drawBars(c: HTMLCanvasElement, values: number[], fromMiddle: boolean) {
@@ -418,7 +162,7 @@ function drawStep(i: number) {
   const s = shown[i];
   if (!s?.canvas.clientWidth) return;
   const heard = hearStep(i);
-  const done = playing?.stage === i ? position() / playing.length : -1;
+  const done = playing?.stage === i ? position() / playing.heard.length : -1;
   const { picture } = s.step;
   if (typeof picture !== 'string' && 'close' in picture) drawClose(s.canvas, s.stream!, picture.close, picture.loudest, s.before ??= s.step.before?.(longest() * game.clock, game.clock));
   else if (typeof picture !== 'string') drawPitch(s.canvas, picture.pitch, done);
@@ -454,7 +198,7 @@ function dialFor(i: number, { label, min, max, start, at }: Dial) {
       const s = shown[i];
       if (!s || !row.isConnected) return;
       // Let one hand-over finish before the next
-      if (playing && context && playing.started + 0.004 > context.currentTime) { frame = requestAnimationFrame(move); return; }
+      if (playing && playing.started + 0.004 > playing.node.context.currentTime) { frame = requestAnimationFrame(move); return; }
       Object.assign(s, { step: { ...s.step, ...show() }, stream: undefined, audio: undefined, wide: undefined });
       if ($<HTMLInputElement>('auto').checked) handOver(i); else { stop(); drawStep(i); }
     });
@@ -502,16 +246,18 @@ function explain() {
   base = structuredClone(params);
   trying = undefined;
   triedAs = '';
+  for (const row of tryRows) row.player.pause();
   tryRows = tries.map(tryRow);
   $('try-list').replaceChildren(...tryRows.map((r) => r.li));
   untouched = audio;
   drawTries();
+  tryRows.forEach(rest);
 }
 
 // ---- things to try
 
 interface Trying {
-  li: HTMLElement; canvas: HTMLCanvasElement; caption: HTMLElement; play: HTMLButtonElement; back: HTMLButtonElement;
+  li: HTMLElement; player: Player; back: HTMLButtonElement;
   /** Put the row's sliders where these settings have them. */
   sync(p: Params): void;
 }
@@ -521,19 +267,13 @@ let trying: Trying | undefined;
 let base: Params = {};
 let triedAs = '';
 
-/** The sound being tried is the one at the top of the page, so the row draws the same wave and marker. */
-function drawTry(row: Trying) {
-  if (!row.canvas.clientWidth) return;
-  drawPeaks(row.canvas, measurePeaks(audio, row.canvas.clientWidth), playing?.stage === 'after' ? position() / playing.length : -1);
-  row.play.textContent = playing?.stage === 'after' ? 'Stop' : 'Play';
-}
-
 /** Use some settings everywhere, without moving the page under the visitor. */
 async function attempt(row: Trying, next: Params, sounds: boolean) {
   if (trying && trying !== row) { const old = trying; trying = undefined; old.sync(base); rest(old); }
   trying = row;
+  row.player.pause();
   const place = row.li.getBoundingClientRect().top;
-  lookAway();
+  player!.reset();
   params = next;
   triedAs = sound.name + JSON.stringify(params);
   if (tab) view(0); else update();
@@ -541,28 +281,24 @@ async function attempt(row: Trying, next: Params, sounds: boolean) {
   scrollBy({ top: row.li.getBoundingClientRect().top - place, behavior: 'instant' });
   if (!(await ready) || trying !== row) return;
   const changed = JSON.stringify(params) !== JSON.stringify(base);
-  row.play.hidden = false;
   row.back.disabled = !changed;
-  row.caption.textContent = `${(audio.length / RATE).toFixed(2)} seconds${changed ? '' : ', unchanged'}`;
-  drawTry(row);
-  if (sounds) play();
+  row.player.load(audio);
+  if (sounds) row.player.play();
 }
 
 /** Show a row that is not being tried, with the sound as it was. */
 let untouched: Float32Array<ArrayBuffer> = new Float32Array(0);
 function rest(row: Trying) {
-  row.play.hidden = true;
   row.back.disabled = true;
-  row.caption.textContent = `${(untouched.length / RATE).toFixed(2)} seconds, unchanged`;
-  if (row.canvas.clientWidth) drawPeaks(row.canvas, measurePeaks(untouched, row.canvas.clientWidth));
+  row.player.load(untouched);
 }
 
 function tryRow({ text, set }: Try): Trying {
   const li = document.createElement('li');
-  li.innerHTML = `<div><p></p><div class="try-sliders"></div><div class="try-buttons"><button>Show me</button><button hidden>Play</button><button disabled>Put it back</button></div></div>
-    <figure><canvas role="img" aria-label="Waveform of the whole sound"></canvas><figcaption></figcaption></figure>`;
+  li.innerHTML = `<div><p></p><div class="try-sliders"></div><div class="try-buttons"><button>Show me</button><button disabled>Put it back</button></div></div>
+    <div class="try-player"></div>`;
   li.querySelector('p')!.textContent = text;
-  const [showMe, playIt, back] = li.querySelectorAll('button');
+  const [showMe, back] = li.querySelectorAll('button');
   const wanted = Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined)) as Params;
   const auto = () => $<HTMLInputElement>('auto').checked;
 
@@ -595,7 +331,7 @@ function tryRow({ text, set }: Try): Trying {
   }
 
   const row: Trying = {
-    li, canvas: li.querySelector('figure canvas')!, caption: li.querySelector('figcaption')!, play: playIt, back,
+    li, player: createPlayer(li.querySelector<HTMLElement>('.try-player')!, { small: true, label: 'Waveform of this experiment' }), back,
     sync(p) {
       for (const { key, put } of controls) put((p[key] as number | undefined) ?? 0);
       if (bars?.clientWidth && p.pattern) drawBars(bars, p.pattern as number[], false);
@@ -620,15 +356,11 @@ function tryRow({ text, set }: Try): Trying {
     });
   };
   back.onclick = () => { cancelAnimationFrame(moving); void attempt(row, structuredClone(base), true); };
-  playIt.onclick = () => void togglePlay();
-  row.canvas.onclick = () => (trying === row ? playIt : showMe).click();
   return row;
 }
 
-/** Draw the rows that are not being tried. */
-function drawTries() {
-  for (const row of tryRows) if (row !== trying) { row.sync(base); rest(row); } else { row.sync(params); drawTry(row); }
-}
+/** Put the sliders of every row where they belong. */
+const drawTries = () => { for (const row of tryRows) row.sync(row === trying ? params : base); };
 
 /** Drag across a canvas to set values, filling in any columns the pointer skipped. */
 function drawable(id: string, get: () => number[]) {
@@ -661,27 +393,27 @@ const slotted = () => sound.slot !== undefined && $<HTMLInputElement>('slot').ch
 
 /** Put newly rendered sound on the page. */
 function show(stream: DacStream, original: boolean) {
-  stop();
+  hush();
   audio = streamToAudio(stream, game.clock, RATE);
   measure();
-  lookChanged();
-  $('status').textContent = `${(audio.length / RATE).toFixed(2)} seconds${stream.truncated ? ` (cut off at ${longest()})` : ''}, ${original ? 'original settings' : 'modified'}`;
+  player!.load(audio);
+  player!.say(stream.truncated ? `Cut off at ${longest()} seconds` : '');
   $<HTMLButtonElement>('reset').disabled = original;
 }
 
 const loaded = new Set<Sound>();
 /** Fetch a sound's recording, then show it if it is still the one chosen. */
 async function load(wanted: Sound): Promise<boolean> {
-  stop();
+  hush();
   audio = new Float32Array(0);
   early.before = early.even = audio;
   measure();
-  lookChanged();
-  $('status').textContent = 'Loading the recording';
+  player!.load(audio);
+  player!.say('Loading the recording');
   try {
     await wanted.engine.recording!.load();
   } catch {
-    if (wanted === sound) $('status').textContent = 'The recording did not load. Try again?';
+    if (wanted === sound) player!.say('The recording did not load. Try again?');
     return false;
   }
   loaded.add(wanted);
@@ -795,7 +527,7 @@ function updateControls() {
 /** Call once a tweak is finished, so dragging doesn't retrigger the sound constantly. */
 async function changed() {
   const latest = ready;
-  if ((await latest) && latest === ready && $<HTMLInputElement>('auto').checked) play();
+  if ((await latest) && latest === ready && $<HTMLInputElement>('auto').checked) player!.play();
 }
 
 function buildSliders() {
@@ -823,11 +555,13 @@ function buildSliders() {
 const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
 
 function select(next: Sound) {
-  lookAway();
+  hush();
+  player!.reset();
   // The old sound's prompts would not fit the new one
   trying = undefined;
   tryRows = [];
   $('try-list').replaceChildren();
+  explained = '';
   sound = next;
   params = structuredClone(next.params);
   $('views').replaceChildren(...['All controls', ...next.recipes(params).map((r) => r.name)].map((name, i) => {
@@ -897,7 +631,7 @@ for (const [name, sounds] of game.groups) {
     icon.className = 'icon';
     if (icon instanceof HTMLImageElement) { icon.src = import.meta.env.BASE_URL + s.icon; icon.alt = ''; }
     b.append(icon, s.recreated ? `${s.name}*` : s.name);
-    b.onclick = async () => { history.replaceState(null, '', `#${s.slug}`); select(s); if (await ready) play(); };
+    b.onclick = async () => { history.replaceState(null, '', `#${s.slug}`); select(s); if (await ready) player!.play(); };
     group.append(b);
   }
   $('sounds').append(group);
@@ -972,10 +706,9 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
-const togglePlay = async (stage: Heard = 'after') => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
-for (const stage of stageIds) for (const id of [stage, `play-${stage}`]) $(id).onclick = () => void togglePlay(stage);
-$('play').onclick = () => void togglePlay();
-setUpLook();
+const togglePlay = async (stage: Heard) => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
+player = createPlayer($('player'), { ready: () => ready, moved: drawChain });
+for (const stage of stageIds) for (const id of [stage, `play-${stage}`]) $(id).onclick = () => (stage === 'after' ? player!.toggle() : togglePlay(stage));
 $('reset').onclick = () => {
   params = structuredClone(sound.params);
   patternText.setCustomValidity('');
@@ -991,7 +724,7 @@ $('download').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measure(); drawScope(); if (!tab) drawEditors(); shown.forEach((s, i) => { if (s.stream) drawStep(i); }); drawTries(); }).observe(document.body);
+new ResizeObserver(() => { measure(); drawChain(); if (!tab) drawEditors(); shown.forEach((s, i) => { if (s.stream) drawStep(i); }); drawTries(); }).observe(document.body);
 /** The address can name a sound, as in /stargate/#mutant-shot. */
 const fromAddress = () => game.sounds.find((s) => s.slug === location.hash.slice(1)) ?? game.sounds[0];
 window.addEventListener('hashchange', () => select(fromAddress()));

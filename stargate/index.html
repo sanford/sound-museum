@@ -27,23 +27,9 @@
   <main>
     <nav id="sounds" aria-label="Sounds"></nav>
     <section class="exhibit" aria-labelledby="sound-name">
-      <div class="about"><h2 id="sound-name"></h2><p id="note"></p><p id="links" class="hint" hidden></p><p id="help" hidden>Do you know where the game plays it? <a id="help-link">Tell us on GitHub</a>.</p></div>
-      <div class="screen">
-        <div>
-          <canvas id="scope" tabindex="0" role="button" aria-label="Waveform. Enter plays or stops. Plus and minus zoom, and the arrow keys move along." title="Click to play or stop"></canvas>
-          <p id="status" role="status"></p>
-          <div class="look" role="group" aria-label="Look closer">
-            <span class="zoom"><button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><input type="range" id="zoom" min="0" max="1000" value="0" aria-label="Zoom"><button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button></span>
-            <label>Speed <input type="range" id="speed" min="0" max="5" step="1" value="5" list="speed-stops"><output id="speed-name" for="speed">Full</output></label><datalist id="speed-stops"></datalist>
-            <label><input type="checkbox" id="pitch"> Show pitch</label>
-            <label id="loop-label" style="visibility:hidden"><input type="checkbox" id="loop"> Loop</label>
-            <span id="look-note" role="status"></span>
-          </div>
-        </div>
-        <img id="picture" width="240" height="180" alt="">
-      </div>
+      <div class="about"><div><h2 id="sound-name"></h2><p id="note"></p><p id="links" class="hint" hidden></p><p id="help" hidden>Do you know where the game plays it? <a id="help-link">Tell us on GitHub</a>.</p></div><img id="picture" width="240" height="180" alt=""></div>
+      <div id="player"></div>
       <div class="transport">
-        <button id="play" class="primary">Play</button>
         <label><input type="checkbox" id="auto" checked> Play after each change</label>
         <label id="slot-label"><input type="checkbox" id="slot"> <span id="slot-text"></span></label>
       </div>

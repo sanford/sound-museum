@@ -126,16 +126,6 @@ export function drawPitch(c: HTMLCanvasElement, notes: [hz: number, ticks: numbe
   });
 }
 
-/** A map of the whole sound along the bottom edge, with the part on show picked out. */
-export function drawMap(c: HTMLCanvasElement, from: number, to: number) {
-  const g = c.getContext('2d')!;
-  const w = c.clientWidth, h = c.clientHeight;
-  g.fillStyle = '#3a4448';
-  g.fillRect(0, h - 4, w, 4);
-  g.fillStyle = '#fff';
-  g.fillRect(from * w, h - 4, Math.max(4, (to - from) * w), 4);
-}
-
 const LINES = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 /** Pitch drawn over a waveform. `points` run across from 0 to 1, and `range` is the lowest and highest pitch to fit in. */
 export function drawPitchLine(c: HTMLCanvasElement, points: { x: number; hz: number }[], range: [low: number, high: number]) {
