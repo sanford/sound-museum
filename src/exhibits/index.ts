@@ -1,4 +1,5 @@
 import { defender } from './defender.ts';
+import { robotron } from './robotron.ts';
 import { stargate } from './stargate.ts';
 import type { Sound } from './types.ts';
 
@@ -6,6 +7,7 @@ import type { Sound } from './types.ts';
 export const exhibits = [
   { game: defender, shots: ['Fire', 'Human caught', 'Planet explodes', 'Player death'] },
   { game: stargate, shots: ['Fire', 'Lander absorbs human', 'Warp', 'Human caught'] },
+  { game: robotron, shots: ['Grunts march', 'Human reprogrammed', 'Wave start', 'Tank shot'] },
 ];
 
 /** The sounds on the home page's playable wall: two rows of six, like the keys that play them. */

@@ -25,7 +25,8 @@ export interface SliderDef<P> {
 /** A synthesis routine plus everything the page needs to show controls for it. */
 export interface Engine<P> {
   sliders: SliderDef<P>[];
-  render(params: P, maxCycles: number, clock: number): DacStream;
+  /** `level` is where the output was before this sound; some start from there. */
+  render(params: P, maxCycles: number, clock: number, level?: number): DacStream;
   /** The same sound as an editable recipe, written from these settings. */
   recipe(params: P): Recipe;
 }

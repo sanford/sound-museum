@@ -36,7 +36,7 @@ export interface Exhibit {
   notes: { text: string[]; specs: [name: string, value: string][] };
 }
 
-/** Williams used the same sound board in both Defender and Stargate. */
+/** Williams used the same sound board in Defender, Stargate and Robotron. */
 export const WILLIAMS_BOARD: [name: string, value: string][] = [
   ['Sound CPU', 'Motorola 6808, an 8-bit chip running at 0.895 MHz (a 3.58 MHz crystal divided by 4)'],
   ['Sound output', 'MC1408 8-bit DAC, which turns a number from 0 to 255 into a voltage. One channel, mono'],

@@ -43,6 +43,9 @@ export const WORDS: [example: string, meaning: string][] = [
   ['onOff({ off, on, delay })', 'One cycle: off for a number of counts, then on.'],
   ['swing({ first, second, hold })', 'Flip up and down, waiting `first` then `second`, until `hold` runs out.'],
   ['voices(pitches, { count })', 'Add up to four square waves together, each half as loud as the last.'],
+  ['put(level, ticks)', 'Set the output to a level from 0 to 255, then wait. The sound CPU ticks 895 times a millisecond.'],
+  ['wait(ticks)', 'Wait without changing the output.'],
+  ['bit()', 'A random 0 or 1.'],
   ['cut(frames, () => { ... })', 'Play something, but cut it off after a number of video frames.'],
   ['hold(ms)', 'Freeze the output where it is.'],
   ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
@@ -173,20 +176,20 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       dac.t += 14;
     },
 
-    glide(options: { speed: number; vary?: boolean; count?: number; seconds?: number }) {
+    glide(options: { speed: number; vary?: boolean; slowest?: number; count?: number; seconds?: number }) {
       const speed = Math.floor(number(options.speed, 'speed', 1, 65535));
       const first = starts('glide');
       dac.t += first ? 27 : 50 + (speed < 256 ? 6 : 0);
       if (options.seconds === undefined) {
         const count = number(options.count ?? 1000, 'count', 2, 65536);
-        if (glide(dac, random, speed, Boolean(options.vary), count, dac.level, until) === undefined) throw TIME_UP;
+        if (glide(dac, random, speed, Boolean(options.vary), count, dac.level, until, options.slowest) === undefined) throw TIME_UP;
         return;
       }
       // The original has no end. Its sample counter still runs, and nudges the noise each time it wraps.
       const end = dac.t - 27 + number(options.seconds, 'seconds', 0, 60) * clock;
       let level: number | undefined = dac.level;
       for (let count = 63772; level !== undefined; count = 65536) {
-        level = glide(dac, random, speed, Boolean(options.vary), count, level, Math.min(end, until));
+        level = glide(dac, random, speed, Boolean(options.vary), count, level, Math.min(end, until), options.slowest);
       }
       checkTime();
     },
@@ -220,6 +223,18 @@ export function runRecipe(code: string, maxCycles: number, clock: number): Recip
       swingFirst = first;
       if (!swing(dac, first, second, hold, until)) throw TIME_UP;
     },
+
+    put(value: number, ticks = 0) {
+      starts('put');
+      dac.write(byte(Math.floor(number(value, 'The level', -Infinity, Infinity))));
+      dac.t += number(ticks, 'The wait', 0, 1e9);
+      checkTime();
+    },
+    wait(ticks: number) {
+      dac.t += number(ticks, 'wait', 0, 1e9);
+      checkTime();
+    },
+    bit: () => random.next(),
 
     voices(pitches: number[], options: { count?: number } = {}) {
       checkTable(pitches, 'voices');

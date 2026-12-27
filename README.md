@@ -13,7 +13,7 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/exhibits/`: the settings and notes for each game
 - `src/lib/audio.ts`: DAC output to audio, and `.wav` export
 
-No ROMs belong in this repo. The pictures in `public/stargate` and `public/defender` are screenshots of the games; the scripts that take them, `tools/*-shots.sh`, are in the internal repo.
+No ROMs belong in this repo. The pictures in the game folders under `public` are screenshots of the games; the scripts that take them, `tools/*-shots.sh`, are in the internal repo.
 
 To add a game: describe it in `src/exhibits/`, list it in `src/exhibits/index.ts`, copy `stargate/index.html` to a folder named after it and change the game's name in it, and add that page to `vite.config.ts`.
 

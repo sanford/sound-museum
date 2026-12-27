@@ -8,17 +8,17 @@ import type { RiserParams, RisingSquareParams, ScreamParams, SquareParams } from
 export interface Recipe { name: string; code: string }
 
 /** A slider whose range always includes its value. */
-const slider = (label: string, value: number, min: number, max: number, step?: number) =>
+export const slider = (label: string, value: number, min: number, max: number, step?: number) =>
   `slider('${label}', ${value}, ${Math.min(min, value)}, ${Math.max(max, value)}${step ? `, ${step}` : ''})`;
 
-function list(name: string, values: number[]): string {
+export function list(name: string, values: number[]): string {
   if (values.length <= 16) return `const ${name} = [${values.join(', ')}]`;
   const rows = [];
   for (let i = 0; i < values.length; i += 18) rows.push(`  ${values.slice(i, i + 18).join(', ')},`);
   return `const ${name} = [\n${rows.join('\n')}\n]`;
 }
 
-const original = (code: string): Recipe => ({ name: 'Original recipe', code });
+export const original = (code: string): Recipe => ({ name: 'Original recipe', code });
 const seed = (value: number) => `seed(${slider('Random seed', value, 1, 65535)})`;
 
 export function wavetableRecipe(p: GWaveParams): Recipe {
@@ -158,9 +158,9 @@ for (let delay = start; delay > 0 && delay < 256; delay += step) {
 }
 
 /** The part that slows down and stops, shared by every explosion. */
-const slowing = (speed: string, vary: boolean, count: string, shift: number) => `let speed = ${speed}
+const slowing = (speed: string, vary: boolean, count: string, shift: number, slowest?: number) => `let speed = ${speed}
   do {
-    glide({ speed, vary: ${vary}, count: ${count} })
+    glide({ speed, vary: ${vary}, count: ${count}${slowest === undefined ? '' : `, slowest: ${slowest}`} })
     speed -= floor(speed / ${2 ** shift})
   } while (speed >= ${2 ** shift})`;
 
@@ -178,7 +178,7 @@ glide({ speed: start, vary: ${Boolean(p.randomSpeed)}, seconds: ${slider('Second
   }
   return original(`${top}const count = ${slider('Slow-down interval', p.segment, 50, 4000)}
 
-${slowing('start', Boolean(p.randomSpeed), 'count', p.slowShift).replace(/^ {2}/gm, '')}
+${slowing('start', Boolean(p.randomSpeed), 'count', p.slowShift, p.slowest).replace(/^ {2}/gm, '')}
 `);
 }
 

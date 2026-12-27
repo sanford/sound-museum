@@ -11,6 +11,14 @@ import {
 import {
   burstRecipe, crackleRecipe, explosionRecipe, pulseRecipe, riserRecipe, risingSquareRecipe, rumbleRecipe, screamRecipe, squareRecipe, warpRecipe, wavetableRecipe,
 } from '../recipes/templates.ts';
+import {
+  BLEEPS_SLIDERS, BUZZ_SLIDERS, CLICKS_SLIDERS, DROP_SLIDERS, HUM_SLIDERS, SIREN_SLIDERS, STAIRS_SLIDERS, STORM_SLIDERS, TRIO_SLIDERS,
+  renderBleeps, renderBuzz, renderClicks, renderDrop, renderHum, renderSiren, renderStairs, renderStorm, renderTrio,
+  type BleepsParams, type BuzzParams, type ClicksParams, type DropParams, type HumParams, type SirenParams, type StairsParams, type StormParams, type TrioParams,
+} from './robot.ts';
+import {
+  bleepsRecipe, buzzRecipe, clicksRecipe, dropRecipe, humRecipe, sirenRecipe, stairsRecipe, stormRecipe, trioRecipe,
+} from '../recipes/robot.ts';
 import type { Engine } from './types.ts';
 
 export const wavetable: Engine<GWaveParams> = { sliders: GWAVE_SLIDERS, render: renderGWave, recipe: wavetableRecipe };
@@ -24,3 +32,12 @@ export const square: Engine<SquareParams> = { sliders: SQUARE_SLIDERS, render: r
 export const risingSquare: Engine<RisingSquareParams> = { sliders: RISING_SQUARE_SLIDERS, render: renderRisingSquare, recipe: risingSquareRecipe };
 export const riser: Engine<RiserParams> = { sliders: RISER_SLIDERS, render: renderRiser, recipe: riserRecipe };
 export const scream: Engine<ScreamParams> = { sliders: SCREAM_SLIDERS, render: renderScream, recipe: screamRecipe };
+export const siren: Engine<SirenParams> = { sliders: SIREN_SLIDERS, render: renderSiren, recipe: sirenRecipe };
+export const bleeps: Engine<BleepsParams> = { sliders: BLEEPS_SLIDERS, render: renderBleeps, recipe: bleepsRecipe };
+export const drop: Engine<DropParams> = { sliders: DROP_SLIDERS, render: renderDrop, recipe: dropRecipe };
+export const buzz: Engine<BuzzParams> = { sliders: BUZZ_SLIDERS, render: renderBuzz, recipe: buzzRecipe };
+export const clicks: Engine<ClicksParams> = { sliders: CLICKS_SLIDERS, render: renderClicks, recipe: clicksRecipe };
+export const stairs: Engine<StairsParams> = { sliders: STAIRS_SLIDERS, render: renderStairs, recipe: stairsRecipe };
+export const hum: Engine<HumParams> = { sliders: HUM_SLIDERS, render: renderHum, recipe: humRecipe };
+export const trio: Engine<TrioParams> = { sliders: TRIO_SLIDERS, render: renderTrio, recipe: trioRecipe };
+export const storm: Engine<StormParams> = { sliders: STORM_SLIDERS, render: renderStorm, recipe: stormRecipe };

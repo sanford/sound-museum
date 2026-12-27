@@ -105,6 +105,8 @@ export interface RumbleParams {
   segment: number;
   /** How gently it slows: speed loses 1/2^n each time. */
   slowShift: number;
+  /** Added to every random speed. Robotron's version of this sound has it; Stargate's does not. */
+  slowest?: number;
   /** Length in tenths of a second when it doesn't slow down by itself. */
   hold: number;
   seed: number;
@@ -124,7 +126,7 @@ export const RUMBLE_SLIDERS: SliderDef<RumbleParams>[] = [
  * Glide between random levels for `count` samples. `speed` is in 1/256ths of a level per sample.
  * Returns the level it had reached, or undefined if it ran into `until`.
  */
-export function glide(dac: Dac, random: ShiftRegister, speed: number, randomSpeed: boolean, count: number, level: number, until: number): number | undefined {
+export function glide(dac: Dac, random: ShiftRegister, speed: number, randomSpeed: boolean, count: number, level: number, until: number, slowest?: number): number | undefined {
   let left = count;
   for (;;) {
     random.next(level);
@@ -134,6 +136,7 @@ export function glide(dac: Dac, random: ShiftRegister, speed: number, randomSpee
     if (randomSpeed) {
       step = (((speed >> 8) & random.high) << 8) | (speed & 0xff);
       dac.t += 3;
+      if (slowest !== undefined) { step += slowest << 8; dac.t += 3; }
     }
     dac.t += 10 + 4;
     // Glide to the target; the fraction starts at the low byte of the speed, as on the original.
@@ -166,7 +169,7 @@ export function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'h
   let level: number | undefined = dac.level;
   dac.t += 27;
   for (;;) {
-    level = glide(dac, random, speed, p.randomSpeed === 1, count, level, until);
+    level = glide(dac, random, speed, p.randomSpeed === 1, count, level, until, p.slowest);
     if (level === undefined) return false;
     if (!p.slows) { count = 0x10000; continue; }
     speed -= speed >> p.slowShift;
@@ -176,8 +179,9 @@ export function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'h
   }
 }
 
-export function renderRumble(p: RumbleParams, maxCycles: number, clock: number): DacStream {
+export function renderRumble(p: RumbleParams, maxCycles: number, clock: number, level = 0xff): DacStream {
   const dac = new Dac();
+  dac.level = level;
   const held = !p.slows && (p.hold / 10) * clock < maxCycles;
   const ended = rumble(dac, new ShiftRegister(p.seed), p, held ? (p.hold / 10) * clock : maxCycles);
   return dac.finish(!ended && !held);

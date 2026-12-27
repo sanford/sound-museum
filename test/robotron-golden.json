@@ -1,0 +1,217 @@
+{
+ "1 Player Start": {
+  "writes": 3360,
+  "hashed": 3360,
+  "sha256": "63c7b084405294c95b953ec9ad6df4444fc6d9db95f42de612581cb8f9baf7a7"
+ },
+ "2 Player Start": {
+  "writes": 6144,
+  "hashed": 6144,
+  "sha256": "b54187b4d76f4cdaa11c5156ec7e84ece520a4cdd621c1e87a2f568d130f0e0f"
+ },
+ "Extra man": {
+  "writes": 13981,
+  "hashed": 13981,
+  "sha256": "a033598a3b7df1b3ac3ec690665ea049527cdf690bebaa075ef3ae9cfdb774b6"
+ },
+ "Coin 1": {
+  "writes": 2880,
+  "hashed": 2880,
+  "sha256": "e29d45abc57a88c7a7e8683e8ad16422ec7d83c316f2a55f6eaeb0649cf613fb"
+ },
+ "Coin 2": {
+  "writes": 448,
+  "hashed": 448,
+  "sha256": "11ec0b570cf4c91987075be0b5d9620f0bdd2175240e2f02d2e5eb6b12910559"
+ },
+ "Coin 3": {
+  "writes": 17280,
+  "hashed": 17280,
+  "sha256": "cc5098c227743be70fcba4c20a57c36d9c287bd16db4f8f329218f18c21c213b"
+ },
+ "Coin 4": {
+  "writes": 10160,
+  "hashed": 10160,
+  "sha256": "a851a267cee37b1bc8c373a45d00366badd3d938a28afdf9424a66cd8c354423"
+ },
+ "Coin 5": {
+  "writes": 2657,
+  "hashed": 2657,
+  "sha256": "da1151e4b133dd115d487a9bebef907aa695b46b4f1ee41da48837690f0f0c9b"
+ },
+ "Coin 6": {
+  "writes": 663,
+  "hashed": 663,
+  "sha256": "554879c8bff8efeb978113e95f0a35902e64f9e05ed509d7b675a3ab306cf8ef"
+ },
+ "Coin 7": {
+  "writes": 89854,
+  "hashed": 20000,
+  "sha256": "344842bd24211e133aabaee8ad0409a2f96697016572b177cfa50bbc6e824a5b"
+ },
+ "Coin 8": {
+  "writes": 263268,
+  "hashed": 20000,
+  "sha256": "7cfcb2ed616784581e775d37888e42c35277d0a30d0bf3561932674bf233a1b3"
+ },
+ "Fire": {
+  "writes": 2816,
+  "hashed": 2816,
+  "sha256": "0fc2cf8aca201ff8ec7d1e8981e5fa529a26918e3c24c5baee32260ee8659d11"
+ },
+ "Human saved": {
+  "writes": 9840,
+  "hashed": 9840,
+  "sha256": "0335df8db40f2d6de6efbc687234549de42561867f2e71d885fa92902d231b77"
+ },
+ "Human killed": {
+  "writes": 24320,
+  "hashed": 20000,
+  "sha256": "e764ea305c3fdc8654334db3f5305587e3761a594e8372feafb5f600dc42c1d3"
+ },
+ "Grunts march": {
+  "writes": 4320,
+  "hashed": 4320,
+  "sha256": "3554f340a3435e0ce64d97c21df54c61073219f7fca8ea2b833dedd60105c7a5"
+ },
+ "Enforcer appears": {
+  "writes": 425344,
+  "hashed": 20000,
+  "sha256": "3d739d65b533445bb841f03056b6fb8fc1d0fbd2c8acee573bd8ed31f1a1499d"
+ },
+ "Enforcer shot": {
+  "writes": 4347,
+  "hashed": 4347,
+  "sha256": "1da82b2bf85b316f2cf1fabf4f74177c802d526c1d39ca77359dea061177fb90"
+ },
+ "Prog appears": {
+  "writes": 386,
+  "hashed": 386,
+  "sha256": "00cb9e3c78cef25df848b9ee63789719a23d34841ffe4e5e69c2d1bac53f16b0"
+ },
+ "Tank appears": {
+  "writes": 257,
+  "hashed": 257,
+  "sha256": "3b38b6b4c88eea31290298e566707af6af32874bd468928a7d1078ba09e859f1"
+ },
+ "Tank shot": {
+  "writes": 26064,
+  "hashed": 20000,
+  "sha256": "72bad7f5257eef766d8153539844e063e00fb7b404084228537d9d62b63390a2"
+ },
+ "Electrode hit": {
+  "writes": 74040,
+  "hashed": 20000,
+  "sha256": "5bf8f2eb8c134c19b6187593acb8ee0559aa0948f0f4d629fee3ff20dc7d092b"
+ },
+ "Hulk hit": {
+  "writes": 4320,
+  "hashed": 4320,
+  "sha256": "3554f340a3435e0ce64d97c21df54c61073219f7fca8ea2b833dedd60105c7a5"
+ },
+ "Spheroid hit": {
+  "writes": 880,
+  "hashed": 880,
+  "sha256": "27540f957d0592dcd1f01ecca7da74869d7be7b58edf963e404b13d2407271a1"
+ },
+ "Tank hit": {
+  "writes": 386,
+  "hashed": 386,
+  "sha256": "00cb9e3c78cef25df848b9ee63789719a23d34841ffe4e5e69c2d1bac53f16b0"
+ },
+ "Sound 21": {
+  "writes": 6720,
+  "hashed": 6720,
+  "sha256": "40697f23515468130ec9e6a9c4358ae9c2b1ed0904cc91a86db9da74d7b6b5d4"
+ },
+ "Sound 22": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "96367d989f70e0b46c867f3bb2b5205d7be43327a126f0a712fe46cc038364c8"
+ },
+ "Sound 23": {
+  "writes": 5952,
+  "hashed": 5952,
+  "sha256": "f2902fcd009ecd62d1bc72d84a8e72471c643198b54964ad57a0cca38e486c99"
+ },
+ "Sound 26": {
+  "writes": 10560,
+  "hashed": 10560,
+  "sha256": "a7d95595a9e667f869c40755c69fd61a291f66b138956aee94020779a6906372"
+ },
+ "Sound 29": {
+  "writes": 35664,
+  "hashed": 20000,
+  "sha256": "257fe9d2645621f6ab5d84cea340c3aea5fee6d7647713582e4a5a4eab51b32d"
+ },
+ "Sound 2A": {
+  "writes": 2496,
+  "hashed": 2496,
+  "sha256": "80f565ef6d3a3a861ba22c9b0249e4c30d3c96e7ee1726d0c204603f5aa40f2a"
+ },
+ "Sound 2B": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "03f131a999ff10e7b5546c54284a440dee77cbe9a255a4f34a0f5cff7d901606"
+ },
+ "Sound 2C": {
+  "writes": 470,
+  "hashed": 470,
+  "sha256": "0d44a4a49c22584a7f3da670d107f70f8b8b41233f9eccc5cfd2758622891b94"
+ },
+ "Sound 2E": {
+  "writes": 2124,
+  "hashed": 2124,
+  "sha256": "b4a44cf73d585f8c6b1ac5668992c575e102521ee1b3ff28bf6afd8e3fa8916e"
+ },
+ "Sound 2F": {
+  "writes": 3344,
+  "hashed": 3344,
+  "sha256": "52c002324f4de50204c85a3ed1f2552a0265a9096cc0bcbb9a382de451e53084"
+ },
+ "Sound 30": {
+  "writes": 763,
+  "hashed": 763,
+  "sha256": "c9741b7c712ada84c70dcf266464cea38ac16300b8609fa3b672ecd20d2b5508"
+ },
+ "Sound 31": {
+  "writes": null,
+  "hashed": 20000,
+  "sha256": "d40e8c928fdd4374a89411095a8304393a8a5d217f6a1fdb216e0529bbf7b08b"
+ },
+ "Sound 32": {
+  "writes": 1001,
+  "hashed": 1001,
+  "sha256": "65f15b5b086406be3d033dab3f68a4e98fd0b0c38f902e1010b591f6da6630e7"
+ },
+ "Sound 33": {
+  "writes": 5776,
+  "hashed": 5776,
+  "sha256": "83bea640e4aca6bb4439bd71d2d29bb679b8e7fef0660ef7319c4e449c8bee0a"
+ },
+ "Sound 34": {
+  "writes": 9264,
+  "hashed": 9264,
+  "sha256": "c45ea96e83e05d7ce97ee87e77cd6aeb35e3318c9997a5a5be9ca936d42fe7e5"
+ },
+ "Sound 37": {
+  "writes": 3496,
+  "hashed": 3496,
+  "sha256": "ab6e147b5854e4d4f776163ce41ea27ffbcaeb3dcc04bfff1617f4fdc4ce682e"
+ },
+ "Sound 38": {
+  "writes": 3490,
+  "hashed": 3490,
+  "sha256": "b7e4e7e167ae7de3a70bbf28d030d6d05696eb97b77c6be27fe04214b3bfba02"
+ },
+ "Sound 39": {
+  "writes": 12134,
+  "hashed": 12134,
+  "sha256": "ed71674bd4db749674a1b41c66d31366e7444c5a37cdb0105d3915fb0dcf2be9"
+ },
+ "Sound 3B": {
+  "writes": 134,
+  "hashed": 134,
+  "sha256": "d723ce197d5141f3b36274b42aa3f3d88b0b0e438064a7dce7801f71165cc007"
+ }
+}
