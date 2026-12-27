@@ -39,13 +39,13 @@
       </section>
       <div class="side">
         <div id="player"></div>
+        <section class="panel" id="settings" aria-labelledby="settings-title" hidden><h3 id="settings-title">This program’s sliders</h3><div id="knobs"></div></section>
         <div class="actions">
           <button class="go quiet" id="download">Download .wav</button>
+          <button class="go quiet" id="back" hidden>Bring back my program</button>
         </div>
-        <button class="go quiet" id="back" hidden>Bring back my program</button>
         <label class="load">Load a museum sound<select id="load"><option value="">Choose one…</option></select></label>
-        <p class="hint">Or type <kbd>LOAD "WARP"</kbd>. Your program is saved in this browser as you type.</p>
-        <section class="panel" id="settings" aria-labelledby="settings-title" hidden><h3 id="settings-title">This program’s sliders</h3><div id="knobs"></div></section>
+        <p class="hint">Or type <kbd>LOAD "WARP"</kbd>. Your program is saved in this browser as you type.<span id="emacs" hidden> Basic Emacs keys work too.</span></p>
       </div>
     </div>
     <section aria-labelledby="simple-title">

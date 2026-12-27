@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asCode, command, disk, find, listing, loadable, place, receive, send } from '../src/basic.ts';
+import { emacs } from '../src/lib/emacs.ts';
 import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
 import { SIMPLE } from '../src/recipes/simple.ts';
 import { statements } from '../src/recipes/statements.ts';
@@ -104,4 +105,36 @@ test('a sound goes from its page to the sandbox, with any changes, once', () => 
   assert.equal(kept.size, 0);
   assert.equal(receive('#stargate/nothing'), undefined);
   assert.equal(receive('#sinistar/i-hunger'), undefined);
+});
+
+test('Emacs keys move, cut and bring back', () => {
+  const press = emacs();
+  let text = 'beep(440)\nzap(900, 200)\nboom()', at = 14;
+  const key = (name: string, from = at, to = at) => {
+    const [mod, k] = name.split('-'), code = { '<': 'Comma', '>': 'Period', Backspace: 'Backspace' }[k] ?? `Key${k.toUpperCase()}`;
+    const edit = press({ key: k, code, ctrlKey: mod === 'C', altKey: mod === 'M', metaKey: false, shiftKey: '<>'.includes(k) }, text, from, to);
+    if (!edit) return;
+    if (edit.text !== undefined) { text = text.slice(0, edit.from) + edit.text + text.slice(edit.to); at = edit.from + edit.text.length; }
+    if (edit.at !== undefined) at = edit.at;
+  };
+  key('C-a'); assert.equal(at, 10);
+  key('C-e'); assert.equal(at, 23);
+  key('C-a'); key('M-f'); assert.equal(at, 13);
+  key('M-f'); assert.equal(at, 17);
+  key('M-b'); assert.equal(at, 14);
+  key('C-k'); assert.equal(text, 'beep(440)\nzap(\nboom()');
+  key('C-k'); assert.equal(text, 'beep(440)\nzap(boom()');
+  key('C-y'); assert.equal(text, 'beep(440)\nzap(900, 200)\nboom()', 'cuts in a row come back together');
+  key('M-<'); assert.equal(at, 0);
+  key('M-d'); assert.equal(text.slice(0, 5), '(440)');
+  key('M->'); assert.equal(at, text.length);
+  key('C-y'); assert.ok(text.endsWith('boom()beep'));
+  key('M-Backspace'); assert.ok(text.endsWith('boom()'));
+  key('C-w', 0, 5); assert.equal(text[0], '\n');
+  key('C-y'); assert.equal(text.slice(0, 6), '(440)\n');
+  key('C-k'); at = 0; key('C-k'); at = 1; key('C-y'); assert.equal(text.slice(0, 7), '\n(440)z', 'cuts in different places stay apart');
+  text = '(440)\n'; at = 5;
+  key('C-o'); assert.deepEqual([text.slice(0, 7), at], ['(440)\n\n', 5]);
+  assert.equal(press({ key: 'f', code: 'KeyF', ctrlKey: true, altKey: false, metaKey: false, shiftKey: false }, text, 0, 0), undefined, 'the Mac does this one');
+  assert.equal(press({ key: 'a', code: 'KeyA', ctrlKey: false, altKey: false, metaKey: true, shiftKey: false }, text, 0, 0), undefined);
 });

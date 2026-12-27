@@ -1,5 +1,6 @@
 import { asCode, command, disk, find, listing, loadable, receive, type OnDisk } from './basic.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
+import { emacs } from './lib/emacs.ts';
 import { programKnobs, setSlider } from './lib/knobs.ts';
 import { createPlayer, RATE } from './lib/player.ts';
 import { run } from './recipes/client.ts';
@@ -44,7 +45,7 @@ function spot(at: number) {
 /** Scroll the screen so that a place in the program shows. */
 function reveal(at: number) {
   const { top, tall } = spot(at);
-  if (top < box.scrollTop) box.scrollTop = top;
+  if (top < box.scrollTop) box.scrollTop = top < tall ? 0 : top;
   else if (top + 2 * tall > box.scrollTop + box.clientHeight) box.scrollTop = top + 2 * tall - box.clientHeight;
   blink();
 }
@@ -125,7 +126,7 @@ async function perform({ line, quiet = false }: { line?: number; quiet?: boolean
   stale = false;
   if (!quiet) say(stream.times.length || line !== undefined ? 'READY.' : 'That ran, but it made no sound.');
   if (!stream.times.length) { if (line === undefined) player.load(new Float32Array(1)); return false; }
-  player.load(streamToAudio(stream, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : 'Your whole program' });
+  player.load(streamToAudio(stream, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : 'What the program sounds like' });
   return true;
 }
 const play = async (line?: number) => { player.stop(); if (await perform({ line })) player.play(); };
@@ -184,16 +185,41 @@ box.addEventListener('beforeinput', (e) => {
   e.preventDefault();
   enter();
 });
-box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void play(); } });
+const isMac = /Mac/.test(navigator.platform), emacsKey = emacs();
+box.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void play(); return; }
+  if (!isMac) return;
+  if (e.ctrlKey && (e.key === '/' || e.key === '_')) { e.preventDefault(); document.execCommand('undo'); return; }
+  if (e.ctrlKey !== e.altKey && !e.metaKey && !e.shiftKey && (e.ctrlKey ? e.key === 'v' : e.code === 'KeyV')) { e.preventDefault(); page(e.ctrlKey ? 1 : -1); return; }
+  const edit = emacsKey(e, box.value, box.selectionStart, box.selectionEnd);
+  if (!edit) return;
+  e.preventDefault();
+  if (edit.text !== undefined && (edit.text || edit.from < edit.to)) { write(edit.text, edit.from, edit.to); touched(); }
+  if (edit.at !== undefined) { box.setSelectionRange(edit.at, edit.at); reveal(edit.at); }
+});
+/** Move the cursor a screenful down or up. */
+function page(way: number) {
+  const lines = Math.max(1, Math.floor(box.clientHeight / spot(0).tall / 1.3) - 2);
+  let at = box.selectionEnd;
+  for (let i = 0; i < lines; i++) at = way > 0 ? Math.min(box.value.length, lineAt(at).to + 1) : Math.max(0, lineAt(at).from - 1);
+  at = lineAt(at).from;
+  box.setSelectionRange(at, at);
+  reveal(at);
+}
+/** The visitor changed the program, so picture its sound again once they pause. */
+function touched() {
+  save();
+  stale = true;
+  clearTimeout(typing);
+  typing = window.setTimeout(() => { if (!player.playing) void perform({ quiet: true }); }, 400);
+}
 box.oninput = (e) => {
   if (mine) return;
   // A closing bracket on a line of its own belongs one step further out
   const line = lineAt(box.selectionEnd);
   if ((e as InputEvent).inputType === 'insertText' && /^ {2,}[})\]]$/.test(line.text)) write(line.text.slice(2), line.from, line.to);
-  save();
-  stale = true;
-  clearTimeout(typing);
-  typing = window.setTimeout(() => { if (!player.playing) void perform({ quiet: true }); }, 400);
+  touched();
 };
 
 /** Add a line below the one the visitor is on, or fill it in if it is empty, and play it. */
@@ -206,6 +232,7 @@ function clear() { player.stop(); replace(''); say('READY.'); void perform({ qui
 
 // ---- the page
 
+$('emacs').hidden = !isMac || matchMedia('(pointer:coarse)').matches;
 $('on-disk').textContent = String(loadable.length);
 for (const { name, example, meaning, code } of SIMPLE) {
   const tap = document.createElement('button'), li = document.createElement('li');
