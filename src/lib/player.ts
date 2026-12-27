@@ -117,6 +117,8 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   let speed = 1;
   /** Something to say about the sound itself, such as that it is still loading. */
   let message = '';
+  /** Something else is using the wave’s place, such as a recording being made. */
+  let lent = false;
   /** `from` is the sample at which it was at time `started`. */
   let playing: { node: AudioBufferSourceNode; gain: GainNode; started: number; from: number; until: number; speed: number; part: typeof look; loop?: [from: number, to: number] } | undefined;
 
@@ -200,6 +202,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   }
 
   async function toggle() {
+    if (lent) return;
     if (playing) return pause();
     if (await ready()) play();
   }
@@ -292,7 +295,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     }
     const inView = (p: Pitch) => !look || (p.at >= look.from && p.at <= look.to);
     const pitch = !pitchBox?.checked || track.audio !== audio ? '' : !track.steady ? 'No steady pitch to draw' : tooQuick(track.shown.filter(inView)) ? 'Too quick to follow. Zoom in to see the pitch' : 'Each dot is the pitch at that moment';
-    noted.textContent = round || pitch || (untouched() ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message || 'Showing the whole sound');
+    noted.textContent = lent ? 'Listening' : round || pitch || (untouched() ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message || 'The whole sound');
   }
 
   /** The pitch of the sound on show. It takes a moment to work out, so it waits until the view has settled. */
@@ -324,6 +327,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
 
   let named: boolean | undefined;
   function draw() {
+    if (lent) return;
     const from = look?.from ?? 0, at = position();
     if (wave.clientWidth && untouched() && opening!.paint) opening!.paint(wave, at > 0 && audio.length ? at / audio.length : -1);
     else if (wave.clientWidth) {
@@ -475,6 +479,14 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     get swapping() { return !!playing && playing.started + 0.004 > playing.node.context.currentTime; },
     /** A few words about the sound itself, such as that it is still loading. */
     say(text: string) { message = text; note(); },
+    /** Lend out the canvas for something else to draw on, or take it back. The controls are off meanwhile. */
+    lend(on: boolean) {
+      pause();
+      lent = on;
+      host.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input,button').forEach((control) => { control.disabled = on; });
+      if (on) note(); else lookChanged();
+      return wave;
+    },
     /** Go back to the whole sound at full speed. */
     reset() {
       pause();

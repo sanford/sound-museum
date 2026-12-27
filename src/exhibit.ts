@@ -8,8 +8,8 @@ import { newIssue } from './lib/github.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, peakOf, streamToAudio } from './lib/audio.ts';
 import { seconds, times, type Dial, type Step, type Try } from './analysis/kit.ts';
-import { createPlayer, fadeOut, hush, RATE, sharedContext, source, takeTurn, type Opening, type Player } from './lib/player.ts';
-import { closeStart, drawClose, drawPeaks, drawPitch, measurePeaks, surface, type Peaks } from './lib/scope.ts';
+import { createPlayer, hush, RATE, type Opening, type Player } from './lib/player.ts';
+import { closeStart, drawClose, drawPitch, surface } from './lib/scope.ts';
 
 const MAX_SECONDS = 30;
 const longest = () => sound.seconds ?? MAX_SECONDS;
@@ -37,65 +37,15 @@ const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) 
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
 /** The player at the top of the page, which has the finished sound. */
 let player: Player | undefined;
-/** An earlier stage of a voice, playing since `started`. */
-let playing: { node: AudioBufferSourceNode; gain: GainNode; started: number; stage: Early; heard: Float32Array } | undefined;
-const position = () => (playing ? (playing.node.context.currentTime - playing.started) * RATE : -1);
-
-/** A voice passes through three stages. The last is the finished sound, which every other kind of sound has too. */
-const STAGES = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
-type Stage = keyof typeof STAGES;
-const stageIds = Object.keys(STAGES) as Stage[];
-/** The stages that the player doesn’t have. */
-type Early = 'before' | 'even';
-const early: Record<Early, Float32Array<ArrayBuffer>> = { before: new Float32Array(0), even: new Float32Array(0) };
-
-// ---- playback
-
-function stop() {
-  if (!playing) return;
-  fadeOut(playing);
-  const { stage } = playing;
-  playing = undefined;
-  $(`play-${stage}`).textContent = STAGES[stage];
-  drawChain();
-}
-
-function play(stage: Early) {
-  stop();
-  const heard = early[stage];
-  if (!heard.length) return;
-  takeTurn(stop);
-  const context = sharedContext();
-  const { node, gain } = source(context, heard);
-  node.onended = stop;
-  node.start();
-  playing = { node, gain, started: context.currentTime, stage, heard };
-  $(`play-${stage}`).textContent = 'Stop';
-  requestAnimationFrame(tick);
-}
-
-function tick() {
-  if (!playing) return;
-  drawChain();
-  requestAnimationFrame(tick);
+/** A voice passes through three stages, with a player each. The last is the finished sound, which every other kind of sound has too. */
+const early: Record<'before' | 'even', Float32Array<ArrayBuffer>> = { before: new Float32Array(0), even: new Float32Array(0) };
+const STAGES = { before: 'The source recording', even: 'The evened-out voice', after: 'What the chip says' };
+const chain = (Object.keys(STAGES) as (keyof typeof STAGES)[]).map((stage) => ({ stage, player: createPlayer($(stage), { small: true, label: STAGES[stage] }) }));
+function loadChain() {
+  if (!$('chain').hidden) for (const { stage, player } of chain) player.load(stage === 'after' ? audio : early[stage]);
 }
 
 // ---- drawing
-
-let stagePeaks: Record<Stage, Peaks> = { before: [], even: [], after: [] };
-const chained = () => !$('chain').hidden && !tab;
-function measure() {
-  if (!chained()) return;
-  const wave = (stage: Stage) => measurePeaks(stage === 'after' ? audio : early[stage], canvas(stage).clientWidth);
-  stagePeaks = { before: wave('before'), even: wave('even'), after: wave('after') };
-}
-
-/** The stages of a voice. The last of them is the sound in the player. */
-function drawChain() {
-  if (!chained()) return;
-  for (const stage of stageIds) drawPeaks(canvas(stage), stagePeaks[stage], stage === 'after' ? player?.progress : playing?.stage === stage ? position() / playing.heard.length : -1);
-  $('play-after').textContent = player?.playing ? 'Pause' : STAGES.after;
-}
 
 function drawBars(c: HTMLCanvasElement, values: number[], fromMiddle: boolean) {
   const { g, w, h } = surface(c);
@@ -378,7 +328,7 @@ const slotted = () => sound.slot !== undefined && $<HTMLInputElement>('slot').ch
 function show(stream: DacStream, original: boolean) {
   hush();
   audio = streamToAudio(stream, game.clock, RATE);
-  measure();
+  loadChain();
   player!.load(audio);
   player!.say(stream.truncated ? `Cut off at ${longest()} seconds` : '');
   $<HTMLButtonElement>('reset').disabled = original;
@@ -390,7 +340,7 @@ async function load(wanted: Sound): Promise<boolean> {
   hush();
   audio = new Float32Array(0);
   early.before = early.even = audio;
-  measure();
+  loadChain();
   player!.load(audio);
   player!.say('Loading the recording');
   try {
@@ -540,6 +490,7 @@ const link = (text: string, href: string) => Object.assign(document.createElemen
 function select(next: Sound) {
   hush();
   player!.reset();
+  for (const { player } of chain) player.reset();
   // The old sound's prompts would not fit the new one
   trying = undefined;
   tryRows = [];
@@ -689,9 +640,7 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
-const togglePlay = async (stage: Early) => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
-player = createPlayer($('player'), { ready: () => ready, moved: drawChain });
-for (const stage of stageIds) for (const id of [stage, `play-${stage}`]) $(id).onclick = () => void (stage === 'after' ? player!.toggle() : togglePlay(stage));
+player = createPlayer($('player'), { ready: () => ready });
 $('reset').onclick = () => {
   params = structuredClone(sound.params);
   patternText.setCustomValidity('');
@@ -707,7 +656,7 @@ $('download').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measure(); drawChain(); if (!tab) drawEditors(); drawTries(); }).observe(document.body);
+new ResizeObserver(() => { if (!tab) drawEditors(); drawTries(); }).observe(document.body);
 /** The address can name a sound, as in /stargate/#mutant-shot. */
 const fromAddress = () => game.sounds.find((s) => s.slug === location.hash.slice(1)) ?? game.sounds[0];
 window.addEventListener('hashchange', () => select(fromAddress()));

@@ -1,13 +1,13 @@
 import { bitsPerSecond, encode, pack } from './engines/cvsd.ts';
 import type { DacStream } from './engines/types.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
-import { drawBits, drawPeaks, measurePeaks, surface, type Peaks } from './lib/scope.ts';
+import { createPlayer, hush, RATE, sharedContext } from './lib/player.ts';
+import { drawBits, surface } from './lib/scope.ts';
 import { LINES, readRecording } from './lib/recording.ts';
 import { evenOut, prepare, resample, robotVoice } from './lib/voice.ts';
 import { run } from './recipes/client.ts';
 import { SPEECH_RECIPE } from './recipes/speech.ts';
 
-const RATE = 48000;
 const CLOCK = 3579545 / 4;
 const MAX_SECONDS = 8;
 /** How many bits the close-up shows. */
@@ -16,69 +16,14 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const codeBox = $<HTMLTextAreaElement>('code');
 
 type Audio = Float32Array<ArrayBuffer>;
-const VIEWS = ['before', 'even', 'after'] as const;
-type View = (typeof VIEWS)[number];
-const empty = () => ({ audio: new Float32Array(0) as Audio, peaks: [] as Peaks });
-const views: Record<View, ReturnType<typeof empty>> = { before: empty(), even: empty(), after: empty() };
+const players = {
+  before: createPlayer($('before'), { small: true, label: 'The source recording' }),
+  even: createPlayer($('even'), { small: true, label: 'The evened-out voice' }),
+  after: createPlayer($('after'), { small: true, label: 'What the chip says' }),
+};
+let made: Audio = new Float32Array(0);
 let bits = new Uint8Array(0);
 let stream: DacStream | undefined;
-
-// ---- playing
-
-let context: AudioContext | undefined;
-let playing: { view: View; node: AudioBufferSourceNode; started: number } | undefined;
-const labels = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
-
-function stop() {
-  if (!playing) return;
-  const { view, node } = playing;
-  playing = undefined;
-  node.onended = null;
-  node.stop();
-  $(`play-${view}`).textContent = labels[view];
-  draw(view);
-}
-
-function play(view: View) {
-  const again = playing?.view === view;
-  stop();
-  const { audio } = views[view];
-  if (again || !audio.length) return;
-  context ??= new AudioContext();
-  void context.resume();
-  const buffer = context.createBuffer(1, audio.length, RATE);
-  buffer.copyToChannel(audio, 0);
-  const node = context.createBufferSource();
-  const gain = context.createGain();
-  gain.gain.value = 0.5;
-  node.buffer = buffer;
-  node.connect(gain).connect(context.destination);
-  node.onended = stop;
-  node.start();
-  playing = { view, node, started: context.currentTime };
-  $(`play-${view}`).textContent = 'Stop';
-  requestAnimationFrame(tick);
-}
-
-function tick() {
-  if (!playing) return;
-  draw(playing.view);
-  requestAnimationFrame(tick);
-}
-
-// ---- drawing
-
-function draw(view: View) {
-  const { audio, peaks } = views[view];
-  drawPeaks($<HTMLCanvasElement>(view), peaks, playing?.view === view && context ? ((context.currentTime - playing.started) * RATE) / audio.length : -1);
-}
-
-function setAudio(view: View, audio: Audio) {
-  if (playing?.view === view) stop();
-  views[view].audio = audio;
-  views[view].peaks = measurePeaks(audio, $(view).clientWidth);
-  draw(view);
-}
 
 /** The bits around the place the slider points to. */
 function drawCloseUp() {
@@ -99,18 +44,20 @@ async function decode(thenPlay = false) {
   }
   $('code-error').textContent = '';
   stream = reply.result.stream;
-  setAudio('after', streamToAudio(stream, CLOCK, RATE));
+  made = streamToAudio(stream, CLOCK, RATE);
+  players.after.load(made);
   drawCloseUp();
-  if (thenPlay) play('after');
+  if (thenPlay) players.after.play();
 }
 
 /** Squeeze a sound into bits, then decode them. */
 async function use(sound: Audio, name: string, thenPlay = false) {
   const clip = sound.slice(0, MAX_SECONDS * RATE);
   if (!clip.length) { $('source').textContent = 'That recording is silent. Try again?'; return; }
-  setAudio('before', clip.map((v) => v * 0.95));
+  for (const player of Object.values(players)) player.reset();
+  players.before.load( clip.map((v) => v * 0.95));
   const even = evenOut(clip, RATE);
-  setAudio('even', even.map((v) => v * 0.95));
+  players.even.load( even.map((v) => v * 0.95));
   bits = encode(resample(even, RATE, bitsPerSecond(CLOCK)));
   $('source').textContent = name;
   const bytes = Math.ceil(bits.length / 8);
@@ -133,20 +80,19 @@ let recorder: MediaRecorder | undefined;
 
 /** Draw the voice as it comes in, from left to right across the time allowed. */
 function watch(mic: MediaStream, current: MediaRecorder) {
-  context ??= new AudioContext();
-  void context.resume();
+  const context = sharedContext();
   const source = context.createMediaStreamSource(mic);
   const ear = context.createAnalyser();
   ear.fftSize = 2048;
   source.connect(ear);
   const heard = new Float32Array(ear.fftSize);
-  const canvas = $<HTMLCanvasElement>('before');
+  const canvas = players.before.lend(true);
   const loud = new Float32Array(Math.max(1, canvas.clientWidth));
   const started = performance.now();
   let loudest = 0.05; // quiet microphones still fill the display
   let last = 0;
   const frame = () => {
-    if (current.state !== 'recording') { source.disconnect(); return; }
+    if (current.state !== 'recording') { source.disconnect(); players.before.lend(false); return; }
     const seconds = Math.min(MAX_SECONDS, (performance.now() - started) / 1000);
     ear.getFloatTimeDomainData(heard);
     const level = heard.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
@@ -175,12 +121,12 @@ function showRecording(on: boolean) {
   $('record').textContent = on ? 'Stop recording' : 'Record';
   $('before-title').textContent = on ? 'Listening' : 'The source recording';
   $('left').textContent = '';
-  for (const b of document.querySelectorAll<HTMLButtonElement>('#choose,#lines button,#play-before,#play-even,#play-after')) b.disabled = on;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#choose,#lines button')) b.disabled = on;
 }
 
 async function record() {
   if (recorder) { recorder.stop(); return; }
-  stop();
+  hush();
   let mic: MediaStream;
   try {
     // Browsers normally clean up a voice for phone calls, which can duck the volume part-way through.
@@ -246,17 +192,13 @@ const file = $<HTMLInputElement>('file');
 $('record').onclick = () => void record();
 $('choose').onclick = () => file.click();
 file.onchange = () => { if (file.files?.[0]) pick(); if (file.files?.[0]) void useBlob(file.files[0], file.files[0].name); file.value = ''; };
-for (const view of VIEWS) for (const id of [view, `play-${view}`]) $(id).onclick = () => { if (!recorder) play(view); };
 $('where').oninput = drawCloseUp;
 codeBox.value = SPEECH_RECIPE;
 codeBox.oninput = () => void decode();
 $('reset').onclick = () => { codeBox.value = SPEECH_RECIPE; void decode(true); };
-$('save').onclick = () => save(encodeWav(views.after.audio, RATE), 'audio/wav', 'chip-voice.wav');
+$('save').onclick = () => save(encodeWav(made, RATE), 'audio/wav', 'chip-voice.wav');
 $('save-bits').onclick = () => save(pack(bits), 'application/octet-stream', 'chip-voice.bin');
-new ResizeObserver(() => {
-  for (const view of VIEWS) setAudio(view, views[view].audio);
-  drawCloseUp();
-}).observe($('bits'));
+new ResizeObserver(drawCloseUp).observe($('bits'));
 /** The address can name a line, as in /speech/#i-hunger. */
 const first = Math.max(0, LINES.findIndex(([, name]) => name === location.hash.slice(1)));
 void useLine($('lines').querySelectorAll('button')[first], LINES[first][1], false);
