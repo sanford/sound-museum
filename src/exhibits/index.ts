@@ -5,22 +5,27 @@ import { sinistar } from './sinistar.ts';
 import { stargate } from './stargate.ts';
 import type { Sound } from './types.ts';
 
-/** The games on show, in the order they appear on the home page, with a few screenshots for each. */
+/** The games on show, in the order they appear on the home page, with the screenshot and the line of text on each card. */
 export const exhibits = [
-  { game: defender, shots: ['Fire', 'Human caught', 'Planet explodes', 'Player death'] },
-  { game: stargate, shots: ['Fire', 'Lander absorbs human', 'Warp', 'Human caught'] },
-  { game: robotron, shots: ['Grunts march', 'Human reprogrammed', 'Wave start', 'Tank shot'] },
-  { game: joust, shots: ['Egg hatches', 'Pterodactyl hit', 'Lava troll grabs', 'Bounty'] },
-  { game: sinistar, shots: ['Sinistar grows', 'Explosion', 'Stand-in roar', 'Player death'] },
+  { game: defender, cover: 'Fire', hook: 'Every sound in the game fits in 2 KB. Hear what one tiny wave can do.' },
+  { game: stargate, cover: 'Lander absorbs human', hook: 'The follow-up to Defender. Nearly the same sound program, with a new crowd of enemies.' },
+  { game: robotron, cover: 'Grunts march', hook: `The busiest room in the museum, with ${robotron.sounds.length} sounds to take apart.` },
+  { game: joust, cover: 'Pterodactyl hit', hook: 'Hear how coin flips turn into the whoosh of a wing.' },
+  { game: sinistar, cover: 'Stand-in roar', hook: 'The one that talks. Meet the voice, and the chip behind it.' },
 ];
 
-/** The sounds on the home page's playable wall: two rows of six, like the keys that play them. */
-const WALL: [game: string, sound: string][] = [
-  ['stargate', 'Start'], ['stargate', 'Coin'], ['stargate', 'Fire'], ['stargate', 'Smart Bomb'], ['stargate', 'Warp'], ['stargate', 'Player death'],
-  ['stargate', 'Human scream'], ['stargate', 'Lander pick-up'], ['stargate', 'Mutant shot'], ['stargate', 'Pod hit'], ['stargate', 'Yllabian shot'], ['stargate', 'Phred or Big Red hit'],
+/** Ideas that turn up in game after game, with sounds that use each one. The first can be played on the home page. */
+export const TRICKS: { title: string; term: string; text: string; from: [game: string, sound: string][] }[] = [
+  { title: 'Reuse one tiny wave', term: 'Wavetable', text: 'Store one short wave. Play it over and over, and change its speed or its shape as it goes.', from: [['defender', 'Start'], ['stargate', 'Pod hit'], ['defender', 'Lander pick-up'], ['stargate', 'Mutant shot']] },
+  { title: 'Flip a coin', term: 'Noise', text: 'Push the speaker in or out at random. Fast flips hiss. Slow flips crackle.', from: [['defender', 'Fire'], ['joust', 'Wing up'], ['stargate', 'Appear'], ['robotron', 'Tank hit']] },
+  { title: 'Use just two numbers', term: 'Square wave', text: 'Send the speaker a high number, wait, send a low one, wait. A shorter wait makes a higher note.', from: [['defender', 'Free ship'], ['stargate', 'Human lands'], ['robotron', 'Extra man'], ['joust', 'Game start']] },
+  { title: 'Start again before it ends', term: 'Retriggering', text: 'Play a short blip, then cut it off and start it again. Do that many times and it turns into something new.', from: [['stargate', 'Warp'], ['defender', 'Lander absorbs human'], ['robotron', 'Human reprogrammed'], ['robotron', 'Wave start']] },
+  { title: 'Join two sounds', term: 'Sequencing', text: 'Play one sound, then cut to another. A falling note and a burst of noise make a hit.', from: [['stargate', 'Phred or Big Red hit'], ['stargate', 'Munchie hit'], ['robotron', 'Grunt hit'], ['robotron', 'Brain hit']] },
+  { title: 'Build it out of bricks', term: 'Walsh functions', text: 'Stack up simple blocky waves to make a complicated one. Swap the bricks as it plays and the sound changes.', from: [['joust', 'Pterodactyl scream'], ['joust', 'Skid'], ['joust', 'Stop']] },
 ];
 
-export const wall = WALL.map(([id, name]) => {
+/** Look a sound up by its game and its name. */
+export function look(id: string, name: string) {
   const { game } = exhibits.find((e) => e.game.id === id)!;
   return { game, sound: game.sounds.find((s) => s.name === name) as Sound };
-});
+}

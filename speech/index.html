@@ -10,88 +10,97 @@
   <meta property="og:title" content="Make a chip talk">
   <meta property="og:description" content="Record your voice and hear it through a 1980s speech chip, one bit at a time.">
   <meta name="twitter:card" content="summary">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff5000'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/speech.css">
 </head>
-<body class="speech">
-  <header>
-    <a class="museum" href="../" title="Museum home"><svg class="mark" viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital<br>Sound<br>Museum</span></a>
-    <h1>Make a chip talk</h1>
-    <p id="credit">HC-55516 speech chip</p>
-  </header>
-  <main>
-    <section class="exhibit" aria-labelledby="record-title">
-      <div class="about"><div><h2 id="record-title">One bit at a time</h2>
-        <p>Early talking arcade games such as Sinistar had no room for ordinary recordings. Their speech chip stores a voice as single bits, and each one only says “go up a little” or “go down a little”. Record something, and hear what the chip makes of it.</p></div>
-        <img src="/speech/chip.svg" width="256" height="180" alt="">
-      </div>
+<body class="room speech">
+  <nav class="top" aria-label="Museum">
+    <div class="wrap">
+      <a class="brand" href="../"><svg viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital Sound Museum</span></a>
+      <a href="../#games">Games</a>
+      <a href="../#tricks">Tricks</a>
+      <a href="../#map">Sound map</a>
+      <a href="../speech/">Speech chip</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <header class="intro">
       <div>
-        <div class="transport">
-          <button id="record" class="primary">Record</button>
-          <button id="choose">Choose a sound file</button><input type="file" id="file" accept="audio/*" hidden>
-          <span id="source" role="status"></span> <span id="left"></span>
-        </div>
-        <p class="hint">Up to 8 seconds. Your recording stays in this browser and is never uploaded. We even out its volume before it goes into the chip.</p>
+        <h1>Make a chip talk</h1>
+        <p>Early talking arcade games such as Sinistar had no room for ordinary recordings. Their speech chip stores a voice as single bits, and each one only says “go up a little” or “go down a little”. Record something, and hear what the chip makes of it.</p>
       </div>
-      <div class="lines">
-        <p id="lines-label">Or start with a line from Sinistar:</p>
-        <div id="lines" role="group" aria-labelledby="lines-label"></div>
-        <p id="recreated" class="hint">* Recreated by an actor. We had our own actor re-voice the Sinistar lines to avoid any copyright issues, so these are not the original recordings. <a href="https://www.youtube.com/watch?v=S-XEINagmaU">Hear the originals on YouTube</a>.</p>
-        <p class="hint">“Robot” is made from math alone.</p>
+      <img src="/speech/chip.svg" width="256" height="180" alt="Drawing of the HC-55516 speech chip, a black package with seven metal legs along each side">
+    </header>
+    <section class="panel" aria-labelledby="give-title">
+      <h2 id="give-title">Give it something to say</h2>
+      <div class="actions">
+        <button id="record" class="go">Record</button>
+        <button id="choose" class="go quiet">Choose a sound file</button><input type="file" id="file" accept="audio/*" hidden>
+        <span id="source" role="status"></span> <span id="left"></span>
       </div>
-      <div class="steps">
-        <div id="live"><h3 id="before-title">The source recording</h3><div id="before"></div></div>
-        <div><h3>Evened out (compressed)</h3><div id="even"></div></div>
-        <div><h3>What the chip says</h3><div id="after"></div></div>
-      </div>
-      <div>
-        <h3>The bits</h3>
-        <canvas id="bits" aria-label="Close-up of the bits and the wave they draw"></canvas>
-        <label class="row" for="where">Look closer <input type="range" id="where" min="0" max="1000" value="250"></label>
+      <p class="hint">Up to 8 seconds. Your recording stays in this browser and is never uploaded.</p>
+      <p id="lines-label">Or start with a line from Sinistar:</p>
+      <div id="lines" role="group" aria-labelledby="lines-label"></div>
+      <p id="recreated" class="hint">* Recreated by an actor. We had our own actor re-voice the Sinistar lines to avoid any copyright issues, so these are not the original recordings. <a href="https://www.youtube.com/watch?v=S-XEINagmaU">Hear the originals on YouTube</a>. “Robot” is made from math alone.</p>
+    </section>
+    <section aria-labelledby="stages-title">
+      <h2 id="stages-title">What happens to it</h2>
+      <ol class="stages">
+        <li class="panel" id="live"><h3 id="before-title">The source recording</h3><p>The sound we start with.</p><div id="before"></div></li>
+        <li class="panel"><h3>Evened out (compressed)</h3><p>We lift the soft parts and hold back the loud ones, so the chip can follow.</p><div id="even"></div></li>
+        <li class="panel"><h3>What the chip says</h3><p>Rebuilt from nothing but ups and downs.</p><div id="after"></div></li>
+      </ol>
+    </section>
+    <section aria-labelledby="bits-title">
+      <h2 id="bits-title">One bit at a time</h2>
+      <div class="panel">
+        <canvas id="bits" role="img" aria-label="Close-up of the bits and the wave they draw"></canvas>
+        <label class="where"><b>Look along the sound</b><input class="big-range" type="range" id="where" min="0" max="1000" value="250"></label>
         <p id="size" class="hint"></p>
       </div>
-      <div class="controls">
-        <fieldset class="wide"><legend>The decoder</legend>
-          <label for="code" class="hint">This is everything the chip does. Edit the code and the voice changes.</label>
-          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="code-error"></textarea>
-          <p id="code-error" role="alert"></p>
-        </fieldset>
-      </div>
-      <div class="actions">
-        <button id="reset">Reset the decoder</button>
-        <button id="save-bits">Download the bits</button>
-        <button id="save">Download .wav</button>
+    </section>
+    <section aria-labelledby="decoder-title">
+      <h2 id="decoder-title">The whole chip, as code</h2>
+      <div class="panel">
+        <label for="code" class="hint">This is everything the chip does. Edit the code and the voice changes.</label>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="code-error"></textarea>
+        <p id="code-error" role="alert"></p>
+        <div class="actions">
+          <button class="go quiet" id="reset">Reset the decoder</button>
+          <button class="go quiet" id="save-bits">Download the bits</button>
+          <button class="go" id="save">Download .wav</button>
+        </div>
       </div>
     </section>
-    <section class="notes" aria-labelledby="chip-title">
+    <section aria-labelledby="chip-title">
       <h2 id="chip-title">The chip and its wiring</h2>
-      <div>
-        <p>The idea is older than the arcade. J. A. Greefkes and K. Riemens described it in a Philips journal in 1970. Military radios and field telephones came to use it too, because it fits a clear enough voice into very few bits.</p>
-        <p>Harris put the whole thing on one chip. Its 1977 data sheet describes the HC-55516 as able to turn a voice into bits or bits into a voice, depending on the level of a single pin. A game only needs the second half: the recording is made once, and the bits go into ROM.</p>
-        <p>Williams first gave a machine a voice with Gorgar, a pinball game from December 1979 that is widely called the first to talk. It knew seven words, and used a Motorola chip that works the same way. Sinistar followed with the Harris chip. The Chicago radio announcer John Doremus is credited as the voice of both, though not of Sinistar’s roar.</p>
-        <p>In Sinistar the speech parts sit on a board of their own, which plugs into the usual Williams sound board. The sound board’s processor does all the work. It reads a byte from the speech ROMs, puts one bit on a data line, then raises a clock line to tell the chip to take it. Then it does the same for the next bit, about 15,500 times a second. It can do nothing else while the voice is speaking.</p>
-        <p>The sound program also checks whether the speech ROMs are there. If they are missing, it plays an ordinary sound effect instead of each line. <a href="../sinistar/#stand-in-roar">Hear the stand-ins</a>.</p>
-      </div>
-      <div>
-        <img class="part" src="/speech/chip.svg" width="256" height="180" alt="Drawing of the chip, a black package with seven metal legs along each side">
-      <dl class="specs">
-        <dt>Chip</dt><dd>Harris HC-55516</dd>
-        <dt>Method</dt><dd>Continuously variable slope delta modulation (CVSD)</dd>
-        <dt>Designed for</dt><dd>16,000 bits a second</dd>
-        <dt>Sinistar sends</dt><dd>About 15,500 bits a second</dd>
-        <dt>Speech ROMs</dt><dd>Four of 4 KB, room for about 8 seconds</dd>
-        <dt>Board</dt><dd>Williams C-8228 speech board</dd>
-        <dt>Sources</dt><dd><a href="https://archive.org/details/Harris-HC-55516and55532All-DigitalCVSDModulatorOCR">Harris data sheet</a>, <a href="https://en.wikipedia.org/wiki/Continuously_variable_slope_delta_modulation">history of the method</a>, <a href="https://en.wikipedia.org/wiki/Gorgar">Gorgar</a>, <a href="https://mayapinball.com/blog/gorgar-speaks/">Gorgar’s speech</a>, <a href="https://en.wikipedia.org/wiki/John_Doremus">John Doremus</a>, <a href="https://www.robotron-2084.co.uk/williams/hardware?page=2">Williams boards</a>, <a href="https://github.com/mamedev/mame/blob/master/src/devices/sound/hc55516.cpp">MAME’s study of the chip</a></dd>
-      </dl>
-      </div>
       <ol class="wiring" aria-label="How Sinistar’s speech is wired">
-        <li><b>Speech ROMs</b><span>The voice, eight bits to a byte</span></li>
-        <li data-by="8 bits"><b>6808 processor</b><span>Splits each byte into bits</span></li>
-        <li data-by="1 bit"><b>6821 interface</b><span>One line for data (CA2), one for the clock (CB2)</span></li>
-        <li data-by="2 wires"><b>HC-55516</b><span>Each bit nudges the wave up or down</span></li>
-        <li data-by="Voice"><b>Low-pass filter</b><span>Two stages smooth off the steps</span></li>
-        <li data-by="Smooth"><b>Amplifier</b><span>Joins the sound effects on the way to the speaker</span></li>
+      <li><b>Speech ROMs</b><span>The voice, eight bits to a byte</span></li>
+      <li data-by="8 bits"><b>6808 processor</b><span>Splits each byte into bits</span></li>
+      <li data-by="1 bit"><b>6821 interface</b><span>One line for data (CA2), one for the clock (CB2)</span></li>
+      <li data-by="2 wires"><b>HC-55516</b><span>Each bit nudges the wave up or down</span></li>
+      <li data-by="Voice"><b>Low-pass filter</b><span>Two stages smooth off the steps</span></li>
+      <li data-by="Smooth"><b>Amplifier</b><span>Joins the sound effects on the way to the speaker</span></li>
       </ol>
+      <div class="facts">
+        <div>
+          <p>The idea is older than the arcade. J. A. Greefkes and K. Riemens described it in a Philips journal in 1970. Military radios and field telephones came to use it too, because it fits a clear enough voice into very few bits.</p>
+          <p>Harris put the whole thing on one chip. Its 1977 data sheet describes the HC-55516 as able to turn a voice into bits or bits into a voice, depending on the level of a single pin. A game only needs the second half: the recording is made once, and the bits go into ROM.</p>
+          <p>Williams first gave a machine a voice with Gorgar, a pinball game from December 1979 that is widely called the first to talk. It knew seven words, and used a Motorola chip that works the same way. Sinistar followed with the Harris chip. The Chicago radio announcer John Doremus is credited as the voice of both, though not of Sinistar’s roar.</p>
+          <p>In Sinistar the speech parts sit on a board of their own, which plugs into the usual Williams sound board. The sound board’s processor does all the work. It reads a byte from the speech ROMs, puts one bit on a data line, then raises a clock line to tell the chip to take it. Then it does the same for the next bit, about 15,500 times a second. It can do nothing else while the voice is speaking.</p>
+          <p>The sound program also checks whether the speech ROMs are there. If they are missing, it plays an ordinary sound effect instead of each line. <a href="../sinistar/#stand-in-roar">Hear the stand-ins</a>.</p>
+        </div>
+        <dl>
+          <dt>Chip</dt><dd>Harris HC-55516</dd>
+          <dt>Method</dt><dd>Continuously variable slope delta modulation (CVSD)</dd>
+          <dt>Designed for</dt><dd>16,000 bits a second</dd>
+          <dt>Sinistar sends</dt><dd>About 15,500 bits a second</dd>
+          <dt>Speech ROMs</dt><dd>Four of 4 KB, room for about 8 seconds</dd>
+          <dt>Board</dt><dd>Williams C-8228 speech board</dd>
+          <dt>Sources</dt><dd><a href="https://archive.org/details/Harris-HC-55516and55532All-DigitalCVSDModulatorOCR">Harris data sheet</a>, <a href="https://en.wikipedia.org/wiki/Continuously_variable_slope_delta_modulation">history of the method</a>, <a href="https://en.wikipedia.org/wiki/Gorgar">Gorgar</a>, <a href="https://mayapinball.com/blog/gorgar-speaks/">Gorgar’s speech</a>, <a href="https://en.wikipedia.org/wiki/John_Doremus">John Doremus</a>, <a href="https://www.robotron-2084.co.uk/williams/hardware?page=2">Williams boards</a>, <a href="https://github.com/mamedev/mame/blob/master/src/devices/sound/hc55516.cpp">MAME’s study of the chip</a></dd>
+        </dl>
+      </div>
     </section>
   </main>
   <script type="module" src="/src/speech.ts"></script>

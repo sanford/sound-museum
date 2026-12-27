@@ -27,6 +27,7 @@ let stream: DacStream | undefined;
 
 /** The bits around the place the slider points to. */
 function drawCloseUp() {
+  $('where').style.setProperty('--at', String($<HTMLInputElement>('where').valueAsNumber / 1000));
   const first = Math.round((Math.max(0, bits.length - CLOSE_UP) * $<HTMLInputElement>('where').valueAsNumber) / 1000);
   drawBits($<HTMLCanvasElement>('bits'), bits.subarray(first, first + CLOSE_UP), stream?.values.slice(first, first + CLOSE_UP) ?? []);
 }
@@ -55,9 +56,9 @@ async function use(sound: Audio, name: string, thenPlay = false) {
   const clip = sound.slice(0, MAX_SECONDS * RATE);
   if (!clip.length) { $('source').textContent = 'That recording is silent. Try again?'; return; }
   for (const player of Object.values(players)) player.reset();
-  players.before.load( clip.map((v) => v * 0.95));
+  players.before.load(clip.map((v) => v * 0.95));
   const even = evenOut(clip, RATE);
-  players.even.load( even.map((v) => v * 0.95));
+  players.even.load(even.map((v) => v * 0.95));
   bits = encode(resample(even, RATE, bitsPerSecond(CLOCK)));
   $('source').textContent = name;
   const bytes = Math.ceil(bits.length / 8);

@@ -15,31 +15,63 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Twelve characters from classic games on a black wall">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff5000'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="/src/style.css">
   <link rel="stylesheet" href="/src/home.css">
 </head>
 <body class="home">
-  <section class="wall" aria-labelledby="name">
-    <header class="masthead">
-      <h1 id="name"><svg class="mark" viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital Sound Museum</span></h1>
-      <p>Classic game sounds, rebuilt as code you can play with.</p>
-    </header>
-    <canvas id="scope" aria-label="Waveform of the sound"></canvas>
-    <p class="caption"><span id="now" role="status">Tap a character to hear it.<span class="keys"> Or use the keys Q to Y and A to H.</span></span> <a id="how" hidden></a></p>
-    <div id="pads" class="pads"></div>
-  </section>
   <main>
-    <h2>Exhibits - click to explore how each game made its sounds</h2>
-    <div id="games"></div>
-    <h2 id="hardware">Special sound hardware</h2>
-    <a class="marquee chip" href="speech/">
-      <div class="title"><h3>Make a chip talk</h3><p>Harris HC-55516, 1977. Sinistar’s voice is stored as single bits. Record your own, and hear what the chip makes of it.</p></div>
-      <img class="part" src="speech/chip.svg" width="256" height="180" alt="Drawing of the chip, a black package with seven metal legs along each side">
-      <canvas id="chip" aria-label="The chip’s wave, drawn one bit at a time"></canvas>
-    </a>
-    <p class="next">What should the museum add next? <a href="https://github.com/sanford/sound-museum/issues/new?template=suggestion.yml">Suggest a game, a device or a sound</a> on GitHub, or <a href="https://github.com/sanford/sound-museum/issues">see what others have asked for</a>.</p>
+    <div class="opening">
+      <canvas id="grid" aria-hidden="true"></canvas>
+      <section class="front">
+        <nav class="top" aria-label="Museum">
+          <div class="wrap">
+            <a class="brand" href="./"><svg viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital Sound Museum</span></a>
+            <a href="#games">Games</a>
+            <a href="#tricks">Tricks</a>
+            <a href="#map">Sound map</a>
+            <a href="speech/">Speech chip</a>
+          </div>
+        </nav>
+        <div class="wrap hello">
+          <div><h1>How did they make that sound?</h1><p>Pick a classic game and see how its sounds were made, step by step. Then change them.</p></div>
+          <label class="find" hidden>Find a game or a sound<input id="find" type="search"></label>
+        </div>
+      </section>
+      <section class="rooms" id="games" aria-label="Games"><div class="wrap"><div class="cards" id="cards"></div></div></section>
+    </div>
+    <section class="tricks" id="tricks">
+      <div class="wrap">
+        <h2>The same few tricks, again and again</h2>
+        <p class="lead">Most of these sounds come from a handful of ideas. Hear one, then see where the games used it.</p>
+        <div class="ideas" id="ideas"></div>
+      </div>
+    </section>
+    <section class="map" id="map">
+      <div class="wrap">
+        <div class="map-head">
+          <div>
+            <h2>The sound map</h2>
+            <p class="lead wide-only">Deep on the left, high on the right, and long ones float up. Tap one to hear it and see how it was made, or press and drag to listen across the map.</p>
+            <p class="lead small-only">High at the top, deep at the bottom, and long ones on the right. Tap one to hear it and see how it was made.</p>
+          </div>
+          <div class="filters" id="filters" role="group" aria-label="Show one game"></div>
+        </div>
+        <div class="sky" id="sky">
+          <div class="tag" id="tag" hidden></div>
+          <div class="tag pick" id="pick" hidden><div><b></b><small></small></div><a class="go">See how it was made</a></div>
+        </div>
+        <div class="ends wide-only"><span>Deep and rumbly</span><span>High and hissy</span></div>
+      </div>
+    </section>
+    <section class="talk" id="talk">
+      <div class="wrap">
+        <div><h2>Make a chip talk</h2><p class="lead">Sinistar’s voice is nothing but ups and downs, about 15,500 of them a second. Say something, and hear the chip say it back.</p><a class="go" href="speech/">Record your voice</a></div>
+        <div class="bits"><canvas id="bits" role="img" aria-label="The chip’s wave, drawn one bit at a time"></canvas></div>
+      </div>
+    </section>
   </main>
+  <footer class="foot"><div class="wrap">What should the museum add next? <a href="https://github.com/sanford/sound-museum/issues/new?template=suggestion.yml">Suggest a game, a device or a sound</a>, or <a href="https://github.com/sanford/sound-museum/issues">see what others have asked for</a>.</div></footer>
   <script type="module" src="/src/home.ts"></script>
 </body>
 </html>

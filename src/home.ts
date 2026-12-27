@@ -1,136 +1,138 @@
-import { exhibits, wall } from './exhibits/index.ts';
-import { streamToAudio } from './lib/audio.ts';
 import { encode, SpeechChip } from './engines/cvsd.ts';
-import { drawBits, drawPeaks, measurePeaks, type Peaks } from './lib/scope.ts';
+import { exhibits, look, TRICKS } from './exhibits/index.ts';
+import type { Sound } from './exhibits/types.ts';
+import { clip, hear } from './lib/clip.ts';
+import { createGrid } from './lib/grid.ts';
+import { createPlayer } from './lib/player.ts';
+import { drawBits } from './lib/scope.ts';
 import { evenOut, robotVoice } from './lib/voice.ts';
+import { newIssue } from './lib/github.ts';
+import points from './map.json';
 
-const RATE = 48000;
-/** Some sounds run for half a minute. This is only a taste. */
-const MAX_SECONDS = 4;
-const KEYS = 'QWERTYASDFGH';
 const BASE = import.meta.env.BASE_URL;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const scope = $<HTMLCanvasElement>('scope');
+const page = (game: string, sound?: Sound) => `${BASE}${game}/${sound ? `#${sound.slug}` : ''}`;
 
-const rendered = new Map<number, Float32Array<ArrayBuffer>>();
-let context: AudioContext | undefined;
-let playing: { node: AudioBufferSourceNode; started: number } | undefined;
-let audio: Float32Array<ArrayBuffer>;
-let peaks: Peaks = [];
+createGrid($<HTMLCanvasElement>('grid'), document.querySelector<HTMLElement>('.front')!);
 
-function render(i: number): Float32Array<ArrayBuffer> {
-  let out = rendered.get(i);
-  if (!out) {
-    const { game, sound } = wall[i];
-    const stream = sound.engine.render(sound.params, MAX_SECONDS * game.clock, game.clock);
-    out = streamToAudio(stream, game.clock, RATE);
-    const fade = stream.truncated ? RATE / 2 : 0;
-    for (let k = 0; k < fade; k++) out[out.length - 1 - k] *= k / fade;
-    rendered.set(i, out);
+// ---- the games
+
+const cards = exhibits.map(({ game, cover, hook }) => {
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.dataset.game = game.id;
+  card.innerHTML = `<a class="face"><img class="shot" alt=""><picture><source media="(prefers-reduced-motion: reduce)"><img class="logo"></picture><p></p><small></small></a><div class="few"></div><a class="all"></a>`;
+  card.querySelector<HTMLImageElement>('.shot')!.src = BASE + look(game.id, cover).sound.picture;
+  card.querySelector('source')!.srcset = BASE + game.logo.still;
+  Object.assign(card.querySelector('.logo')!, { src: BASE + game.logo.moving, alt: game.title });
+  card.querySelector('p')!.textContent = hook;
+  card.querySelector('small')!.textContent = `${game.credit}, ${game.year}`;
+  const all = card.querySelector<HTMLAnchorElement>('.all')!;
+  all.textContent = `See how all ${game.sounds.length} sounds were made`;
+  all.href = card.querySelector<HTMLAnchorElement>('.face')!.href = page(game.id);
+  // Six from all through the list, so that they are not all the player's own ship
+  const drawn = game.groups.flatMap(([, names]) => names.map((name) => look(game.id, name).sound)).filter((s) => s.icon);
+  for (let k = 0; k < 6; k++) {
+    const sound = drawn[Math.floor(((k + 0.5) / 6) * drawn.length)], a = document.createElement('a');
+    a.href = page(game.id, sound);
+    a.title = a.ariaLabel = `See how ${sound.name} was made`;
+    a.innerHTML = `<img src="${BASE}${sound.icon}" alt="">`;
+    card.querySelector('.few')!.append(a);
   }
-  return out;
+  $('cards').append(card);
+  return { card, words: `${game.title} ${game.year} ${game.credit} ${game.sounds.map((s) => s.name).join(' ')}`.toLowerCase() };
+});
+const ask = document.createElement('article');
+ask.className = 'card ask-us';
+ask.innerHTML = `<h3>Which game should be next?</h3><p>Tell us a game, a device or a sound you would like to take apart.</p><a class="go quiet" href="${newIssue('suggestion.yml')}">Suggest one</a>`;
+$('cards').append(ask);
+// Once there are too many games to take in at a glance
+const find = $<HTMLInputElement>('find');
+find.parentElement!.hidden = cards.length < 12;
+find.oninput = () => { for (const { card, words } of cards) card.hidden = !words.includes(find.value.trim().toLowerCase()); };
+
+// ---- the tricks
+
+for (const { title, term, text, from } of TRICKS) {
+  const card = document.createElement('article'), first = look(...from[0]), caption = `${first.sound.name}, ${first.game.title}`;
+  card.dataset.game = first.game.id;
+  card.innerHTML = '<h3></h3><p></p><div class="listen"></div><small>Used in</small><div class="uses"></div>';
+  card.querySelector('h3')!.append(title, Object.assign(document.createElement('span'), { textContent: term }));
+  card.querySelector('p')!.textContent = text;
+  $('ideas').append(card);
+  const player = createPlayer(card.querySelector('.listen')!, { small: true, label: caption });
+  void clip(first.sound, first.game.clock).then((audio) => player.load(audio, { caption }));
+  for (const [id, name] of from) {
+    const { game, sound } = look(id, name), a = document.createElement('a');
+    a.href = page(id, sound);
+    a.innerHTML = `<img src="${BASE}${sound.icon}" alt=""><span><b></b><i></i></span>`;
+    a.querySelector('b')!.textContent = name;
+    a.querySelector('i')!.textContent = game.title;
+    card.querySelector('.uses')!.append(a);
+  }
 }
 
-const pads = wall.map(({ sound }, i) => {
+// ---- the map: tap one, or press and drag to play across it
+
+const sky = $('sky'), tag = $('tag'), pick = $('pick');
+let dragging = false, dragged = false;
+/** Put a label above a sound, or below it near the top, without leaving the map. */
+const place = (label: HTMLElement, by: HTMLElement) => {
+  label.hidden = false;
+  const half = label.offsetWidth / 2, above = by.offsetTop > label.offsetHeight + 40;
+  label.style.left = `${Math.min(sky.clientWidth - half, Math.max(half, by.offsetLeft))}px`;
+  label.style.top = `${above ? by.offsetTop - label.offsetHeight - 30 : by.offsetTop + 30}px`;
+};
+const stars = points.map((p) => {
+  const { game } = exhibits.find((e) => e.game.id === p.game)!, sound = game.sounds.find((s) => s.slug === p.sound)!;
   const b = document.createElement('button');
-  const icon = document.createElement('img');
-  icon.src = BASE + sound.icon;
-  icon.alt = '';
-  const name = document.createElement('span');
-  name.textContent = sound.name;
-  const key = document.createElement('kbd');
-  key.textContent = KEYS[i];
-  key.ariaHidden = 'true';
-  b.append(icon, name, key);
-  b.onclick = () => play(i);
-  $('pads').append(b);
+  b.className = 'star';
+  b.ariaLabel = `Play ${sound.name}, ${game.title}`;
+  b.dataset.game = p.game;
+  b.style.setProperty('--x', String(p.x));
+  b.style.setProperty('--y', String(p.y));
+  b.innerHTML = sound.icon ? `<img src="${BASE}${sound.icon}" alt="" loading="lazy" draggable="false">` : '<i></i>';
+  const strike = () => {
+    tag.hidden = true;
+    void hear(sound, game.clock, b);
+    pick.querySelector('b')!.textContent = sound.name;
+    pick.querySelector('small')!.textContent = `${game.title}, ${p.seconds.toFixed(1)} s`;
+    pick.querySelector('a')!.href = page(p.game, sound);
+    place(pick, b);
+  };
+  b.onclick = () => { if (!dragged) strike(); };
+  b.onpointerenter = (e) => {
+    if (e.pointerType !== 'mouse') return;
+    if (dragging) { dragged = true; strike(); } else if (!b.classList.contains('on')) { tag.textContent = sound.name; place(tag, b); }
+  };
+  b.onpointerleave = () => { tag.hidden = true; };
+  sky.append(b);
+  return b;
+});
+sky.onpointerdown = (e) => { dragged = false; dragging = e.pointerType === 'mouse' && !(e.target as Element).closest('#pick'); };
+addEventListener('pointerup', () => { dragging = false; });
+
+let only = '';
+const filters = exhibits.map(({ game }) => {
+  const b = document.createElement('button');
+  b.textContent = game.title;
+  b.ariaPressed = 'false';
+  b.dataset.game = game.id;
+  b.onclick = () => {
+    only = only === game.id ? '' : game.id;
+    for (const f of filters) f.ariaPressed = String(f.dataset.game === only);
+    for (const star of stars) star.classList.toggle('off', !!only && star.dataset.game !== only);
+    pick.hidden = true;
+  };
+  $('filters').append(b);
   return b;
 });
 
-function draw() {
-  drawPeaks(scope, peaks, playing && context ? ((context.currentTime - playing.started) * RATE) / audio.length : -1);
-}
+// ---- the speech chip
 
-function tick() {
-  draw();
-  if (playing) requestAnimationFrame(tick);
-}
-
-function stop() {
-  if (!playing) return;
-  playing.node.onended = null;
-  playing.node.stop();
-  playing = undefined;
-  pads.forEach((p) => p.classList.remove('playing'));
-}
-
-function load(i: number) {
-  audio = render(i);
-  peaks = measurePeaks(audio, scope.clientWidth);
-}
-
-/** Like the original sound board, this plays one sound at a time: each cuts off the last. */
-function play(i: number) {
-  stop();
-  load(i);
-  context ??= new AudioContext();
-  void context.resume();
-  const buffer = context.createBuffer(1, audio.length, RATE);
-  buffer.copyToChannel(audio, 0);
-  const node = context.createBufferSource();
-  const gain = context.createGain();
-  gain.gain.value = 0.4;
-  node.buffer = buffer;
-  node.connect(gain).connect(context.destination);
-  node.onended = () => { stop(); draw(); };
-  node.start();
-  playing = { node, started: context.currentTime };
-  pads[i].classList.add('playing');
-
-  const { game, sound } = wall[i];
-  $('now').textContent = `${sound.name}, ${game.title}`;
-  const how = $<HTMLAnchorElement>('how');
-  how.href = `${BASE}${game.id}/#${sound.slug}`;
-  how.textContent = 'See how it works';
-  how.hidden = false;
-  requestAnimationFrame(tick);
-}
-
-window.addEventListener('keydown', (e) => {
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  const i = KEYS.indexOf(e.key.toUpperCase());
-  if (i >= 0 && e.key.length === 1) play(i);
-});
-
-for (const { game, shots } of exhibits) {
-  const a = document.createElement('a');
-  a.className = 'marquee';
-  a.href = `${BASE}${game.id}/`;
-  a.innerHTML = `<div class="title"><h3><picture><source media="(prefers-reduced-motion: reduce)"><img width="372" height="56"></picture></h3><p></p></div><div class="shots"></div>`;
-  a.querySelector('source')!.srcset = BASE + game.logo.still;
-  const logo = a.querySelector('img')!;
-  logo.src = BASE + game.logo.moving;
-  logo.alt = game.title;
-  a.querySelector('p')!.textContent = `${game.credit}, ${game.year}. ${game.sounds.filter((s) => !s.recreated).length} in-game sounds that show you how they were made.`;
-  for (const name of shots) {
-    const img = document.createElement('img');
-    img.src = BASE + game.sounds.find((s) => s.name === name)!.picture;
-    img.alt = '';
-    a.querySelector('.shots')!.append(img);
-  }
-  $('games').append(a);
-}
-
-/** A moment of our robot voice, as the speech chip hears it. */
-const speech = encode(evenOut(robotVoice(15500), 15500)).subarray(0, 4000);
-const chip = new SpeechChip();
-const spoken = Array.from(speech, (bit) => chip.step(bit));
-const chipCanvas = $<HTMLCanvasElement>('chip');
+const chip = new SpeechChip(), bits = $<HTMLCanvasElement>('bits'), START = 3000;
+const speech = encode(evenOut(robotVoice(15500), 15500)).subarray(0, START + 100), spoken = Array.from(speech, (bit) => chip.step(bit));
 new ResizeObserver(() => {
-  const shown = Math.min(128, Math.floor(chipCanvas.clientWidth / 5));
-  drawBits(chipCanvas, speech.subarray(3000, 3000 + shown), spoken.slice(3000, 3000 + shown));
-}).observe(chipCanvas);
-
-load(0);
-draw();
-new ResizeObserver(() => { peaks = measurePeaks(audio, scope.clientWidth); draw(); }).observe(scope);
+  const end = START + Math.min(96, Math.floor(bits.clientWidth / 6));
+  drawBits(bits, speech.subarray(START, end), spoken.slice(START, end));
+}).observe(bits);

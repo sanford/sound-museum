@@ -11,12 +11,14 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/engines/`: synthesis routines, with no browser code
 - `src/recipes/`: the small sound language behind the editable recipes
 - `src/exhibits/`: the settings and notes for each game
+- `src/analysis/`: the steps that explain how each sound is made
+- `src/home.ts`, `src/game.ts`, `src/workshop.ts`: the home page, a game's page and its sound design workshop
 - `speech/`, `src/speech.ts`: record a voice and hear it through a 1980s speech chip
 - `src/lib/audio.ts`: DAC output to audio, and `.wav` export
 
 No ROMs belong in this repo. The pictures in the game folders under `public` are screenshots of the games; the scripts that take them, `tools/*-shots.sh`, are in the internal repo.
 
-To add a game: describe it in `src/exhibits/`, list it in `src/exhibits/index.ts`, copy `stargate/index.html` to a folder named after it and change the game's name in it, and add that page to `vite.config.ts`.
+To add a game: describe it in `src/exhibits/`, list it in `src/exhibits/index.ts`, and give it colors at the top of `src/style.css`. Copy `stargate/index.html` to a folder named after it, change the game's name in it, and add that page to `vite.config.ts`. Then run `npm run map` to put its sounds on the home page's map.
 
 ## Help the museum
 

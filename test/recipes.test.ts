@@ -4,7 +4,7 @@ import { joust } from '../src/exhibits/joust.ts';
 import { robotron } from '../src/exhibits/robotron.ts';
 import { sinistar } from '../src/exhibits/sinistar.ts';
 import { stargate } from '../src/exhibits/stargate.ts';
-import { exhibits, wall } from '../src/exhibits/index.ts';
+import { exhibits, look, TRICKS } from '../src/exhibits/index.ts';
 import { bitsPerSecond, encode } from '../src/engines/cvsd.ts';
 import { LINES } from '../src/lib/recording.ts';
 import { SPEECH_RECIPE } from '../src/recipes/speech.ts';
@@ -110,18 +110,30 @@ test('every sound picture exists', async () => {
   }
 });
 
-test('every game has its own page and link preview', async () => {
+test('every game has its own page, link preview and colors', async () => {
   const { existsSync, readFileSync } = await import('node:fs');
-  for (const { game } of exhibits) assert.ok(existsSync(new URL(`../public/${game.id}/card.png`, import.meta.url)), game.id);
-  for (const { game } of exhibits) assert.match(readFileSync(new URL(`../${game.id}/index.html`, import.meta.url), 'utf8'), new RegExp(`data-game="${game.id}"`));
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const body = (id: string) => read(`${id}/index.html`).split('</head>')[1].replace(`data-game="${id}"`, '');
+  for (const { game: { id } } of exhibits) {
+    assert.ok(existsSync(new URL(`../public/${id}/card.png`, import.meta.url)), id);
+    assert.ok(read(`${id}/index.html`).includes(`data-game="${id}"`), id);
+    assert.equal(body(id), body(exhibits[0].game.id), `${id}: apart from the name, every game's page is the same`);
+    assert.ok(read('src/style.css').includes(`[data-game=${id}] {`), `${id} has no colors in style.css`);
+  }
 });
 
 test('the sound list shows every sound once', () => {
   for (const { game } of exhibits) assert.deepEqual(game.groups.flatMap(([, names]) => names).sort(), game.sounds.map((s) => s.name).sort());
 });
 
-test('everything on the home page exists', () => {
-  assert.equal(wall.length, 12);
-  for (const { sound } of wall) assert.ok(sound?.icon);
-  for (const { game, shots } of exhibits) for (const name of shots) assert.ok(game.sounds.find((s) => s.name === name)?.picture, name);
+test('everything on the home page exists', async () => {
+  for (const { game, cover } of exhibits) assert.ok(look(game.id, cover).sound?.picture, `${game.id} ${cover}`);
+  for (const { from } of TRICKS) for (const [id, name] of from) assert.ok(look(id, name).sound?.icon, `${id} ${name}`);
+});
+
+test('the map has every sound but the spoken lines. If this fails, run: npm run map', async () => {
+  const { readFileSync } = await import('node:fs');
+  const points: { game: string; sound: string }[] = JSON.parse(readFileSync(new URL('../src/map.json', import.meta.url), 'utf8'));
+  const wanted = exhibits.flatMap(({ game }) => game.sounds.filter((s) => !s.engine.recording).map((s) => `${game.id} ${s.slug}`));
+  assert.deepEqual(points.map((p) => `${p.game} ${p.sound}`).sort(), wanted.sort());
 });
