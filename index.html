@@ -21,9 +21,11 @@
       <div class="transport">
         <button id="play" class="primary">Play</button>
         <label><input type="checkbox" id="auto" checked> Play after each change</label>
-        <span class="gap"></span>
-        <button id="reset">Reset to original</button>
-        <button id="download">Download .wav</button>
+        <label id="slot-label"><input type="checkbox" id="slot"> <span id="slot-text"></span></label>
+        <div class="actions">
+          <button id="reset">Reset to original</button>
+          <button id="download">Download .wav</button>
+        </div>
       </div>
       <div class="controls">
         <fieldset id="wave-editor"><legend>Waveform</legend>

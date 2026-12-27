@@ -29,9 +29,34 @@
   "hashed": 20000,
   "sha256": "298a1fec422cc87cffe6bb2b9c4daf22d0695c34efe976867db4ae2a0d6c7942"
  },
+ "24": {
+  "writes": 425344,
+  "hashed": 20000,
+  "sha256": "3d739d65b533445bb841f03056b6fb8fc1d0fbd2c8acee573bd8ed31f1a1499d"
+ },
  "25": {
   "writes": 257,
   "hashed": 257,
   "sha256": "3b38b6b4c88eea31290298e566707af6af32874bd468928a7d1078ba09e859f1"
+ },
+ "26": {
+  "writes": 24320,
+  "hashed": 20000,
+  "sha256": "e764ea305c3fdc8654334db3f5305587e3761a594e8372feafb5f600dc42c1d3"
+ },
+ "29": {
+  "writes": 4347,
+  "hashed": 4347,
+  "sha256": "1da82b2bf85b316f2cf1fabf4f74177c802d526c1d39ca77359dea061177fb90"
+ },
+ "30": {
+  "writes": 13981,
+  "hashed": 13981,
+  "sha256": "a033598a3b7df1b3ac3ec690665ea049527cdf690bebaa075ef3ae9cfdb774b6"
+ },
+ "31": {
+  "writes": 5512,
+  "hashed": 5512,
+  "sha256": "8f7bd23b9afaee91085c6f0c2aaa8df8f8705db72758cc45a064e2072538c21e"
  }
 }

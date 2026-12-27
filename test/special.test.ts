@@ -2,15 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { renderSlot, slotSeconds } from '../src/engines/slot.ts';
 import { stargate } from '../src/exhibits/stargate.ts';
 
 const golden = JSON.parse(readFileSync(new URL('./stargate-special-golden.json', import.meta.url), 'utf8'));
 const byName = (name: string) => stargate.sounds.find((s) => s.name === name)!;
 
-for (const [name, command] of [['Coin', 0x19], ['Fire', 0x14], ['Thrust', 0x16], ['Thrust released', 0x0f], ['Appear', 0x15]] as const) {
+for (const [name, command] of [['Coin', 0x19], ['Fire', 0x14], ['Thrust', 0x16], ['Thrust released', 0x0f], ['Appear', 0x15],
+  ['Lander grab', 0x18], ['Human scream', 0x1a], ['Sound 1D', 0x1d], ['Free ship', 0x1e], ['Human lands', 0x1f]] as const) {
   test(`${name} matches the original DAC writes`, () => {
     const { engine, params } = byName(name);
-    const s = engine.render('hold' in params ? { ...params, hold: 110 } : params, 12 * stargate.clock, stargate.clock);
+    const s = engine.render(name.startsWith('Thrust') ? { ...params, hold: 110 } : params, 40 * stargate.clock, stargate.clock);
     const g = golden[command];
     const h = createHash('sha256');
     for (let i = 0; i < g.hashed; i++) h.update(`${s.times[i] - s.times[0]},${s.values[i]};`);
@@ -34,4 +36,13 @@ test('the Warp restarts 128 times and lasts 160 video frames', () => {
   const s = engine.render(params, 30 * stargate.clock, stargate.clock);
   assert.equal(s.truncated, false);
   assert.ok(Math.abs(s.length / stargate.clock - 160 / 60.096) < 0.001);
+});
+
+test('time slots stop every sound on time', () => {
+  for (const { name, engine, params, slot } of stargate.sounds) {
+    if (!slot) continue;
+    const s = renderSlot(engine, params, slot, stargate.clock);
+    assert.ok(Math.abs(s.length / stargate.clock - slotSeconds(slot)) < 1e-9, name);
+    assert.ok(s.times.length > 0 && s.times.every((t, i) => t <= s.length && (i === 0 || t >= s.times[i - 1])), name);
+  }
 });

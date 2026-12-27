@@ -23,7 +23,7 @@ export const CRACKLE_SLIDERS: SliderDef<CrackleParams>[] = [
   { key: 'seed', label: 'Random seed', hint: 'A different crackle each time', min: 1, max: 65535 },
 ];
 
-export function crackle(dac: Dac, random: ShiftRegister, p: CrackleParams, until: number): boolean {
+function crackle(dac: Dac, random: ShiftRegister, p: Omit<CrackleParams, 'seed'>, until: number): boolean {
   dac.t += 11;
   dac.write(0xff);
   dac.t += 4;
@@ -68,9 +68,7 @@ export const BURST_SLIDERS: SliderDef<BurstParams>[] = [
   { key: 'seed', label: 'Random seed', hint: 'Different noise each time', min: 1, max: 65535 },
 ];
 
-export function renderBurst(p: BurstParams, maxCycles: number): DacStream {
-  const dac = new Dac();
-  const random = new ShiftRegister(p.seed);
+function burst(dac: Dac, random: ShiftRegister, p: Omit<BurstParams, 'seed'>, until: number): boolean {
   let delay = p.startDelay;
   for (let level = p.level; level > 0; level -= p.fade) {
     dac.t += 12;
@@ -79,13 +77,21 @@ export function renderBurst(p: BurstParams, maxCycles: number): DacStream {
       dac.t += on ? 40 : 37;
       dac.write(on ? level : 0);
       dac.t += 10 + 8 * delay;
-      if (dac.t > maxCycles) return dac.finish(true);
+      if (dac.t > until) return false;
     }
     dac.t += 29;
     delay += p.delayStep;
   }
-  return dac.finish(false);
+  return true;
 }
+
+export function renderBurst(p: BurstParams, maxCycles: number): DacStream {
+  const dac = new Dac();
+  return dac.finish(!burst(dac, new ShiftRegister(p.seed), p, maxCycles));
+}
+
+/** Stargate's laser. */
+export const LASER = { level: 255, fade: 1, startDelay: 1, delayStep: 1, count: 32 };
 
 // ---- rumble: glide towards one random level after another
 
@@ -115,7 +121,7 @@ export const RUMBLE_SLIDERS: SliderDef<RumbleParams>[] = [
   { key: 'seed', label: 'Random seed', hint: 'Different noise each time', min: 1, max: 65535 },
 ];
 
-export function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 'seed'>, until: number): boolean {
+function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 'seed'>, until: number): boolean {
   let speed = p.speed << 8; // 8.8 fixed point
   dac.t += 19 + 8;
   let left = p.segment;
@@ -175,40 +181,56 @@ export function renderRumble(p: RumbleParams, maxCycles: number, clock: number):
   return dac.finish(!ended && !held);
 }
 
-// ---- smart bomb: a run of interrupted crackles, then a rumble that dies away
+// ---- explosion: an optional laser burst, a run of interrupted crackles, then one or more rumbles that die away
 
-export interface BombParams {
+export interface ExplosionParams {
+  /** Video frames of laser noise at the start. */
+  laserFrames: number;
   zaps: number;
   /** Video frames between zaps. */
   zapFrames: number;
   zapDelayStep: number;
   zapCount: number;
+  blasts: number;
+  /** Video frames before a repeated blast restarts. */
+  blastFrames: number;
   speed: number;
   segment: number;
   slowShift: number;
   seed: number;
 }
 
-export const BOMB_SLIDERS: SliderDef<BombParams>[] = [
+export const EXPLOSION_SLIDERS: SliderDef<ExplosionParams>[] = [
+  { key: 'laserFrames', label: 'Laser length', hint: 'Video frames of laser noise at the start', min: 0, max: 60 },
   { key: 'zaps', label: 'Zaps', hint: 'Crackles before the explosion', min: 0, max: 24 },
   { key: 'zapFrames', label: 'Zap length', hint: 'Video frames before the next one cuts in', min: 1, max: 30 },
   { key: 'zapDelayStep', label: 'Zap pitch drop', hint: 'How fast each crackle falls', min: 1, max: 16 },
   { key: 'zapCount', label: 'Zap flips per step', hint: 'Chances to flip before the pitch drops', min: 1, max: 32 },
+  { key: 'blasts', label: 'Blasts', hint: 'Times the explosion starts; only the last plays in full', min: 1, max: 8 },
+  { key: 'blastFrames', label: 'Blast spacing', hint: 'Video frames between blasts', min: 1, max: 60 },
   { key: 'speed', label: 'Explosion speed', hint: 'Slower sounds duller and deeper', min: 1, max: 255 },
   { key: 'segment', label: 'Slow-down interval', hint: 'Longer makes the explosion last longer', min: 50, max: 4000 },
   { key: 'slowShift', label: 'Slow-down amount', hint: 'Fraction of the speed lost each time', min: 1, max: 6, format: (v) => `1/${2 ** v}` },
   { key: 'seed', label: 'Random seed', hint: 'A different explosion each time', min: 1, max: 65535 },
 ];
 
-export function renderBomb(p: BombParams, maxCycles: number, clock: number): DacStream {
+export function renderExplosion(p: ExplosionParams, maxCycles: number, clock: number): DacStream {
   const dac = new Dac();
   const random = new ShiftRegister(p.seed);
-  for (let i = 0; i < p.zaps; i++) {
-    const end = ((i + 1) * p.zapFrames * clock) / FRAMES_PER_SECOND;
-    crackle(dac, random, { startDelay: 1, delayStep: p.zapDelayStep, count: p.zapCount, seed: 0 }, end);
+  const frame = clock / FRAMES_PER_SECOND;
+  let end = 0;
+  /** Give a sound a number of video frames, then cut it off. */
+  const slot = (frames: number, play: (until: number) => void) => {
+    end = Math.min(maxCycles, end + frames * frame);
+    play(end);
     dac.t = Math.max(dac.t, end);
-    if (dac.t > maxCycles) return dac.finish(true);
+  };
+  const blast = { speed: p.speed, randomSpeed: 1, slows: 1, segment: p.segment, slowShift: p.slowShift };
+  if (p.laserFrames) slot(p.laserFrames, (until) => burst(dac, random, LASER, until));
+  for (let i = 0; i < p.zaps; i++) {
+    slot(p.zapFrames, (until) => crackle(dac, random, { startDelay: 1, delayStep: p.zapDelayStep, count: p.zapCount }, until));
   }
-  const ended = rumble(dac, random, { speed: p.speed, randomSpeed: 1, slows: 1, segment: p.segment, slowShift: p.slowShift }, maxCycles);
-  return dac.finish(!ended);
+  for (let i = 1; i < p.blasts; i++) slot(p.blastFrames, (until) => rumble(dac, random, blast, until));
+  if (dac.t >= maxCycles) return dac.finish(true);
+  return dac.finish(!rumble(dac, random, blast, maxCycles));
 }

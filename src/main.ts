@@ -1,3 +1,4 @@
+import { renderSlot, slotSeconds } from './engines/slot.ts';
 import { stargate, type Params, type Sound } from './exhibits/stargate.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
@@ -105,9 +106,8 @@ function drawBars(id: string, values: number[], fromMiddle: boolean) {
 }
 
 function drawEditors() {
-  if (!params.wave) return;
-  drawBars('wave', list('wave'), true);
-  drawBars('pattern', list('pattern'), false);
+  if (params.wave) drawBars('wave', list('wave'), true);
+  if (params.pattern) drawBars('pattern', list('pattern'), false);
 }
 
 /** Drag across a canvas to set values, filling in any columns the pointer skipped. */
@@ -137,10 +137,14 @@ function drawable(id: string, get: () => number[]) {
 
 function sameWave(a: number[], b: number[]) { return a.length === b.length && a.every((v, i) => v === b[i]); }
 
+const slotted = () => sound.slot !== undefined && $<HTMLInputElement>('slot').checked;
+
 /** Re-render the sound and refresh the page to match `params`. */
 function update() {
   stop();
-  const stream = sound.engine.render(params, MAX_SECONDS * stargate.clock, stargate.clock);
+  const stream = slotted()
+    ? renderSlot(sound.engine, params, sound.slot!, stargate.clock)
+    : sound.engine.render(params, MAX_SECONDS * stargate.clock, stargate.clock);
   truncated = stream.truncated;
   audio = streamToAudio(stream, stargate.clock, RATE);
   measurePeaks();
@@ -182,7 +186,13 @@ function buildSliders() {
 function select(next: Sound) {
   sound = next;
   params = structuredClone(next.params);
-  $('wave-editor').hidden = $('pattern-editor').hidden = !params.wave;
+  $('wave-editor').hidden = !params.wave;
+  $('pattern-editor').hidden = !params.pattern;
+  $('slot-label').hidden = !sound.slot;
+  if (sound.slot) {
+    const { repeats } = sound.slot;
+    $('slot-text').textContent = `Stop after the game’s time slot (${slotSeconds(sound.slot).toFixed(2)} s${repeats > 1 ? `, ${repeats} plays` : ''})`;
+  }
   buildSliders();
   $('sound-name').textContent = next.name;
   $('note').textContent = next.note;
@@ -218,13 +228,14 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
+$('slot').onchange = () => { update(); changed(); };
 $('play').onclick = () => (playing ? stop() : play());
 $('reset').onclick = () => { params = structuredClone(sound.params); patternText.setCustomValidity(''); update(); changed(); };
 $('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([encodeWav(audio, RATE)], { type: 'audio/wav' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${stargate.title}-${sound.name}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}.wav`.toLowerCase().replaceAll(' ', '-');
+  a.download = `${stargate.title}-${sound.name}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
