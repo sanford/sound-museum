@@ -19,8 +19,14 @@ export type PitchStep =
   | { do: 'bend'; amount: number } | { do: 'stay'; cycles: number }
   | { do: 'loop'; times: number; steps: PitchStep[] } | { do: 'jump' };
 
-/** One instruction for the wave: set a single function's strength, or keep adding a list of changes. */
-export type ShapeStep = { do: 'strength'; of: number; to: number } | { do: 'mix'; changes: number[]; passes: number };
+/**
+ * One instruction for the wave: set a single function's strength, keep adding a list of changes, move the
+ * whole wave up or down, wait for some cycles, or repeat. A mix can list functions that it leaves alone,
+ * which costs a little time.
+ */
+export type ShapeStep =
+  | { do: 'strength'; of: number; to: number } | { do: 'mix'; changes: number[]; passes: number; listed?: number[] }
+  | { do: 'lift'; to: number } | { do: 'rest'; cycles: number } | { do: 'repeat'; times: number; steps: ShapeStep[] };
 
 /** The two programs, written as lists. The recipe language has the same words. */
 export const steps = {
@@ -31,13 +37,18 @@ export const steps = {
   loop: (times: number, list: PitchStep[]): PitchStep => ({ do: 'loop', times, steps: list }),
   jump: (): PitchStep => ({ do: 'jump' }),
   strength: (of: number, to: number): ShapeStep => ({ do: 'strength', of, to }),
-  mix: (changes: number[], passes: number): ShapeStep => ({ do: 'mix', changes, passes }),
+  mix: (changes: number[], passes: number, listed?: number[]): ShapeStep => ({ do: 'mix', changes, passes, listed }),
+  lift: (to: number): ShapeStep => ({ do: 'lift', to }),
+  rest: (cycles: number): ShapeStep => ({ do: 'rest', cycles }),
+  repeat: (times: number, list: ShapeStep[]): ShapeStep => ({ do: 'repeat', times, steps: list }),
 };
 
 export interface WalshProgram {
   delay: number;
   pitch: PitchStep[];
   shape: ShapeStep[];
+  /** The eight functions, if they are not Joust's: which samples each one pushes down. */
+  functions?: number[];
   /** Start the shape list over when it ends. */
   again?: boolean;
 }
@@ -90,29 +101,48 @@ function* runPitch(voice: { delay: number; slide: number }, list: PitchStep[]): 
 function* idle(count: number) { for (let i = 0; i < count; i++) yield; }
 
 /** Run the shape program, yielding after each small piece of work. */
-function* runShape(wave: number[], list: ShapeStep[], again: boolean): Generator<void, void, void> {
+function* runShape(wave: number[], list: ShapeStep[], again: boolean, clock: { cycles: number; saved: number }, functions: number[]): Generator<void, void, void> {
   const level: number[] = Array(8).fill(0);
   let last: number[] = Array(8).fill(0);
   function* add(h: number, amount: number) {
     yield* idle(2);
     level[h] += amount;
     for (let i = 0; i < 16; i++) {
-      wave[i] = byte(wave[i] + (WALSH[h] & (0x8000 >> i) ? -amount : amount));
+      wave[i] = byte(wave[i] + (functions[h] & (0x8000 >> i) ? -amount : amount));
       yield;
       if (i % 8 === 7) yield;
     }
   }
   /** Reading new changes takes a step for each function up to the last one given, and one more for each value. */
   const reading = (given: boolean[]) => (given.includes(true) ? 5 + given.lastIndexOf(true) + given.filter(Boolean).length : 0);
-  do {
-    for (const s of list) {
+  let height = 0;
+  function* run(items: ShapeStep[]): Generator<void, void, void> {
+    for (const s of items) {
+      if (s.do === 'repeat') {
+        yield* idle(5);
+        for (let i = 0; i < s.times; i++) { yield* run(s.steps); yield* idle(4); }
+        continue;
+      }
+      if (s.do === 'rest') {
+        yield;
+        for (const until = clock.cycles + s.cycles; clock.cycles < until;) yield;
+        continue;
+      }
+      if (s.do === 'lift') {
+        yield* idle(2);
+        clock.saved += 4; // this instruction is a little quicker than the others
+        yield* idle(2 + 2);
+        for (let i = 0; i < 16; i++) { wave[i] = byte(wave[i] + s.to - height); yield; if (i % 8 === 7) yield; }
+        height = s.to;
+        continue;
+      }
       if (s.do === 'strength') {
         yield* idle(4);
         yield* add(s.of, s.to - level[s.of]);
         continue;
       }
       const changes = Array.from({ length: 8 }, (_, h) => s.changes[h] ?? 0);
-      const changed = reading(changes.map((v, h) => v !== last[h]));
+      const changed = reading(changes.map((v, h) => v !== last[h] || Boolean(s.listed?.includes(h))));
       const afresh = reading(changes.map((v) => v !== 0));
       yield* idle(afresh && changed > 3 + afresh ? 3 + afresh : changed); // clearing the list first can be quicker
       last = changes;
@@ -123,6 +153,9 @@ function* runShape(wave: number[], list: ShapeStep[], again: boolean): Generator
         yield;
       }
     }
+  }
+  do {
+    yield* run(list);
     if (again) yield* idle(3);
   } while (again && list.length);
   for (;;) yield;
@@ -133,7 +166,8 @@ export function playWalsh(dac: Dac, program: WalshProgram, until: number): boole
   const voice = { delay: Math.round(program.delay * 256), slide: 0 };
   const wave: number[] = Array(16).fill(0);
   const pitch = runPitch(voice, program.pitch);
-  const shape = runShape(wave, program.shape, Boolean(program.again));
+  const clock = { cycles: 0, saved: 0 };
+  const shape = runShape(wave, program.shape, Boolean(program.again), clock, program.functions ?? WALSH);
   let index = 0;
   let count = 0;
   let dither = 0;
@@ -144,6 +178,8 @@ export function playWalsh(dac: Dac, program: WalshProgram, until: number): boole
   const sample = (busy: number) => {
     let spare = count - busy;
     for (; spare > 20; spare -= WORK) shape.next();
+    dac.t -= clock.saved;
+    clock.saved = 0;
     dither += fraction;
     const wait = spare - 9;
     dac.t += 6 * (count - wait + Math.max(1, wait + (dither >> 8))); // the last wait is at least 1, even if time has run out
@@ -155,6 +191,7 @@ export function playWalsh(dac: Dac, program: WalshProgram, until: number): boole
     for (let i = 0; i < 16; i++) {
       if (i === 3) { fraction = byte(voice.slide); dac.t += SLIP[beat] ?? 0; } // a new slide has been read by now
       sample(BUSY[beat][i] ?? 2);
+      if (i === 0) clock.cycles++;
     }
   };
   /** Set the time between samples for the next cycle. */
@@ -262,5 +299,45 @@ export function renderSkid(p: SkidParams, maxCycles: number): DacStream {
     delay: p.delay,
     pitch: [...(p.drift ? [slide(p.drift)] : []), loop(p.stutters, stutter), ...(p.drift ? [jump()] : []), slide(-p.rise), loop(p.shakes, shake)],
     shape: [strength(5, p.sixth), strength(4, p.fifth)],
+  }, maxCycles);
+}
+
+// ---- fanfare: a wavering note whose tone keeps churning
+
+/** Sinistar's own set of functions. Some are Walsh functions, and some are uneven. */
+export const FANFARE_SHAPES = [0x0000, 0xaaaa, 0x0ff0, 0xc3f0, 0x18cf, 0xc7a1, 0xff00, 0x00ff];
+
+export interface FanfareParams {
+  delay: number;
+  /** How far the pitch moves with each cycle of the wave. */
+  waver: number;
+  /** Cycles spent going each way. */
+  width: number;
+  wavers: number;
+  /** How much of the third Walsh function the note starts with. */
+  strength: number;
+  /** Rounds of changes to the wave. */
+  rounds: number;
+}
+
+export const FANFARE_SLIDERS: SliderDef<FanfareParams>[] = [
+  { key: 'delay', label: 'Delay', hint: 'Longer delays sound lower', min: 25, max: 200 },
+  { key: 'waver', label: 'Waver', hint: 'How fast the pitch moves away and back', min: 0, max: 1024 },
+  { key: 'width', label: 'Waver width', hint: 'Cycles of the wave spent going each way', min: 1, max: 32 },
+  { key: 'wavers', label: 'Wavers', hint: 'How many times it goes away and back', min: 2, max: 100 },
+  { key: 'strength', label: 'Third function', hint: 'How much of the third Walsh function to start with', min: 0, max: 127 },
+  { key: 'rounds', label: 'Rounds', hint: 'Times the wave is reshaped', min: 0, max: 60 },
+];
+
+export function renderFanfare(p: FanfareParams, maxCycles: number): DacStream {
+  const { slide, stay, loop, strength, lift, rest, mix, repeat } = steps;
+  const waver = [slide(p.waver), stay(p.width - 1), slide(-p.waver), stay(p.width - 1)];
+  const churn = [mix([0, 0, 1], 4, [1]), mix([0, -1, 1], 3), mix([0, -1, -1], 1)];
+  const first = Math.ceil(p.wavers / 2), some = Math.ceil(p.rounds / 2);
+  return render({
+    delay: p.delay,
+    functions: FANFARE_SHAPES,
+    pitch: [loop(first, waver), loop(p.wavers - first, waver)],
+    shape: [lift(0), strength(2, 5), rest(5), lift(128), strength(2, p.strength), repeat(some, churn), ...(p.rounds > some ? [repeat(p.rounds - some, churn)] : [])],
   }, maxCycles);
 }
