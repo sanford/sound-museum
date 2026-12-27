@@ -439,6 +439,8 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
 
   return {
     host, play, pause, toggle, seek,
+    /** Stop, and go back to the start. */
+    stop() { pause(); cursor = home(); draw(); },
     get playing() { return !!playing; },
     /** How far through the sound it is, from 0 to 1, or -1 when it is not playing. */
     get progress() { return playing ? position() / audio.length : -1; },

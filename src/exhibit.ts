@@ -152,7 +152,7 @@ const nearby = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { nearby.unobserve(e.target); const s = shown.find((s) => s.player.host === e.target); if (s) loadStep(s); }
 }, { rootMargin: '200px' });
 
-/** The slider of a step. Moving it redraws the step, and plays it unless playing after changes is off. */
+/** The slider of a step. Moving it redraws the step, and plays it until you let go, unless playing after changes is off. */
 function dialFor(i: number, { label, min, max, start, at }: Dial) {
   const row = document.createElement('label');
   row.className = 'dial';
@@ -167,17 +167,27 @@ function dialFor(i: number, { label, min, max, start, at }: Dial) {
     return step;
   };
   show();
-  let frame = 0;
+  let frame = 0, letGo = 0;
+  /** The slider started the sound, so letting go stops it. If the visitor pressed play, it carries on. */
+  let started = false;
   input.oninput = () => {
     cancelAnimationFrame(frame);
+    clearTimeout(letGo);
     frame = requestAnimationFrame(function move() {
       const s = shown[i];
       if (!s || !row.isConnected) return;
       // Let one hand-over finish before the next
       if (s.player.swapping) { frame = requestAnimationFrame(move); return; }
       Object.assign(s, { step: { ...s.step, ...show() }, audio: undefined });
-      if ($<HTMLInputElement>('auto').checked) s.player.swap(...hearStep(s)); else loadStep(s);
+      if (!$<HTMLInputElement>('auto').checked) return loadStep(s);
+      started ||= !s.player.playing;
+      s.player.swap(...hearStep(s));
     });
+  };
+  // Leave long enough to hear a quick click or a key press
+  input.onchange = () => {
+    clearTimeout(letGo);
+    letGo = window.setTimeout(() => { if (started && row.isConnected) shown[i]?.player.stop(); started = false; }, 350);
   };
   return row;
 }
