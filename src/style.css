@@ -41,3 +41,14 @@ dl { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:8px 20
 .pair { display:grid; grid-template-columns:1fr 1fr; gap:24px; } .pair button { margin-top:10px; }
 .wave,#bits { background:var(--screen); border-radius:6px; } .wave { height:120px; cursor:pointer; } #bits { height:170px; margin-bottom:12px; } #source { color:var(--dim); }
 @media (max-width:760px) { .pair { grid-template-columns:minmax(0,1fr); } }
+.lines { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; } #lines { display:flex; flex-wrap:wrap; gap:8px; } #lines button { padding:5px 12px; } #lines button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+.speech .hint a { color:inherit; } #left { font-variant-numeric:tabular-nums; font-weight:600; }
+#record.recording::before { content:""; display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:50%; background:#140600; animation:pulse 1s ease-in-out infinite; }
+#live.recording .wave { outline:3px solid var(--hot); outline-offset:2px; } @keyframes pulse { 50% { opacity:.2; } }
+@media (prefers-reduced-motion:reduce) { #record.recording::before { animation:none; } }
+.wiring { grid-column:1/-1; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:44px; list-style:none; margin:16px 0 0; padding:0; font-size:14px; line-height:1.35; }
+.wiring li { position:relative; background:#fff; border:1px solid var(--line); border-radius:6px; padding:12px; } .wiring b { display:block; font-size:15px; } .wiring span { color:var(--dim); }
+.wiring li + li::before { content:"\2192"; position:absolute; right:100%; top:50%; width:44px; text-align:center; transform:translateY(-50%); font-size:20px; color:var(--hot); }
+.wiring li + li::after { content:attr(data-by); position:absolute; right:100%; bottom:calc(50% + 12px); width:44px; text-align:center; font-size:11px; line-height:1.1; color:var(--dim); }
+@media (max-width:900px) { .wiring { grid-template-columns:minmax(0,1fr); gap:32px; } .wiring li + li::before { content:"\2193"; right:auto; left:12px; top:-16px; width:auto; }
+  .wiring li + li::after { right:auto; left:40px; bottom:calc(100% + 9px); width:auto; } }

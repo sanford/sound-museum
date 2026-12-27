@@ -24,6 +24,11 @@ let stream: DacStream | undefined;
 
 let context: AudioContext | undefined;
 let playing: { view: View; node: AudioBufferSourceNode; started: number } | undefined;
+/** Lines from the game, read by an open speech model. */
+const LINES: [text: string, file: string][] = [
+  ['Beware! I live!', 'beware-i-live'], ['I hunger!', 'i-hunger'], ['Run, coward!', 'run-coward'],
+  ['Beware, coward!', 'beware-coward'], ['I am Sinistar!', 'i-am-sinistar'], ['Run! Run! Run!', 'run-run-run'],
+];
 const labels = { before: 'Play the original', after: 'Play the chip' };
 
 function stop() {
@@ -128,12 +133,12 @@ async function use(sound: Audio, name: string, thenPlay = false) {
   await decode(thenPlay);
 }
 
-async function useBlob(blob: Blob, name: string) {
+async function useBlob(blob: Blob, name: string, thenPlay = true) {
   try {
     const buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
     const mono = new Float32Array(buffer.length);
     for (let c = 0; c < buffer.numberOfChannels; c++) buffer.getChannelData(c).forEach((v, i) => { mono[i] += v / buffer.numberOfChannels; });
-    await use(prepare(mono, RATE), name, true);
+    await use(prepare(mono, RATE), name, thenPlay);
   } catch {
     $('source').textContent = 'This browser can’t read that file.';
   }
@@ -142,6 +147,54 @@ async function useBlob(blob: Blob, name: string) {
 // ---- recording
 
 let recorder: MediaRecorder | undefined;
+
+/** Draw the voice as it comes in, from left to right across the time allowed. */
+function watch(mic: MediaStream, current: MediaRecorder) {
+  context ??= new AudioContext();
+  void context.resume();
+  const source = context.createMediaStreamSource(mic);
+  const ear = context.createAnalyser();
+  ear.fftSize = 2048;
+  source.connect(ear);
+  const heard = new Float32Array(ear.fftSize);
+  const canvas = $<HTMLCanvasElement>('before');
+  const loud = new Float32Array(Math.max(1, canvas.clientWidth));
+  const started = performance.now();
+  let loudest = 0.05; // quiet microphones still fill the display
+  let last = 0;
+  const frame = () => {
+    if (current.state !== 'recording') { source.disconnect(); return; }
+    const seconds = Math.min(MAX_SECONDS, (performance.now() - started) / 1000);
+    ear.getFloatTimeDomainData(heard);
+    const level = heard.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+    loudest = Math.max(loudest, level);
+    const x = Math.floor((seconds / MAX_SECONDS) * (loud.length - 1));
+    loud.fill(level, last, x + 1);
+    last = x + 1;
+    const { g, h } = surface(canvas);
+    g.fillStyle = '#ff5000';
+    loud.subarray(0, last).forEach((v, i) => {
+      const tall = Math.max(1, (v / loudest) * h * 0.9);
+      g.fillRect(i, (h - tall) / 2, 1, tall);
+    });
+    g.fillStyle = '#fff';
+    g.fillRect(x, 0, 2, h);
+    $('source').textContent = seconds > 1.5 && loudest <= 0.05 ? 'We can’t hear anything yet. Is the right microphone on?' : 'Recording. Say something!';
+    $('left').textContent = `${(MAX_SECONDS - seconds).toFixed(1)} s left`;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function showRecording(on: boolean) {
+  $('live').classList.toggle('recording', on);
+  $('record').classList.toggle('recording', on);
+  $('record').textContent = on ? 'Stop recording' : 'Record';
+  $('before-title').textContent = on ? 'Listening' : 'The original';
+  $('left').textContent = '';
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#choose,#lines button,#play-before,#play-after')) b.disabled = on;
+}
+
 async function record() {
   if (recorder) { recorder.stop(); return; }
   stop();
@@ -162,12 +215,13 @@ async function record() {
     clearTimeout(limit);
     mic.getTracks().forEach((t) => t.stop());
     recorder = undefined;
-    $('record').textContent = 'Record';
+    showRecording(false);
+    pick();
     void useBlob(new Blob(parts, { type: current.mimeType }), 'Your recording');
   };
   current.start();
-  $('record').textContent = 'Stop recording';
-  $('source').textContent = 'Recording. Say something!';
+  showRecording(true);
+  watch(mic, current);
 }
 
 // ---- the page
@@ -180,11 +234,34 @@ function save(data: BlobPart, type: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** Mark which ready-made line is loaded, if any. */
+function pick(chosen?: HTMLButtonElement) {
+  document.querySelectorAll('#lines button').forEach((b) => b.setAttribute('aria-pressed', String(b === chosen)));
+}
+
+async function useLine(button: HTMLButtonElement, name: string, thenPlay: boolean) {
+  pick(button);
+  const reply = await fetch(`${import.meta.env.BASE_URL}speech/${name}.mp3`).catch(() => undefined);
+  if (button.getAttribute('aria-pressed') !== 'true') return; // another one was chosen meanwhile
+  if (reply?.ok) await useBlob(await reply.blob(), '', thenPlay);
+  else $('source').textContent = 'That line did not load. Try again?';
+}
+
+for (const [text, name] of [...LINES, ['Robot', '']]) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.onclick = () => {
+    if (name) { void useLine(b, name, true); return; }
+    pick(b);
+    void use(robotVoice(RATE), '', true);
+  };
+  $('lines').append(b);
+}
+
 const file = $<HTMLInputElement>('file');
 $('record').onclick = () => void record();
 $('choose').onclick = () => file.click();
-file.onchange = () => { if (file.files?.[0]) void useBlob(file.files[0], file.files[0].name); file.value = ''; };
-$('robot').onclick = () => void use(robotVoice(RATE), 'Our robot voice, made from math', true);
+file.onchange = () => { if (file.files?.[0]) pick(); if (file.files?.[0]) void useBlob(file.files[0], file.files[0].name); file.value = ''; };
 $('play-before').onclick = () => play('before');
 $('play-after').onclick = () => play('after');
 $('before').onclick = () => play('before');
@@ -199,4 +276,4 @@ new ResizeObserver(() => {
   for (const view of ['before', 'after'] as const) setAudio(view, views[view].audio);
   drawBits();
 }).observe($('bits'));
-void use(robotVoice(RATE), 'Our robot voice, made from math');
+void useLine($('lines').querySelector('button')!, LINES[0][1], false);
