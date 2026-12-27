@@ -2,16 +2,21 @@ import { POWER_ON_SEED } from '../engines/dac.ts';
 import { burst, crackle, explosion, pulse, retriggered, riser, risingSquare, rumble, scream, square, wavetable } from '../engines/index.ts';
 import { LASER } from '../engines/noise.ts';
 import type { Slot } from '../engines/slot.ts';
+import type { GWaveParams } from '../engines/gwave.ts';
 import type { Engine } from '../engines/types.ts';
-import { FIRE, LANDER_GRAB, START, type Recipe } from './stargate-recipes.ts';
+import { modernStart, type Recipe } from '../recipes/templates.ts';
 import { STARGATE_GWAVE, WARP_PRESET } from './stargate-data.ts';
 
 /** Parameter values are numbers, or lists for a drawable `wave` and `pattern`. */
 export type Params = Record<string, number | number[]>;
-export interface Sound { name: string; note: string; params: Params; engine: Engine<Params>; slot?: Slot; recipes?: Recipe[] }
+export interface Sound { name: string; note: string; params: Params; engine: Engine<Params>; slot?: Slot;
+  /** The sound as recipes, written from the settings given. */
+  recipes(params: Params): Recipe[];
+}
 
 function sound<P extends object>(name: string, note: string, engine: Engine<P>, params: P, frames?: number, repeats = 1): Sound {
-  return { name, note, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined };
+  return { name, note, engine: engine as unknown as Engine<Params>, params: params as unknown as Params, slot: frames ? { frames, repeats } : undefined,
+    recipes: (p) => [engine.recipe(p as unknown as P)] };
 }
 
 const seed = POWER_ON_SEED;
@@ -67,5 +72,5 @@ export const stargate = {
   ],
 };
 
-const RECIPES: Record<string, Recipe[]> = { Start: START, Fire: FIRE, 'Lander grab': LANDER_GRAB };
-for (const s of stargate.sounds) s.recipes = RECIPES[s.name];
+const start = stargate.sounds[0];
+start.recipes = (p) => [start.engine.recipe(p), modernStart(p as unknown as GWaveParams, stargate.clock)];

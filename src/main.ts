@@ -2,7 +2,6 @@ import { fillSlot, renderSlot, slotCycles, slotSeconds } from './engines/slot.ts
 import type { DacStream } from './engines/types.ts';
 import { stargate, type Params, type Sound } from './exhibits/stargate.ts';
 import { WAVES } from './exhibits/stargate-data.ts';
-import type { Recipe } from './exhibits/stargate-recipes.ts';
 import { run } from './recipes/client.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
 import { encodeWav, streamToAudio } from './lib/audio.ts';
@@ -19,10 +18,11 @@ const WAVE_NAMES: Record<keyof typeof WAVES, string> = {
 
 let sound: Sound = stargate.sounds[0];
 let params: Params = structuredClone(sound.params);
-/** The recipe being shown, or undefined for the built-in controls. */
-let recipe: Recipe | undefined;
+/** Which tab is open: 0 for the controls, then the sound's recipes in order. */
+let tab = 0;
+/** Recipe edits by tab. They are thrown away when the controls change, because the code is then rewritten. */
+let drafts = new Map<number, string>();
 let code = '';
-let settings: Record<string, number> = {};
 /** Settles once the latest change has been rendered. False if it failed or was overtaken. */
 let ready: Promise<boolean> = Promise.resolve(true);
 const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) ?? [];
@@ -160,14 +160,17 @@ function show(stream: DacStream, original: boolean) {
 
 /** Re-render the sound and refresh the page to match the current settings. */
 function update() {
-  if (recipe) ready = updateRecipe(recipe);
+  if (tab) ready = updateRecipe();
   else { updateControls(); ready = Promise.resolve(true); }
 }
 
-async function updateRecipe(current: Recipe): Promise<boolean> {
+const originalCode = () => sound.recipes(sound.params)[tab - 1].code;
+
+async function updateRecipe(): Promise<boolean> {
+  const current = code;
   const slot = slotted() ? sound.slot! : undefined;
-  const reply = await run({ code, settings, clock: stargate.clock, maxCycles: slot ? slotCycles(slot, stargate.clock) : MAX_SECONDS * stargate.clock });
-  if (!reply || recipe !== current) return false;
+  const reply = await run({ code, clock: stargate.clock, maxCycles: slot ? slotCycles(slot, stargate.clock) : MAX_SECONDS * stargate.clock });
+  if (!reply || code !== current || !tab) return false;
   const silent = reply.error === undefined && !reply.result.stream.times.length;
   if (reply.error !== undefined || silent) {
     const { error, line } = reply.error !== undefined ? reply : { error: 'This recipe makes no sound yet.' };
@@ -178,8 +181,22 @@ async function updateRecipe(current: Recipe): Promise<boolean> {
   $('code-error').textContent = '';
   const { stream, sliders } = reply.result;
   showRecipeSliders(sliders);
-  show(slot ? fillSlot(stream, slot, stargate.clock) : stream, code === current.code && !Object.keys(settings).length);
+  show(slot ? fillSlot(stream, slot, stargate.clock) : stream, code === originalCode());
   return true;
+}
+
+/** Rewrite the starting value in a recipe's `slider('Label', value, ...)`. */
+function setSlider(source: string, label: string, value: string): string {
+  const at = source.indexOf(`slider('${label}',`);
+  if (at < 0) return source;
+  const from = at + `slider('${label}',`.length;
+  return source.slice(0, from) + source.slice(from).replace(/^\s*[^,)]+/, ` ${value}`);
+}
+
+function editCode(next: string) {
+  code = next;
+  drafts.set(tab, next);
+  if (codeBox.value !== next) codeBox.value = next;
 }
 
 let sliderShape = '';
@@ -196,7 +213,7 @@ function showRecipeSliders(sliders: RecipeSlider[]) {
       const input = div.querySelector('input')!;
       Object.assign(input, { min: String(s.min), max: String(s.max), step: String(s.step) });
       input.oninput = () => {
-        settings[s.label] = input.valueAsNumber;
+        editCode(setSlider(code, s.label, input.value));
         div.querySelector('output')!.textContent = input.value;
         update();
       };
@@ -211,7 +228,11 @@ function showRecipeSliders(sliders: RecipeSlider[]) {
   });
 }
 
+/** The controls that the recipe drafts were written from. */
+let draftsFor = '';
 function updateControls() {
+  const now = JSON.stringify(params);
+  if (now !== draftsFor) { drafts = new Map(); draftsFor = now; }
   const stream = slotted()
     ? renderSlot(sound.engine, params, sound.slot!, stargate.clock)
     : sound.engine.render(params, MAX_SECONDS * stargate.clock, stargate.clock);
@@ -261,10 +282,11 @@ function buildSliders() {
 
 function select(next: Sound) {
   sound = next;
-  $('views').replaceChildren(...[undefined, ...(next.recipes ?? [])].map((r) => {
+  params = structuredClone(next.params);
+  $('views').replaceChildren(...['All controls', ...next.recipes(params).map((r) => r.name)].map((name, i) => {
     const b = document.createElement('button');
-    b.textContent = r?.name ?? 'All controls';
-    b.onclick = () => view(r);
+    b.textContent = name;
+    b.onclick = () => view(i);
     return b;
   }));
   $('wave-editor').hidden = !params.wave;
@@ -278,24 +300,21 @@ function select(next: Sound) {
   $('sound-name').textContent = next.name;
   $('note').textContent = next.note;
   document.querySelectorAll('#sounds button').forEach((b, i) => b.setAttribute('aria-current', String(stargate.sounds[i] === next)));
-  view(undefined);
+  drafts = new Map();
+  view(0);
 }
 
-/** Show one of the sound's recipes, or the built-in controls, with everything at its original setting. */
-function view(next: Recipe | undefined) {
-  recipe = next;
-  $('recipe-panel').hidden = !next;
-  $('control-panel').hidden = Boolean(next);
-  document.querySelectorAll('#views button').forEach((b, i) => b.setAttribute('aria-pressed', String([undefined, ...(sound.recipes ?? [])][i] === next)));
-  restore();
-}
-
-function restore() {
-  params = structuredClone(sound.params);
-  patternText.setCustomValidity('');
-  settings = {};
-  code = recipe?.code ?? '';
-  codeBox.value = code;
+/** Open a tab. Recipes are written from the current controls, unless they have been edited since. */
+function view(next: number) {
+  tab = next;
+  $('recipe-panel').hidden = !tab;
+  $('control-panel').hidden = tab > 0;
+  document.querySelectorAll('#views button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === tab)));
+  if (tab) {
+    code = drafts.get(tab) ?? sound.recipes(params)[tab - 1].code;
+    codeBox.value = code;
+    codeBox.scrollTop = 0;
+  }
   update();
 }
 
@@ -319,9 +338,9 @@ waves.onchange = () => { params.wave = [...WAVES[waves.value as keyof typeof WAV
 const codeBox = $<HTMLTextAreaElement>('code');
 let typing = 0;
 codeBox.oninput = () => {
-  code = codeBox.value;
+  editCode(codeBox.value);
   clearTimeout(typing);
-  typing = window.setTimeout(() => { if (recipe) { update(); void changed(); } }, 500);
+  typing = window.setTimeout(() => { if (tab) { update(); void changed(); } }, 500);
 };
 for (const [example, meaning] of WORDS) {
   const dt = document.createElement('dt');
@@ -344,14 +363,20 @@ drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
 $('play').onclick = async () => { if (playing) stop(); else if (await ready) play(); };
-$('reset').onclick = () => { restore(); void changed(); };
+$('reset').onclick = () => {
+  params = structuredClone(sound.params);
+  patternText.setCustomValidity('');
+  drafts = new Map();
+  view(tab);
+  void changed();
+};
 $('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([encodeWav(audio, RATE)], { type: 'audio/wav' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${stargate.title}-${sound.name}${recipe && recipe !== sound.recipes![0] ? `-${recipe.name.split(' ')[0]}` : ''}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
+  a.download = `${stargate.title}-${sound.name}${tab > 1 ? '-modern' : ''}${$<HTMLButtonElement>('reset').disabled ? '' : '-tweaked'}${slotted() ? '-slot' : ''}.wav`.toLowerCase().replaceAll(' ', '-');
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measurePeaks(); drawScope(); if (!recipe) drawEditors(); }).observe(document.body);
+new ResizeObserver(() => { measurePeaks(); drawScope(); if (!tab) drawEditors(); }).observe(document.body);
 select(sound);

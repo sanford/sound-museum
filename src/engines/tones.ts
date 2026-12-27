@@ -33,6 +33,28 @@ export const SQUARE_SLIDERS: SliderDef<SquareParams>[] = [
   { key: 'level', label: 'Level', hint: 'How far the wave swings', min: 128, max: 255 },
 ];
 
+/** Flip up and down, waiting `first` then `second`, until `hold` runs out. Returns false if it ran into `until`. */
+export function swing(dac: Dac, first: number, second: number, hold: number, until: number): boolean {
+  dac.t += 4;
+  let left = hold;
+  for (let half = 0; ; half ^= 1) {
+    dac.t += half ? 6 : 9;
+    dac.write(dac.level ^ 0xff);
+    if (half) dac.t += 3;
+    const wait = (half ? second : first) || 256;
+    if (left <= wait) { dac.t += (left - 1) * 14 + 8; break; }
+    dac.t += wait * 14;
+    left -= wait;
+    if (half) dac.t += 4;
+    if (dac.t > until) return false;
+  }
+  const inverted = dac.level < 0x80;
+  dac.t += inverted ? 17 : 15;
+  dac.write(inverted ? dac.level ^ 0xff : dac.level);
+  dac.t += 27;
+  return dac.t <= until;
+}
+
 function square(dac: Dac, p: SquareParams, until: number): boolean {
   dac.t += 8;
   dac.write(p.level);
@@ -43,26 +65,9 @@ function square(dac: Dac, p: SquareParams, until: number): boolean {
     let second = p.secondDelay;
     dac.t += 14;
     for (let step = 0; step < 256; step++) {
-      dac.t += 4;
-      let left = p.hold;
-      for (let half = 0; ; half ^= 1) {
-        dac.t += half ? 6 : 9;
-        dac.write(dac.level ^ 0xff);
-        if (half) dac.t += 3;
-        const wait = (half ? second : first) || 256;
-        if (left <= wait) { dac.t += (left - 1) * 14 + 8; break; }
-        dac.t += wait * 14;
-        left -= wait;
-        if (half) dac.t += 4;
-        if (dac.t > until) return false;
-      }
-      const inverted = dac.level < 0x80;
-      dac.t += inverted ? 17 : 15;
-      dac.write(inverted ? dac.level ^ 0xff : dac.level);
+      if (!swing(dac, first, second, p.hold, until)) return false;
       first = (first + p.firstStep) & 0xff;
       second = (second + p.secondStep) & 0xff;
-      dac.t += 27;
-      if (dac.t > until) return false;
       if (second === p.secondEnd) break;
     }
     dac.t += 7;

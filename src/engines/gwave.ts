@@ -112,6 +112,27 @@ function playPasses(dac: Dac, s: GWaveState, p: GWaveParams, until: number): boo
   return true;
 }
 
+/**
+ * Find the first run of delays that stay between 1 and 255 after adding `amount`.
+ * Returns where it starts and ends, or undefined if none are left.
+ */
+export function keepInRange(dac: Dac, delays: number[], amount: number): [first: number, end: number] | undefined {
+  let first = -1;
+  let end = delays.length;
+  for (let i = 0; i < delays.length; i++) {
+    const delay = delays[i] + amount;
+    const inRange = delay > 0 && delay < 256;
+    dac.t += 13 + 9;
+    if (amount > 0 ? inRange : delay !== 0) dac.t += 4;
+    dac.t += 6;
+    if (inRange && first < 0) { first = i; dac.t += 7; }
+    if (!inRange && first >= 0) { end = i; dac.t += 4; break; }
+    dac.t += 12;
+    if (i === delays.length - 1) dac.t += 6;
+  }
+  return first < 0 ? undefined : [first, end];
+}
+
 /** Shift the whole pattern in pitch. Returns false when the sound is over. */
 function shiftPitch(dac: Dac, s: GWaveState, p: GWaveParams): boolean {
   dac.t += 14;
@@ -122,29 +143,12 @@ function shiftPitch(dac: Dac, s: GWaveState, p: GWaveParams): boolean {
   s.offset = (s.offset + p.sweepStep) & 0xff;
   dac.t += 7 + 6;
 
-  // Keep only the first run of pattern steps whose shifted delay hasn't wrapped.
-  let newFirst = -1;
-  let newEnd = s.end;
-  for (let i = s.first; i < s.end; i++) {
-    const sum = s.offset + p.pattern[i];
-    let inRange: boolean;
-    dac.t += 13 + 9;
-    if (p.sweepStep > 0) {
-      inRange = sum <= 0xff;
-      if (inRange) dac.t += 4;
-    } else {
-      inRange = sum > 0x100;
-      if (sum !== 0x100) dac.t += 4;
-    }
-    dac.t += 6;
-    if (inRange && newFirst < 0) { newFirst = i; dac.t += 7; }
-    if (!inRange && newFirst >= 0) { newEnd = i; dac.t += 4; break; }
-    dac.t += 12;
-    if (i === s.end - 1) dac.t += 6;
-  }
-  if (newFirst < 0) return false;
-  s.first = newFirst;
-  s.end = newEnd;
+  const delays = p.pattern.slice(s.first, s.end);
+  const total = s.offset > 0 && p.sweepStep < 0 ? s.offset - 256 : s.offset;
+  const kept = keepInRange(dac, delays, total);
+  if (!kept) return false;
+  s.end = s.first + kept[1];
+  s.first += kept[0];
 
   dac.t += 12;
   if (p.echoDecay) {

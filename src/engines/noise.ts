@@ -120,17 +120,18 @@ export const RUMBLE_SLIDERS: SliderDef<RumbleParams>[] = [
   { key: 'seed', label: 'Random seed', hint: 'Different noise each time', min: 1, max: 65535 },
 ];
 
-function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 'seed'>, until: number): boolean {
-  let speed = p.speed << 8; // 8.8 fixed point
-  dac.t += 19 + 8;
-  let left = p.segment;
-  let level = dac.level;
+/**
+ * Glide between random levels for `count` samples. `speed` is in 1/256ths of a level per sample.
+ * Returns the level it had reached, or undefined if it ran into `until`.
+ */
+export function glide(dac: Dac, random: ShiftRegister, speed: number, randomSpeed: boolean, count: number, level: number, until: number): number | undefined {
+  let left = count;
   for (;;) {
     random.next(level);
     const target = random.low;
     let step = speed;
     dac.t += 38;
-    if (p.randomSpeed) {
+    if (randomSpeed) {
       step = (((speed >> 8) & random.high) << 8) | (speed & 0xff);
       dac.t += 3;
     }
@@ -138,38 +139,40 @@ function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 
     // Glide to the target; the fraction starts at the low byte of the speed, as on the original.
     let position = (level << 8) | (speed & 0xff);
     const up = level <= target;
-    let expired = false;
     for (;;) {
       dac.t += 8;
-      left = (left - 1) & 0xffff;
-      if (!left) { expired = true; break; }
+      if (!--left) { dac.t += 7; return level; }
       dac.t += 5;
       dac.write(level);
       position += up ? step : -step;
       dac.t += 10;
-      if (position < 0 || position > 0xffff) { level = (position >> 8) & 0xff; break; }
+      if (position < 0 || position > 0xffff) break;
       level = position >> 8;
       dac.t += 7;
       if (up ? level > target : level <= target) { if (up) dac.t += 4; break; }
-      if (dac.t > until) return false;
+      if (dac.t > until) return undefined;
     }
-    if (!expired) {
-      level = target;
-      dac.t += 8;
-      dac.write(level);
-      dac.t += 4;
-    } else {
-      dac.t += 7;
-      if (p.slows) {
-        speed -= speed >> p.slowShift;
-        dac.t += 42 + (speed >> 8 ? 0 : 6);
-        if (!(speed >> p.slowShift)) return true; // too slow to slow down any further
-        dac.t += 8;
-        left = p.segment;
-        level = dac.level;
-      }
-    }
-    if (dac.t > until) return false;
+    level = target;
+    dac.t += 8;
+    dac.write(level);
+    dac.t += 4;
+    if (dac.t > until) return undefined;
+  }
+}
+
+function rumble(dac: Dac, random: ShiftRegister, p: Omit<RumbleParams, 'hold' | 'seed'>, until: number): boolean {
+  let speed = p.speed << 8;
+  let count = p.segment;
+  let level: number | undefined = dac.level;
+  dac.t += 27;
+  for (;;) {
+    level = glide(dac, random, speed, p.randomSpeed === 1, count, level, until);
+    if (level === undefined) return false;
+    if (!p.slows) { count = 0x10000; continue; }
+    speed -= speed >> p.slowShift;
+    if (!(speed >> p.slowShift)) return true; // too slow to slow down any further
+    dac.t += 50 + (speed >> 8 ? 0 : 6);
+    level = dac.level;
   }
 }
 

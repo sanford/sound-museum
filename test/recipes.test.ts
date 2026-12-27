@@ -1,30 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { FIRE, LANDER_GRAB, START } from '../src/exhibits/stargate-recipes.ts';
 import { stargate } from '../src/exhibits/stargate.ts';
 import { runRecipe } from '../src/recipes/runtime.ts';
 
-const load = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
-const golden = { ...load('./stargate-golden.json'), ...load('./stargate-special-golden.json') };
-const run = (code: string, settings = {}, seconds = 40) => runRecipe(code, settings, seconds * stargate.clock, stargate.clock);
+const run = (code: string, seconds = 40) => runRecipe(code, seconds * stargate.clock, stargate.clock);
+const START = stargate.sounds[0].recipes(stargate.sounds[0].params);
 
-for (const [name, recipe, command] of [['Start', START[0], 0x0a], ['Fire', FIRE[0], 0x14], ['Lander grab', LANDER_GRAB[0], 0x18]] as const) {
-  test(`the ${name} recipe matches the original DAC writes`, () => {
-    const { stream: s } = run(recipe.code);
-    const g = golden[command];
-    const h = createHash('sha256');
-    for (let i = 0; i < g.hashed; i++) h.update(`${s.times[i] - s.times[0]},${s.values[i]};`);
-    assert.equal(h.digest('hex'), g.sha256);
-    assert.equal(s.values.length, g.writes);
-  });
-
-  test(`the ${name} recipe matches the built-in engine all the way through`, () => {
-    const { stream: s } = run(recipe.code);
-    const { engine, params } = stargate.sounds.find((x) => x.name === name)!;
+// The controls are checked against the original ROM's output, so matching them means matching the ROM.
+for (const { name, engine, params, recipes } of stargate.sounds) {
+  test(`the ${name} recipe plays exactly what the controls play`, () => {
+    const r = run(recipes(params)[0].code).stream;
     const e = engine.render(params, 40 * stargate.clock, stargate.clock);
-    assert.ok(s.values.every((v, i) => v === e.values[i] && s.times[i] - s.times[0] === e.times[i] - e.times[0]));
+    const at = r.values.findIndex((v, i) => v !== e.values[i] || Math.abs(r.times[i] - r.times[0] - (e.times[i] - e.times[0])) > 0.01);
+    assert.equal(at, -1, `differs at write ${at}: ${r.values[at]} at ${r.times[at] - r.times[0]}, not ${e.values[at]} at ${e.times[at] - e.times[0]}`);
+    assert.equal(r.values.length, e.values.length);
   });
 }
 
@@ -46,10 +35,18 @@ test('the modern Start is as long as the original', () => {
   assert.ok(Math.abs(a - b) / a < 0.01);
 });
 
-test('sliders are reported and can be changed', () => {
-  const { sliders, stream } = run(START[0].code, { Passes: 10 });
-  assert.deepEqual(sliders.map((s) => s.label), ['Delay', 'Passes', 'Fade per pass']);
-  assert.equal(stream.values.length, 720);
+test('sliders are reported', () => {
+  assert.deepEqual(run(START[0].code).sliders.map((s) => s.label), ['Delay', 'Cycles per step', 'Passes', 'Fade per pass', 'Fade at start']);
+});
+
+test('recipes still run when the controls are at their extremes', () => {
+  for (const { name, engine, params, recipes } of stargate.sounds) {
+    for (const s of engine.sliders) for (const v of [s.min, s.max]) {
+      for (const recipe of recipes({ ...params, [s.key]: v })) {
+        assert.doesNotThrow(() => run(recipe.code, 1), `${name}: ${s.key}=${v}\n${recipe.code}`);
+      }
+    }
+  }
 });
 
 test('mistakes give a readable message and a line number', () => {
@@ -58,5 +55,5 @@ test('mistakes give a readable message and a line number', () => {
 });
 
 test('endless sounds stop at the time limit', () => {
-  assert.ok(run('for (;;) tone(sine, { hz: 440 })', {}, 1).stream.truncated);
+  assert.ok(run('for (;;) tone(sine, { hz: 440 })', 1).stream.truncated);
 });

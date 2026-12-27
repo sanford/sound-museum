@@ -1,3 +1,5 @@
+import type { Recipe } from '../recipes/templates.ts';
+
 /** A stream of writes to a DAC. `times` are in CPU cycles, `values` are raw DAC codes (0-255). */
 export interface DacStream {
   times: number[];
@@ -24,4 +26,6 @@ export interface SliderDef<P> {
 export interface Engine<P> {
   sliders: SliderDef<P>[];
   render(params: P, maxCycles: number, clock: number): DacStream;
+  /** The same sound as an editable recipe, written from these settings. */
+  recipe(params: P): Recipe;
 }

@@ -1,6 +1,6 @@
 import type { RecipeResult } from './runtime.ts';
 
-export interface RecipeRequest { code: string; settings: Record<string, number>; maxCycles: number; clock: number }
+export interface RecipeRequest { code: string; maxCycles: number; clock: number }
 export type RecipeReply = { result: RecipeResult; error?: undefined } | { error: string; line?: number };
 
 const TIMEOUT_MS = 5000;
