@@ -29,7 +29,7 @@ const LINES: [text: string, file: string][] = [
   ['Beware! I live!', 'beware-i-live'], ['I hunger!', 'i-hunger'], ['Run, coward!', 'run-coward'],
   ['Beware, coward!', 'beware-coward'], ['I am Sinistar!', 'i-am-sinistar'], ['Run! Run! Run!', 'run-run-run'],
 ];
-const labels = { before: 'Play the original', after: 'Play the chip' };
+const labels = { before: 'Play the Source Recording', after: 'Play the chip' };
 
 function stop() {
   if (!playing) return;
@@ -190,7 +190,7 @@ function showRecording(on: boolean) {
   $('live').classList.toggle('recording', on);
   $('record').classList.toggle('recording', on);
   $('record').textContent = on ? 'Stop recording' : 'Record';
-  $('before-title').textContent = on ? 'Listening' : 'The original';
+  $('before-title').textContent = on ? 'Listening' : 'The source recording';
   $('left').textContent = '';
   for (const b of document.querySelectorAll<HTMLButtonElement>('#choose,#lines button,#play-before,#play-after')) b.disabled = on;
 }
