@@ -26,7 +26,7 @@ test('every sound survives every slider at both ends', () => {
     for (const s of engine.sliders) for (const v of [s.min, s.max]) {
       const out = engine.render({ ...params, [s.key]: v }, 2 * stargate.clock, stargate.clock);
       assert.ok(out.length <= 2.5 * stargate.clock, `${name}: ${s.key}=${v} ran too long`);
-      assert.ok(out.values.every((x) => x >= 0 && x <= 255), `${name}: ${s.key}=${v} out of range`);
+      assert.ok(out.values.every((x) => x >= 0 && x < 256), `${name}: ${s.key}=${v} out of range`);
     }
   }
 });

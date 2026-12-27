@@ -1,4 +1,5 @@
 import { Dac, FRAMES_PER_SECOND } from './dac.ts';
+import { SMOOTH_POINTS, smoothWave, wrap } from './smooth.ts';
 import type { DacStream, SliderDef } from './types.ts';
 
 /**
@@ -28,7 +29,13 @@ export interface GWaveParams {
   sweepStep: number;
   /** The sound ends when this counts down to zero, so 1 means no shifts. 0 means 256. */
   sweepCount: number;
+  /** 1 to play the waveform as a continuous curve instead of coarse 8-bit steps. */
+  smooth?: number;
 }
+
+const SMOOTH: SliderDef<GWaveParams> = {
+  key: 'smooth', label: 'Smooth maths', hint: 'Play the waveform as a sum of sine waves instead of coarse steps', min: 0, max: 1, toggle: true,
+};
 
 export const GWAVE_SLIDERS: SliderDef<GWaveParams>[] = [
   { key: 'echoes', label: 'Passes', hint: 'Times through the pitch pattern before it shifts', min: 1, max: 256 },
@@ -37,11 +44,15 @@ export const GWAVE_SLIDERS: SliderDef<GWaveParams>[] = [
   { key: 'preDecay', label: 'Fade at start', hint: 'Subtracted before the first pass', min: 0, max: 32, format: (v) => `${v}/16` },
   { key: 'sweepStep', label: 'Pitch shift', hint: 'Added to every delay; positive goes down in pitch', min: -16, max: 16, format: (v) => (v > 0 ? `+${v}` : String(v)) },
   { key: 'sweepCount', label: 'Shift limit', hint: 'Ends the sound when it counts down to zero', min: 1, max: 256 },
+  SMOOTH,
 ];
 
 /** What the player remembers between passes. */
 interface GWaveState {
   buffer: number[];
+  /** The continuous version of the wave, when `smooth` is on, and how many sixteenths have been faded from it. */
+  curve?: number[];
+  faded: number;
   /** The slice of the pattern still in range after shifting. */
   first: number;
   end: number;
@@ -54,12 +65,13 @@ interface GWaveState {
 
 function fade(dac: Dac, s: GWaveState, wave: number[], sixteenths: number) {
   if (!sixteenths) { dac.t += 11; return; }
+  s.faded += sixteenths;
   s.buffer = s.buffer.map((v, i) => (v - sixteenths * (wave[i] >> 4)) & 0xff);
   dac.t += 27 + wave.length * (65 + 12 * sixteenths);
 }
 
 function begin(dac: Dac, p: GWaveParams): GWaveState {
-  const s = { buffer: p.wave.slice(), first: 0, end: p.pattern.length, offset: 0, shiftsLeft: p.sweepCount };
+  const s: GWaveState = { buffer: p.wave.slice(), curve: p.smooth ? smoothWave(p.wave) : undefined, faded: 0, first: 0, end: p.pattern.length, offset: 0, shiftsLeft: p.sweepCount };
   fade(dac, s, p.wave, p.preDecay);
   return s;
 }
@@ -75,7 +87,14 @@ function playPasses(dac: Dac, s: GWaveState, p: GWaveParams, until: number): boo
       const wait = 6 * (((p.pattern[step] + s.offset) & 0xff) || 256);
       for (let cycle = p.cycles; ;) {
         dac.t += 3;
-        for (const v of s.buffer) {
+        if (s.curve) {
+          const slice = (s.buffer.length * (25 + wait)) / SMOOTH_POINTS;
+          for (const v of s.curve) {
+            if (dac.t > until) return false;
+            dac.write(wrap(v - s.faded * Math.floor(v / 16)));
+            dac.t += slice;
+          }
+        } else for (const v of s.buffer) {
           dac.t += 13 + wait;
           if (dac.t > until) return false;
           dac.write(v);
@@ -130,6 +149,7 @@ function shiftPitch(dac: Dac, s: GWaveState, p: GWaveParams): boolean {
   dac.t += 12;
   if (p.echoDecay) {
     s.buffer = p.wave.slice();
+    s.faded = 0;
     dac.t += 8 + 57 + 43 * p.wave.length + 11;
     fade(dac, s, p.wave, p.preDecay);
   }
@@ -164,7 +184,7 @@ export const RETRIGGER_SLIDERS: SliderDef<RetriggerParams>[] = [
   { key: 'slowFrames', label: 'Slow spacing', hint: 'Video frames between them', min: 1, max: 12 },
   { key: 'fastHits', label: 'Fast triggers', hint: 'Restarts in the second half', min: 0, max: 192 },
   { key: 'fastFrames', label: 'Fast spacing', hint: 'Video frames between them', min: 1, max: 12 },
-  ...GWAVE_SLIDERS.filter((s) => ['cycles', 'sweepStep', 'preDecay'].includes(s.key)),
+  ...GWAVE_SLIDERS.filter((s) => ['cycles', 'sweepStep', 'preDecay', 'smooth'].includes(s.key)),
 ];
 
 export function renderRetriggered(p: RetriggerParams, maxCycles: number, clock: number): DacStream {

@@ -160,8 +160,10 @@ function update() {
   const match = (Object.keys(WAVES) as (keyof typeof WAVES)[]).find((k) => sameWave(WAVES[k], list('wave')));
   $<HTMLSelectElement>('wave-preset').value = match ?? 'custom';
   for (const s of sound.engine.sliders) {
-    const value = params[s.key] as number;
-    $<HTMLInputElement>(`s-${s.key}`).value = String(value);
+    const value = (params[s.key] as number | undefined) ?? 0;
+    const input = $<HTMLInputElement>(`s-${s.key}`);
+    if (s.toggle) { input.checked = value === 1; continue; }
+    input.value = String(value);
     $(`o-${s.key}`).textContent = s.format ? s.format(value) : String(value);
   }
 }
@@ -173,12 +175,20 @@ function buildSliders() {
   $('sliders').replaceChildren();
   for (const s of sound.engine.sliders) {
     const div = document.createElement('div');
-    div.className = 'slider';
-    div.innerHTML = `<label for="s-${s.key}">${s.label}</label><output id="o-${s.key}" for="s-${s.key}"></output>
-      <input type="range" id="s-${s.key}" min="${s.min}" max="${s.max}" aria-describedby="h-${s.key}"><p class="hint" id="h-${s.key}">${s.hint}</p>`;
+    div.className = s.toggle ? 'slider toggle' : 'slider';
+    const hint = `<p class="hint" id="h-${s.key}">${s.hint}</p>`;
+    div.innerHTML = s.toggle
+      ? `<label><input type="checkbox" id="s-${s.key}" aria-describedby="h-${s.key}"> ${s.label}</label>${hint}`
+      : `<label for="s-${s.key}">${s.label}</label><output id="o-${s.key}" for="s-${s.key}"></output>
+      <input type="range" id="s-${s.key}" min="${s.min}" max="${s.max}" aria-describedby="h-${s.key}">${hint}`;
     $('sliders').append(div);
     const input = div.querySelector('input')!;
-    input.oninput = () => { params[s.key] = input.valueAsNumber; update(); };
+    input.oninput = () => {
+      if (s.toggle && !input.checked) {
+        if (s.key in sound.params) params[s.key] = 0; else delete params[s.key];
+      } else params[s.key] = s.toggle ? 1 : input.valueAsNumber;
+      update();
+    };
     input.onchange = changed;
   }
 }

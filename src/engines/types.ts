@@ -14,6 +14,8 @@ export interface SliderDef<P> {
   hint: string;
   min: number;
   max: number;
+  /** Show a checkbox; the value is 0 or 1. */
+  toggle?: boolean;
   /** Text for the value readout; defaults to the number itself. */
   format?: (value: number) => string;
 }

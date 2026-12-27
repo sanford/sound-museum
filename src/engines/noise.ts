@@ -3,7 +3,6 @@ import type { DacStream, SliderDef } from './types.ts';
 
 // In all of these, the constants added to `dac.t` are the original instruction timings.
 
-const onOff = (v: number) => (v ? 'On' : 'Off');
 const signed = (v: number) => (v > 0 ? `+${v}` : String(v));
 
 // ---- crackle: flip the output between full on and full off at random
@@ -113,8 +112,8 @@ export interface RumbleParams {
 
 export const RUMBLE_SLIDERS: SliderDef<RumbleParams>[] = [
   { key: 'speed', label: 'Speed', hint: 'Slower glides sound duller and deeper', min: 1, max: 255 },
-  { key: 'randomSpeed', label: 'Random speed', hint: 'Vary the speed of every glide', min: 0, max: 1, format: onOff },
-  { key: 'slows', label: 'Die away', hint: 'Slow down over time, then stop', min: 0, max: 1, format: onOff },
+  { key: 'randomSpeed', label: 'Random speed', hint: 'Vary the speed of every glide', min: 0, max: 1, toggle: true },
+  { key: 'slows', label: 'Die away', hint: 'Slow down over time, then stop', min: 0, max: 1, toggle: true },
   { key: 'hold', label: 'Hold time', hint: 'Used when Die away is off; the original runs until interrupted', min: 1, max: 100, format: (v) => `${(v / 10).toFixed(1)} s` },
   { key: 'segment', label: 'Slow-down interval', hint: 'Samples between slow-downs, when Die away is on', min: 50, max: 4000 },
   { key: 'slowShift', label: 'Slow-down amount', hint: 'Fraction of the speed lost each time', min: 1, max: 6, format: (v) => `1/${2 ** v}` },
