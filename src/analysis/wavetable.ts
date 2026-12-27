@@ -116,7 +116,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   // 2. Fading so far before the start that the wave breaks. A gentle fade only makes it softer.
   if (smashed) steps.push({
     title: 'Break the wave',
-    text: `Now shave a sliver off every number, a sixteenth of its size, and then another. Move the slider and watch the green wave shrink inside the gray one. Then keep going! ${ROLL} This sound takes ${count(p.preDecay)} slivers off before it even starts. ${SHAPING}`,
+    text: `Now shave a sliver off every number, a sixteenth of its size, and then another. Move the slider and watch the green wave shrink inside the pink one. Then keep going! ${ROLL} This sound takes ${count(p.preDecay)} slivers off before it even starts. ${SHAPING}`,
     ...dial('Slivers shaved off', 0, p.preDecay, 1, shaved), before: original,
   });
 
@@ -170,7 +170,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       const size = (sixteenths: number) => { const w = p.wave.map((v) => v - sixteenths * (v >> 4)); return Math.max(...w) - Math.min(...w); };
       const quieter = 20 * Math.log10(size(base) / size(base + p.echoDecay));
       if (!tune) steps.push({
-        title: 'Shave off one sliver', text: `After playing the wave, the program ${each}. The gray line is the wave before, and the green line is after. ${quieter < 1 ? 'The pushes are only a tiny bit smaller. Can you hear it? Most people can’t. But watch what happens when the shaves add up.' : 'The pushes are a little smaller, so it sounds a little quieter.'}`,
+        title: 'Shave off one sliver', text: `After playing the wave, the program ${each}. The pink line is the wave before, and the green line is after. ${quieter < 1 ? 'The pushes are only a tiny bit smaller. Can you hear it? Most people can’t. But watch what happens when the shaves add up.' : 'The pushes are a little smaller, so it sounds a little quieter.'}`,
         picture: one, render: by(1).render, before: whole,
       });
       steps.push({

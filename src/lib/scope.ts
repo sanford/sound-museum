@@ -51,10 +51,13 @@ export function measurePeaks(audio: Float32Array, width: number, from = 0, to = 
   });
 }
 
+/** The wave to compare with. Pink stands out most from the green, for color-blind eyes too. */
+const BEFORE = '#ff5cd6';
+
 /** Draw the wave, with the part already played (up to `done`, from 0 to 1) in orange. Another wave can go faintly behind it. */
 export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false, behind?: Peaks) {
   const { g, w, h } = surface(c);
-  g.fillStyle = '#5f6d73';
+  g.fillStyle = BEFORE;
   behind?.forEach(([lo, hi], x) => g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2)));
   peaks.forEach(([lo, hi], x) => {
     g.fillStyle = x <= done * w ? (dim ? '#7a2a06' : '#ff5000') : dim ? '#2c5200' : '#78dc00';
@@ -114,7 +117,7 @@ export function drawClose(c: HTMLCanvasElement, stream: { times: number[]; value
     g.lineTo(w, y(last));
     g.stroke();
   };
-  if (before) line(before, '#5f6d73');
+  if (before) line(before, BEFORE);
   line(stream, '#78dc00');
 }
 
