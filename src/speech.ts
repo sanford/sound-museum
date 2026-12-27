@@ -15,8 +15,10 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const codeBox = $<HTMLTextAreaElement>('code');
 
 type Audio = Float32Array<ArrayBuffer>;
-const views = { before: { audio: new Float32Array(0) as Audio, peaks: [] as Peaks }, after: { audio: new Float32Array(0) as Audio, peaks: [] as Peaks } };
-type View = keyof typeof views;
+const VIEWS = ['before', 'even', 'after'] as const;
+type View = (typeof VIEWS)[number];
+const empty = () => ({ audio: new Float32Array(0) as Audio, peaks: [] as Peaks });
+const views: Record<View, ReturnType<typeof empty>> = { before: empty(), even: empty(), after: empty() };
 let bits = new Uint8Array(0);
 let stream: DacStream | undefined;
 
@@ -29,7 +31,7 @@ const LINES: [text: string, file: string][] = [
   ['Beware! I live!', 'beware-i-live'], ['I hunger!', 'i-hunger'], ['Run, coward!', 'run-coward'],
   ['Beware, coward!', 'beware-coward'], ['I am Sinistar!', 'i-am-sinistar'], ['Run! Run! Run!', 'run-run-run'],
 ];
-const labels = { before: 'Play the Source Recording', after: 'Play the chip' };
+const labels = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
 
 function stop() {
   if (!playing) return;
@@ -126,7 +128,9 @@ async function use(sound: Audio, name: string, thenPlay = false) {
   const clip = sound.slice(0, MAX_SECONDS * RATE);
   if (!clip.length) { $('source').textContent = 'That recording is silent. Try again?'; return; }
   setAudio('before', clip.map((v) => v * 0.95));
-  bits = encode(resample(evenOut(clip, RATE), RATE, bitsPerSecond(CLOCK)));
+  const even = evenOut(clip, RATE);
+  setAudio('even', even.map((v) => v * 0.95));
+  bits = encode(resample(even, RATE, bitsPerSecond(CLOCK)));
   $('source').textContent = name;
   const bytes = Math.ceil(bits.length / 8);
   $('size').textContent = `Orange bits go up and blue bits go down. ${(clip.length / RATE).toFixed(1)} seconds became ${bits.length.toLocaleString('en-US')} bits, or ${(bytes / 1024).toFixed(1)} KB. As a CD recording it would take ${((clip.length / RATE) * 88.2).toFixed(0)} KB.`;
@@ -192,7 +196,7 @@ function showRecording(on: boolean) {
   $('record').textContent = on ? 'Stop recording' : 'Record';
   $('before-title').textContent = on ? 'Listening' : 'The source recording';
   $('left').textContent = '';
-  for (const b of document.querySelectorAll<HTMLButtonElement>('#choose,#lines button,#play-before,#play-after')) b.disabled = on;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#choose,#lines button,#play-before,#play-even,#play-after')) b.disabled = on;
 }
 
 async function record() {
@@ -262,10 +266,7 @@ const file = $<HTMLInputElement>('file');
 $('record').onclick = () => void record();
 $('choose').onclick = () => file.click();
 file.onchange = () => { if (file.files?.[0]) pick(); if (file.files?.[0]) void useBlob(file.files[0], file.files[0].name); file.value = ''; };
-$('play-before').onclick = () => play('before');
-$('play-after').onclick = () => play('after');
-$('before').onclick = () => play('before');
-$('after').onclick = () => play('after');
+for (const view of VIEWS) for (const id of [view, `play-${view}`]) $(id).onclick = () => { if (!recorder) play(view); };
 $('where').oninput = drawBits;
 codeBox.value = SPEECH_RECIPE;
 codeBox.oninput = () => void decode();
@@ -273,7 +274,7 @@ $('reset').onclick = () => { codeBox.value = SPEECH_RECIPE; void decode(true); }
 $('save').onclick = () => save(encodeWav(views.after.audio, RATE), 'audio/wav', 'chip-voice.wav');
 $('save-bits').onclick = () => save(pack(bits), 'application/octet-stream', 'chip-voice.bin');
 new ResizeObserver(() => {
-  for (const view of ['before', 'after'] as const) setAudio(view, views[view].audio);
+  for (const view of VIEWS) setAudio(view, views[view].audio);
   drawBits();
 }).observe($('bits'));
 void useLine($('lines').querySelector('button')!, LINES[0][1], false);
