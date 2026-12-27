@@ -166,8 +166,11 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       const base = early ? 0 : p.preDecay;
       const by = (n: number) => shaved(base + n * p.echoDecay, base);
       const whole = by(0).render;
+      // How much one shave turns the sound down, in decibels. Few people notice less than one.
+      const size = (sixteenths: number) => { const w = p.wave.map((v) => v - sixteenths * (v >> 4)); return Math.max(...w) - Math.min(...w); };
+      const quieter = 20 * Math.log10(size(base) / size(base + p.echoDecay));
       if (!tune) steps.push({
-        title: 'Shave off one sliver', text: `After playing the wave, the program ${each}. The gray line is the wave before, and the green line is after. The pushes are a little smaller, so it sounds a little quieter.`,
+        title: 'Shave off one sliver', text: `After playing the wave, the program ${each}. The gray line is the wave before, and the green line is after. ${quieter < 1 ? 'The pushes are only a tiny bit smaller. Can you hear it? Most people can’t. But watch what happens when the shaves add up.' : 'The pushes are a little smaller, so it sounds a little quieter.'}`,
         picture: one, render: by(1).render, before: whole,
       });
       steps.push({
