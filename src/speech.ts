@@ -24,7 +24,7 @@ let stream: DacStream | undefined;
 
 let context: AudioContext | undefined;
 let playing: { view: View; node: AudioBufferSourceNode; started: number } | undefined;
-/** Lines from the game, read by an open speech model. */
+/** Lines from the game, recorded for the museum. */
 const LINES: [text: string, file: string][] = [
   ['Beware! I live!', 'beware-i-live'], ['I hunger!', 'i-hunger'], ['Run, coward!', 'run-coward'],
   ['Beware, coward!', 'beware-coward'], ['I am Sinistar!', 'i-am-sinistar'], ['Run! Run! Run!', 'run-run-run'],
