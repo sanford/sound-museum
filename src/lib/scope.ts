@@ -51,9 +51,11 @@ export function measurePeaks(audio: Float32Array, width: number, from = 0, to = 
   });
 }
 
-/** Draw the wave, with the part already played (up to `done`, from 0 to 1) in orange. */
-export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false) {
+/** Draw the wave, with the part already played (up to `done`, from 0 to 1) in orange. Another wave can go faintly behind it. */
+export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false, behind?: Peaks) {
   const { g, w, h } = surface(c);
+  g.fillStyle = '#5f6d73';
+  behind?.forEach(([lo, hi], x) => g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2)));
   peaks.forEach(([lo, hi], x) => {
     g.fillStyle = x <= done * w ? (dim ? '#7a2a06' : '#ff5000') : dim ? '#2c5200' : '#78dc00';
     g.fillRect(x, (h / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * h) / 2));
@@ -78,14 +80,20 @@ export function drawBits(c: HTMLCanvasElement, bits: ArrayLike<number>, wave: nu
   }
 }
 
+/** Which push a close look starts from: the first one, or one just before the loudest. */
+export function closeStart({ times, values }: { times: number[]; values: number[] }, ticks: number, loudest = false) {
+  if (!loudest) return 0;
+  const top = values.reduce((best, v, i) => (v > values[best] ? i : best), 0);
+  return Math.max(0, times.findIndex((t) => t >= times[top] - ticks / 2));
+}
+
 /** A few moments of a sound, close enough to see each push of the speaker: its first ones, or the loudest scaled to fit. */
 export function drawClose(c: HTMLCanvasElement, stream: { times: number[]; values: number[] }, ticks: number, loudest = false, before?: { times: number[]; values: number[] }) {
   const { g, w, h } = surface(c);
   const { times, values } = stream;
-  let first = 0, low = 0, high = 255;
+  const first = closeStart(stream, ticks, loudest);
+  let low = 0, high = 255;
   if (loudest) {
-    const top = values.reduce((best, v, i) => (v > values[best] ? i : best), 0);
-    first = Math.max(0, times.findIndex((t) => t >= times[top] - ticks / 2));
     const near = values.filter((_, i) => i >= first && times[i] <= times[first] + ticks);
     low = Math.min(...near);
     high = Math.max(...near, low + 1);

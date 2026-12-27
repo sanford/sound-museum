@@ -1,5 +1,5 @@
 import { rough, seconds } from '../analysis/kit.ts';
-import { loopPoints } from './audio.ts';
+import { loopPoints, nextRise } from './audio.ts';
 import { pitchedShare, tooQuick, trackPitch, type Heard as Pitch } from './pitch.ts';
 import { drawPeaks, drawPitchLine, measurePeaks, type Peaks } from './scope.ts';
 
@@ -55,6 +55,17 @@ export interface PlayerOptions {
   /** Called whenever the player starts, stops or moves on. */
   moved?: () => void;
 }
+/** How a sound is first shown, until the visitor zooms or drags. Playing from there plays all of it. */
+export interface Opening {
+  /** A few words about the view. */
+  caption: string;
+  /** The part on show, in samples. Leave it out to show it all. */
+  view?: { from: number; to: number };
+  /** Draw something other than the wave. `done` is how much has played, from 0 to 1, or -1. */
+  paint?: (canvas: HTMLCanvasElement, done: number) => void;
+  /** Another sound to draw faintly behind this one, to compare with. */
+  before?: Float32Array;
+}
 export type Player = ReturnType<typeof createPlayer>;
 
 const LEAST = 0.002 * RATE;
@@ -80,6 +91,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     <input type="range" class="seek" min="0" max="1000" step="any" value="0" aria-label="Position">
     <div class="player-bar">
       <button class="player-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+      <button class="player-back" aria-label="Back to the start" title="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
       <span class="player-time"><b></b> / <span></span></span>
       <div class="player-tools" role="group" aria-label="Look closer">
         <label>Zoom <input type="range" class="zoom" min="0" max="1000" value="0"></label>
@@ -87,7 +99,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
       </div>
     </div>`;
   const find = <T extends Element>(selector: string) => host.querySelector(selector) as T;
-  const wave = find<HTMLCanvasElement>('canvas'), seekBar = find<HTMLInputElement>('.seek'), button = find<HTMLButtonElement>('.player-play');
+  const wave = find<HTMLCanvasElement>('canvas'), seekBar = find<HTMLInputElement>('.seek'), button = find<HTMLButtonElement>('.player-play'), back = find<HTMLButtonElement>('.player-back');
   const icon = find<SVGPathElement>('.player-play path'), clock = find<HTMLElement>('.player-time b'), total = find<HTMLElement>('.player-time span'), noted = find<HTMLElement>('.player-note');
   const loopLabel = find<HTMLElement>('.loop'), loopBox = find<HTMLInputElement>('.loop input');
   const pitchBox = host.querySelector<HTMLInputElement>('.pitch input'), speedBar = host.querySelector<HTMLInputElement>('.speed');
@@ -95,7 +107,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   wave.setAttribute('aria-label', `${label}. Enter plays or pauses. Plus and minus zoom, and the arrow keys move along.`);
 
   let audio: Float32Array<ArrayBuffer> = new Float32Array(0);
-  let peaks: Peaks = [];
+  let peaks: Peaks = [], behind: Peaks | undefined;
   /** The part of the sound on show, in samples, when zoomed in. */
   let look: { from: number; to: number } | undefined;
   /** Where playing starts from next, in samples. */
@@ -106,6 +118,9 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   /** `from` is the sample at which it was at time `started`. */
   let playing: { node: AudioBufferSourceNode; gain: GainNode; started: number; from: number; until: number; speed: number; part: typeof look; loop?: [from: number, to: number] } | undefined;
 
+  let opening: Opening | undefined;
+  /** Still on the view it opened with, which the visitor’s own zooming replaces. */
+  const untouched = () => !!opening && look === opening.view;
   const span = () => (look ? look.to - look.from : audio.length);
   const looping = () => !!look && loopBox.checked;
   const position = () => {
@@ -146,18 +161,19 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     draw();
   }
 
-  /** Play on from the marker. Zoomed in, only the part on show plays. */
+  /** Play on from the marker. Zoomed in, only the part on show plays, unless that is just how the sound was opened. */
   function play() {
     pause();
     if (!audio.length) return;
     takeTurn(pause);
     const on = sharedContext();
     const loop = looping() ? loopPoints(audio, look!.from, look!.to) : undefined;
-    const [first, until] = loop ?? [look?.from ?? 0, look?.to ?? audio.length];
+    const part = untouched() ? undefined : look;
+    const [first, until] = loop ?? [part?.from ?? 0, part?.to ?? audio.length];
     const from = cursor >= first && cursor < until ? cursor : first;
     const { node, gain } = source(on, audio);
     node.playbackRate.value = speed;
-    node.onended = () => { pause(); cursor = look?.from ?? 0; draw(); };
+    node.onended = () => { pause(); cursor = part?.from ?? 0; draw(); };
     if (loop) {
       node.loop = true;
       node.loopStart = first / RATE;
@@ -187,7 +203,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     const again = !!playing;
     pause();
     cursor = Math.max(0, Math.min(to, audio.length - 1));
-    if (look && (cursor < look.from || cursor >= look.to)) frameOn(cursor - span() / 2, span());
+    if (look && !untouched() && (cursor < look.from || cursor >= look.to)) frameOn(cursor - span() / 2, span());
     if (again) play(); else draw();
   }
 
@@ -244,7 +260,8 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
 
   function lookChanged() {
     peaks = measurePeaks(audio, wave.clientWidth, look?.from, look?.to);
-    if (!playing && look && (cursor < look.from || cursor >= look.to)) cursor = look.from;
+    behind = opening?.before && measurePeaks(opening.before, wave.clientWidth, look?.from ?? 0, look?.to ?? audio.length);
+    if (!playing && look && !untouched() && (cursor < look.from || cursor >= look.to)) cursor = look.from;
     const most = audio.length / Math.min(LEAST, audio.length || 1);
     zoomBar.value = String(most > 1 ? Math.round((1000 * Math.log(audio.length / span())) / Math.log(most)) : 0);
     zoomBar.style.setProperty('--at', String(zoomBar.valueAsNumber / 1000));
@@ -265,11 +282,11 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     if (look && looping()) {
       const [from, to] = loopPoints(audio, look.from, look.to);
       const rate = (RATE * speed) / (to - from);
-      if (rate >= 25) round = `Repeating ${rough(rate)} times a second makes its own note`;
+      if (rate >= 25) round = `A note of its own: ${rough(rate)} repeats a second`;
     }
     const inView = (p: Pitch) => !look || (p.at >= look.from && p.at <= look.to);
     const pitch = !pitchBox?.checked || track.audio !== audio ? '' : !track.steady ? 'No steady pitch to draw' : tooQuick(track.shown.filter(inView)) ? 'Too quick to follow. Zoom in to see the pitch' : 'Each dot is the pitch at that moment';
-    noted.textContent = round || pitch || (look ? `Showing ${across(span() / RATE)}` : message || 'Showing the whole sound');
+    noted.textContent = round || pitch || (untouched() ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message || 'Showing the whole sound');
   }
 
   /** The pitch of the sound on show. It takes a moment to work out, so it waits until the view has settled. */
@@ -302,14 +319,16 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   let named: boolean | undefined;
   function draw() {
     const from = look?.from ?? 0, at = position();
-    if (wave.clientWidth) {
+    if (wave.clientWidth && untouched() && opening!.paint) opening!.paint(wave, at > 0 && audio.length ? at / audio.length : -1);
+    else if (wave.clientWidth) {
       const line = !!pitchBox?.checked && track.audio === audio && track.steady;
-      drawPeaks(wave, peaks, at > from ? (at - from) / span() : -1, line);
+      drawPeaks(wave, peaks, at > from ? (at - from) / span() : -1, line, behind);
       if (line) drawPitchLine(wave, track.shown.map((p) => ({ x: (p.at - from) / span(), hz: p.hz })), track.range);
     }
     const share = audio.length ? at / audio.length : 0;
     seekBar.value = String(share * 1000);
     seekBar.style.setProperty('--at', String(share));
+    back.disabled = at <= 0;
     clock.textContent = (at / RATE).toFixed(2);
     total.textContent = `${(audio.length / RATE).toFixed(2)} s`;
     seekBar.setAttribute('aria-valuetext', `${(at / RATE).toFixed(2)} of ${(audio.length / RATE).toFixed(2)} seconds`);
@@ -324,6 +343,8 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   // ---- controls
 
   button.onclick = () => void toggle();
+  // Zoomed in, go to the start of the part on show first, then to the start of the sound
+  back.onclick = () => seek(look && !untouched() && position() > look.from ? look.from : 0);
   seekBar.oninput = () => seek((seekBar.valueAsNumber / 1000) * audio.length);
   seekBar.onkeydown = (e) => {
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
@@ -390,6 +411,18 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   wave.onpointerup = wave.onpointercancel = (e) => { down.delete(e.pointerId); };
   wave.onclick = () => { if (dragged <= 5) void toggle(); };
 
+  function load(next: Float32Array<ArrayBuffer>, how?: Opening) {
+    pause();
+    const kept = look && !untouched() ? { from: look.from, wide: span() } : undefined;
+    audio = next;
+    cursor = 0;
+    opening = how;
+    if (kept) return frameOn(kept.from, kept.wide);
+    if (how?.view && how.view.to >= audio.length) how.view = undefined;
+    look = how?.view;
+    lookChanged();
+  }
+
   let wide = 0;
   new ResizeObserver(() => { if (wave.clientWidth !== wide) { wide = wave.clientWidth; lookChanged(); } }).observe(wave);
   setSpeed(1);
@@ -400,20 +433,42 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     get playing() { return !!playing; },
     /** How far through the sound it is, from 0 to 1, or -1 when it is not playing. */
     get progress() { return playing ? position() / audio.length : -1; },
-    /** Give it a sound to play, from the start. The zoom stays as it is. */
-    load(next: Float32Array<ArrayBuffer>) {
-      pause();
-      audio = next;
-      cursor = 0;
-      frameOn(look?.from ?? 0, look ? span() : audio.length);
+    /** Give it a sound to play, from the start. If the visitor has zoomed in, their view stays as it is. */
+    load,
+    /** Change the sound while it plays, without a click: both cross zero on the way up as one hands over to the other. */
+    swap(next: Float32Array<ArrayBuffer>, how?: Opening) {
+      const old = playing, was = audio, place = position();
+      if (!old || old.loop || !untouched() && look) { const at = old ? place : 0; load(next, how); cursor = Math.min(at, next.length - 1); return play(); }
+      const on = old.node.context as AudioContext, soon = on.currentTime + 0.005, fade = 0.004;
+      const then = place + 0.005 * RATE * speed, rise = nextRise(was, then, 0.03 * RATE);
+      const at = rise < 0 ? soon : soon + (rise - then) / (RATE * speed);
+      // The first moments of a sound are still settling, so join it a little way in
+      const settled = Math.min(0.1 * RATE, next.length / 4), joined = nextRise(next, settled), from = joined < 0 ? settled : joined;
+      old.gain.gain.cancelScheduledValues(on.currentTime);
+      old.gain.gain.setValueAtTime(VOLUME, at);
+      old.gain.gain.linearRampToValueAtTime(0, at + fade);
+      old.node.onended = null;
+      old.node.stop(at + fade);
+      playing = undefined;
+      load(next, how);
+      const { node, gain } = source(on, next);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(VOLUME, at + fade);
+      node.playbackRate.value = speed;
+      node.onended = () => { pause(); cursor = 0; draw(); };
+      node.start(at, from / RATE);
+      playing = { node, gain, started: at, from, until: next.length, speed, part: look };
+      requestAnimationFrame(tick);
     },
+    /** In the middle of changing from one sound to another. */
+    get swapping() { return !!playing && playing.started + 0.004 > playing.node.context.currentTime; },
     /** A few words about the sound itself, such as that it is still loading. */
     say(text: string) { message = text; note(); },
     /** Go back to the whole sound at full speed. */
     reset() {
       pause();
       cursor = 0;
-      look = undefined;
+      look = opening?.view;
       loopBox.checked = false;
       setSpeed(1);
       lookChanged();

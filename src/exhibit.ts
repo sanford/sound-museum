@@ -6,10 +6,10 @@ import type { Params, Sound } from './exhibits/types.ts';
 import { run } from './recipes/client.ts';
 import { newIssue } from './lib/github.ts';
 import { WORDS, type RecipeSlider } from './recipes/runtime.ts';
-import { encodeWav, nextRise, peakOf, streamToAudio } from './lib/audio.ts';
+import { encodeWav, peakOf, streamToAudio } from './lib/audio.ts';
 import { seconds, times, type Dial, type Step, type Try } from './analysis/kit.ts';
-import { createPlayer, fadeOut, hush, RATE, sharedContext, source, takeTurn, VOLUME, type Player } from './lib/player.ts';
-import { drawClose, drawPeaks, drawPitch, measurePeaks, surface, type Peaks } from './lib/scope.ts';
+import { createPlayer, fadeOut, hush, RATE, sharedContext, source, takeTurn, type Opening, type Player } from './lib/player.ts';
+import { closeStart, drawClose, drawPeaks, drawPitch, measurePeaks, surface, type Peaks } from './lib/scope.ts';
 
 const MAX_SECONDS = 30;
 const longest = () => sound.seconds ?? MAX_SECONDS;
@@ -37,17 +37,17 @@ const list = (key: 'wave' | 'pattern') => (params[key] as number[] | undefined) 
 let audio: Float32Array<ArrayBuffer> = new Float32Array(1);
 /** The player at the top of the page, which has the finished sound. */
 let player: Player | undefined;
-/** What else is playing: a stage of a voice, or a step of the explanation. `from` is the sample at which it was at time `started`. */
-let playing: { node: AudioBufferSourceNode; gain: GainNode; started: number; from: number; stage: Heard; heard: Float32Array } | undefined;
-const position = () => (playing ? playing.from + (playing.node.context.currentTime - playing.started) * RATE : -1);
+/** An earlier stage of a voice, playing since `started`. */
+let playing: { node: AudioBufferSourceNode; gain: GainNode; started: number; stage: Early; heard: Float32Array } | undefined;
+const position = () => (playing ? (playing.node.context.currentTime - playing.started) * RATE : -1);
 
 /** A voice passes through three stages. The last is the finished sound, which every other kind of sound has too. */
 const STAGES = { before: 'Play the Source Recording', even: 'Play the Evened-Out Voice', after: 'Play the Chip' };
 type Stage = keyof typeof STAGES;
 const stageIds = Object.keys(STAGES) as Stage[];
-/** Something that can be heard outside the player: an earlier stage, or a step of the explanation by its number. */
-type Heard = 'before' | 'even' | number;
-const early: Record<'before' | 'even', Float32Array<ArrayBuffer>> = { before: new Float32Array(0), even: new Float32Array(0) };
+/** The stages that the player doesn’t have. */
+type Early = 'before' | 'even';
+const early: Record<Early, Float32Array<ArrayBuffer>> = { before: new Float32Array(0), even: new Float32Array(0) };
 
 // ---- playback
 
@@ -56,51 +56,27 @@ function stop() {
   fadeOut(playing);
   const { stage } = playing;
   playing = undefined;
-  $(`play-${stage}`).textContent = typeof stage === 'number' ? `Play step ${stage + 1}` : STAGES[stage];
-  if (typeof stage === 'number') drawStep(stage); else drawChain();
+  $(`play-${stage}`).textContent = STAGES[stage];
+  drawChain();
 }
 
-/** Swap the step that is playing for its new version without a click: both cross zero on the way up as one hands over to the other. */
-function handOver(stage: number) {
-  if (playing?.stage !== stage) return play(stage);
-  const context = sharedContext(), old = playing, heard = hearStep(stage);
-  const soon = context.currentTime + 0.005;
-  const place = old.from + (soon - old.started) * RATE;
-  const rise = nextRise(old.heard, place, 0.03 * RATE);
-  const at = rise < 0 ? soon : soon + (rise - place) / RATE;
-  // The first moments of a sound are still settling, so join it a little way in
-  const settled = Math.min(0.1 * RATE, heard.length / 4);
-  const joined = nextRise(heard, settled), from = joined < 0 ? settled : joined;
-  const { node, gain } = source(context, heard);
-  const across = 0.004;
-  gain.gain.setValueAtTime(0, at);
-  gain.gain.linearRampToValueAtTime(VOLUME, at + across);
-  old.gain.gain.setValueAtTime(VOLUME, at);
-  old.gain.gain.linearRampToValueAtTime(0, at + across);
-  old.node.onended = null;
-  old.node.stop(at + across);
-  node.onended = stop;
-  node.start(at, from / RATE);
-  playing = { node, gain, started: at, from, stage, heard };
-}
-
-function play(stage: Heard) {
+function play(stage: Early) {
   stop();
-  const heard = typeof stage === 'number' ? hearStep(stage) : early[stage];
+  const heard = early[stage];
   if (!heard.length) return;
   takeTurn(stop);
   const context = sharedContext();
   const { node, gain } = source(context, heard);
   node.onended = stop;
   node.start();
-  playing = { node, gain, started: context.currentTime, from: 0, stage, heard };
+  playing = { node, gain, started: context.currentTime, stage, heard };
   $(`play-${stage}`).textContent = 'Stop';
   requestAnimationFrame(tick);
 }
 
 function tick() {
   if (!playing) return;
-  if (typeof playing.stage === 'number') drawStep(playing.stage); else drawChain();
+  drawChain();
   requestAnimationFrame(tick);
 }
 
@@ -139,41 +115,36 @@ function drawEditors() {
 
 // ---- the explanation
 
-interface Shown { step: Step; canvas: HTMLCanvasElement; stream?: DacStream; before?: DacStream; audio?: Float32Array<ArrayBuffer>; peaks?: Peaks; wide?: number; full?: number }
+interface Shown { step: Step; player: Player; audio?: Float32Array<ArrayBuffer>; opening?: Opening; full?: number }
 let shown: Shown[] = [];
 let explained = '';
-const CAPTIONS = { close: 'A close look at the first few moments', loudest: 'A close look at the loudest moment', pitch: 'Pitch from start to end, high at the top', whole: 'The whole step, from start to end' };
+const CAPTIONS = { close: 'A close look at the start', loudest: 'A close look at the loudest part', pitch: 'Pitch, from low to high', whole: 'The whole step' };
 
 /** Work a step out the first time it is needed. Some last half a minute, so none are made until they are close to the screen. */
-function hearStep(i: number) {
-  const s = shown[i];
-  s.stream ??= s.step.render(longest() * game.clock, game.clock);
-  if (!s.audio) {
-    // Where steps are compared, they share one volume, so that smaller pushes really are quieter
-    const { dial, before } = s.step;
-    const compare = before ? [before] : dial ? [dial.at(dial.min).render, dial.at(dial.max).render] : [];
-    s.full ??= compare.reduce((most, render) => Math.max(most, peakOf(render(game.clock, game.clock), game.clock, RATE)), 0);
-    s.audio = streamToAudio(s.stream, game.clock, RATE, s.full);
+function hearStep(s: Shown): [Float32Array<ArrayBuffer>, Opening] {
+  if (s.audio && s.opening) return [s.audio, s.opening];
+  const { dial, before, picture, render } = s.step, clock = game.clock;
+  const stream = render(longest() * clock, clock), old = before?.(longest() * clock, clock);
+  // Where steps are compared, they share one volume, so that smaller pushes really are quieter
+  const compare = before ? [before] : dial ? [dial.at(dial.min).render, dial.at(dial.max).render] : [];
+  s.full ??= compare.reduce((most, render) => Math.max(most, peakOf(render(clock, clock), clock, RATE)), 0);
+  s.audio = streamToAudio(stream, clock, RATE, s.full);
+  s.opening = { caption: CAPTIONS.whole, before: old && streamToAudio(old, clock, RATE, s.full) };
+  if (picture !== 'whole' && 'pitch' in picture) Object.assign(s.opening, { caption: CAPTIONS.pitch, paint: (c: HTMLCanvasElement, done: number) => drawPitch(c, picture.pitch, done) });
+  else if (picture !== 'whole' && stream.times.length) {
+    const { close, loudest } = picture, from = ((stream.times[closeStart(stream, close, loudest)] - stream.times[0]) * RATE) / clock;
+    Object.assign(s.opening, {
+      caption: loudest ? CAPTIONS.loudest : CAPTIONS.close, view: { from, to: from + (close * RATE) / clock },
+      // So close up, draw the pushes themselves, exactly as the program makes them
+      paint: (c: HTMLCanvasElement) => drawClose(c, stream, close, loudest, old),
+    });
   }
-  return s.audio;
+  return [s.audio, s.opening];
 }
 
-function drawStep(i: number) {
-  const s = shown[i];
-  if (!s?.canvas.clientWidth) return;
-  const heard = hearStep(i);
-  const done = playing?.stage === i ? position() / playing.heard.length : -1;
-  const { picture } = s.step;
-  if (typeof picture !== 'string' && 'close' in picture) drawClose(s.canvas, s.stream!, picture.close, picture.loudest, s.before ??= s.step.before?.(longest() * game.clock, game.clock));
-  else if (typeof picture !== 'string') drawPitch(s.canvas, picture.pitch, done);
-  else {
-    if (s.wide !== s.canvas.clientWidth) { s.wide = s.canvas.clientWidth; s.peaks = measurePeaks(heard, s.wide); }
-    drawPeaks(s.canvas, s.peaks!, done);
-  }
-}
-
+const loadStep = (s: Shown) => { if (!s.audio) s.player.load(...hearStep(s)); };
 const nearby = new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) { nearby.unobserve(e.target); drawStep(shown.findIndex((s) => s.canvas === e.target)); }
+  for (const e of entries) if (e.isIntersecting) { nearby.unobserve(e.target); const s = shown.find((s) => s.player.host === e.target); if (s) loadStep(s); }
 }, { rootMargin: '200px' });
 
 /** The slider of a step. Moving it redraws the step, and plays it unless playing after changes is off. */
@@ -198,9 +169,9 @@ function dialFor(i: number, { label, min, max, start, at }: Dial) {
       const s = shown[i];
       if (!s || !row.isConnected) return;
       // Let one hand-over finish before the next
-      if (playing && playing.started + 0.004 > playing.node.context.currentTime) { frame = requestAnimationFrame(move); return; }
-      Object.assign(s, { step: { ...s.step, ...show() }, stream: undefined, audio: undefined, wide: undefined });
-      if ($<HTMLInputElement>('auto').checked) handOver(i); else { stop(); drawStep(i); }
+      if (s.player.swapping) { frame = requestAnimationFrame(move); return; }
+      Object.assign(s, { step: { ...s.step, ...show() }, audio: undefined });
+      if ($<HTMLInputElement>('auto').checked) s.player.swap(...hearStep(s)); else loadStep(s);
     });
   };
   return row;
@@ -214,7 +185,7 @@ function explain() {
   const now = sound.name + JSON.stringify(params);
   if (now === explained) return;
   explained = now;
-  if (typeof playing?.stage === 'number') stop();
+  for (const s of shown) s.player.pause();
   const keep = now === triedAs;
   const { steps, tries } = sound.engine.explain(params, game.clock);
   const place = $('tries').getBoundingClientRect().top;
@@ -222,18 +193,15 @@ function explain() {
   shown = [];
   $('analysis-steps').replaceChildren(...steps.map((step, i) => {
     const li = document.createElement('li');
-    const kind = typeof step.picture === 'string' ? 'whole' : 'pitch' in step.picture ? 'pitch' : step.picture.loudest ? 'loudest' : 'close';
-    li.innerHTML = `<div><h3></h3><p></p><button id="play-${i}">Play step ${i + 1}</button></div><figure><canvas role="img"></canvas><figcaption>${CAPTIONS[kind]}</figcaption></figure>`;
+    li.innerHTML = '<div><h3></h3><p></p></div><div></div>';
     li.querySelector('h3')!.textContent = step.title;
     li.querySelector('p')!.textContent = step.text;
-    const canvas = li.querySelector('canvas')!;
-    canvas.setAttribute('aria-label', `${CAPTIONS[kind]}: ${step.title}`);
-    canvas.onclick = li.querySelector('button')!.onclick = () => void togglePlay(i);
-    shown.push({ step, canvas });
-    if (step.dial) li.querySelector('button')!.before(dialFor(i, step.dial));
+    if (step.dial) li.firstElementChild!.append(dialFor(i, step.dial));
+    const s: Shown = { step, player: createPlayer(li.lastElementChild as HTMLElement, { small: true, label: `Waveform of step ${i + 1}`, ready: async () => { loadStep(s); return true; } }) };
+    shown.push(s);
     return li;
   }));
-  for (const { canvas } of shown) nearby.observe(canvas);
+  for (const { player } of shown) nearby.observe(player.host);
 
   const slot = sound.slot;
   const cut = slot && sound.engine.render(params, slotCycles(slot, game.clock) * 1.1, game.clock).truncated;
@@ -706,9 +674,9 @@ patternText.onchange = () => { if (patternText.reportValidity()) changed(); };
 drawable('wave', () => list('wave'));
 drawable('pattern', () => list('pattern'));
 $('slot').onchange = () => { update(); changed(); };
-const togglePlay = async (stage: Heard) => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
+const togglePlay = async (stage: Early) => { const again = playing?.stage === stage; stop(); if (!again && (await ready)) play(stage); };
 player = createPlayer($('player'), { ready: () => ready, moved: drawChain });
-for (const stage of stageIds) for (const id of [stage, `play-${stage}`]) $(id).onclick = () => (stage === 'after' ? player!.toggle() : togglePlay(stage));
+for (const stage of stageIds) for (const id of [stage, `play-${stage}`]) $(id).onclick = () => void (stage === 'after' ? player!.toggle() : togglePlay(stage));
 $('reset').onclick = () => {
   params = structuredClone(sound.params);
   patternText.setCustomValidity('');
@@ -724,7 +692,7 @@ $('download').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-new ResizeObserver(() => { measure(); drawChain(); if (!tab) drawEditors(); shown.forEach((s, i) => { if (s.stream) drawStep(i); }); drawTries(); }).observe(document.body);
+new ResizeObserver(() => { measure(); drawChain(); if (!tab) drawEditors(); drawTries(); }).observe(document.body);
 /** The address can name a sound, as in /stargate/#mutant-shot. */
 const fromAddress = () => game.sounds.find((s) => s.slug === location.hash.slice(1)) ?? game.sounds[0];
 window.addEventListener('hashchange', () => select(fromAddress()));
