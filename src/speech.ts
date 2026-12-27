@@ -147,7 +147,8 @@ async function record() {
   stop();
   let mic: MediaStream;
   try {
-    mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Browsers normally clean up a voice for phone calls, which can duck the volume part-way through.
+    mic = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: false, noiseSuppression: false, echoCancellation: false } });
   } catch {
     $('source').textContent = 'The microphone is not available. Check the permission in your browser, or choose a file.';
     return;
