@@ -8,7 +8,7 @@ export interface EditorOptions {
   label: string;
   /** Shown in the top right corner. */
   corner?: string;
-  /** Part of another page: nothing below the program, and as tall as the program up to a limit set in the styles. */
+  /** Part of another page: Run floats in the corner of the screen, which is as tall as the program up to a limit set in the styles. */
   embedded?: boolean;
   /** The visitor pressed Run, or Command or Control and Return. */
   run: () => void;
@@ -24,16 +24,17 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
   host.classList.add('computer');
   host.classList.toggle('embedded', embedded);
   // Within a page there is nothing below the program. The line above it says READY. until there is something else to say
+  const go = '<button class="go run">Run</button>';
   const says = `<p class="says"><span class="message" role="status"></span> <button class="show-line" hidden></button></p>`;
-  const paper = '<div class="paper"><textarea spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea><i class="cursor" aria-hidden="true"></i></div>';
+  const paper = `<div class="paper"><textarea spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea><i class="cursor" aria-hidden="true"></i>${embedded ? go : ''}</div>`;
   host.innerHTML = `<p class="boot"><span>BLIP-64 V1${embedded ? '' : '<br>READY.'}</span> <span class="corner"></span></p>${embedded ? says + paper : `${paper}
-    <div class="foot-row"><div class="says-row">${says}<div class="keys"><button class="go run">Run</button></div></div></div>`}`;
+    <div class="foot-row"><div class="says-row">${says}<div class="keys">${go}</div></div></div>`}`;
   const find = <T extends Element>(selector: string) => host.querySelector(selector) as T;
   const box = find<HTMLTextAreaElement>('textarea');
   box.setAttribute('aria-label', label);
   const corners = find<HTMLElement>('.corner');
   corners.textContent = corner;
-  if (!embedded) find<HTMLButtonElement>('.run').onclick = run;
+  find<HTMLButtonElement>('.run').onclick = run;
   // Buttons leave the cursor where it is
   host.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('button')) e.preventDefault(); });
 
@@ -78,7 +79,7 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
   new ResizeObserver(blink).observe(box);
 
   /** Make the screen as tall as the program. The styles say how tall it may get. */
-  const fit = embedded ? () => { const { top, tall } = spot(box.value.length); find<HTMLElement>('.paper').style.height = `${top + tall + 12}px`; } : undefined;
+  const fit = embedded ? () => { const { top, tall } = spot(box.value.length); find<HTMLElement>('.paper').style.height = `${top + tall + parseFloat(getComputedStyle(box).paddingBottom) + 6}px`; } : undefined;
 
   // ---- changing the program
 

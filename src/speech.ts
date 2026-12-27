@@ -205,7 +205,6 @@ $('choose').onclick = () => file.click();
 file.onchange = () => { if (file.files?.[0]) pick(); if (file.files?.[0]) void useBlob(file.files[0], file.files[0].name); file.value = ''; };
 $('where').oninput = drawCloseUp;
 editor.show(SPEECH_RECIPE);
-$('run').onclick = () => void decode(true);
 $('reset').onclick = () => { editor.show(SPEECH_RECIPE); void decode(true); };
 $('save').onclick = () => save(encodeWav(made, RATE), 'audio/wav', 'chip-voice.wav');
 $('save-bits').onclick = () => save(pack(bits), 'application/octet-stream', 'chip-voice.bin');
