@@ -1,3 +1,5 @@
+import { blocks } from './blocks.ts';
+
 /** A part of a program that stands on its own, as line numbers from 0. `error` is set if it does not make sense. */
 export interface Statement { from: number; to: number; error?: Error }
 
@@ -14,6 +16,7 @@ export function wrong(code: string): Error | undefined {
 
 /** Divide a program into its statements, so that one can be played or blamed. */
 export function statements(code: string): Statement[] {
+  code = blocks(code);
   const lines = code.split('\n'), pieces: Statement[] = [];
   for (let i = 0, depth = 0, from = 0; i < lines.length; i++) {
     if (!depth) from = i;

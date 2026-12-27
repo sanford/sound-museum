@@ -15,36 +15,38 @@ beep(520, 0.5)`,
   { name: 'LASER', story: 'Say it once, and the computer does it five times. It never gets bored.',
     code: `zap(2000, 200, 0.1).repeat(5)`,
     dare: 'Change 5 to 50.', change: ['(5)', '(50)'] },
-  { name: 'ECHO', story: '`laser` is a sound with a name. The loop plays it five times, and each time it’s quieter.',
+  { name: 'ECHO', story: '`laser` is a sound with a name. It plays five times. `i` counts them, so each one is quieter than the last.',
     code: `laser = zap(1600, 100)
-laser.loop(5, (sound, i) => sound.quieter(i + 1))`,
+repeat(5, i) {
+  laser.quieter(i + 1)
+}`,
     dare: 'Change quieter to faster.', change: ['quieter', 'faster'] },
   { name: 'POWER UP', story: '`sweep` makes 12 numbers, climbing from 200 to 1200. `map` turns each number into a beep.',
     code: `sweep(200, 1200, 12).map(hz => beep(hz, 0.05))`,
     dare: 'Change 12 to 100. Can you still hear the steps?', change: ['12)', '100)'] },
   { name: 'STEAM TRAIN', story: '`gap` is a number with a name. Every puff makes it a little smaller, so the train speeds up.',
     code: `let gap = 0.4
-repeat(16, () => {
+repeat(16) {
   noise(0.06)
   rest(gap)
   gap = gap * 0.9
-})`,
+}`,
     dare: 'Change 0.9 to 1.1. What does the train do now?', change: ['0.9', '1.1'] },
   { name: 'FLYING SAUCER', story: '`slider` gives you something to drag. Run it, then look below the wave.',
     code: `const low = slider('Low note', 300, 100, 1000)
 const high = slider('High note', 500, 100, 1000)
 const time = slider('Wobble', 0.1, 0.02, 0.5, 0.02)
-repeat(8, () => {
+repeat(8) {
   zap(low, high, time)
   zap(high, low, time)
-})`,
+}`,
     dare: 'Drag Wobble all the way to the left. Then put a slider in a program of your own.', change: ["'Wobble', 0.1", "'Wobble', 0.02"] },
   { name: 'ROBOT TUNE', story: 'The computer picks 16 notes by luck. `seed` decides the luck, so the same number always gives the same tune.',
     code: `seed(slider('Year', 1980, 1900, 2100))
 const notes = ['C', 'D', 'E', 'G', 'A', 'C5']
-repeat(16, () => {
+repeat(16) {
   play(notes[floor(random() * 6)], 0.12)
-})`,
+}`,
     dare: 'Use the year you were born. That’s your tune.', change: ['1980', '2015'] },
   { name: 'STRANGE WAVE', story: 'A sound is a shape, repeated very fast. This one is drawn with math. Zoom in on the wave to see it.',
     code: `const shape = x => sin(x) * sin(3 * x)

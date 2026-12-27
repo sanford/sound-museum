@@ -20,12 +20,12 @@ function slide(start, end) {
   let out = 255 - level
   let delay = start
   do {
-    repeat(cycles * 2, half => {
+    repeat(cycles * 2, half) {
       // A quirk: when the delay is under 6, the first half of each new pitch is much too long
       const slip = half === 0 && delay !== start && delay < 6 ? 256 : 0
       put(out, 30 + 6 * (delay + slip))
       out = 255 - out
-    })
+    }
     delay += start < end ? step : -step
   } while (start < end ? delay < end : delay > end)
   put(out, ${p.back ? 153 : 180})
@@ -47,17 +47,17 @@ const shortest = ${slider('Shortest delay', p.lowest, 1, 128)}
 const range = ${slider('Pitch range', p.range, 1, 127)}
 let random = ${slider('Random seed', p.seed, 0, 255)}
 
-repeat(count, () => {
+repeat(count) {
   // A very small random number generator
   random = wrap(random * 3 + 11)
   const delay = shortest + floor(random * range / 256)
 
-  repeat(cycles, () => {
+  repeat(cycles) {
     put(80, 30 + 6 * delay)
     put(175, 30 + 6 * delay)
-  })
+  }
   put(80, 92)
-})
+}
 `);
 }
 
@@ -112,10 +112,10 @@ ${list('counts', p.pattern.map((_, i) => p.counts[i] ?? 1))}
 const level = ${slider('Level', p.level, 1, 255)}
 
 delays.forEach((delay, i) => {
-  repeat(counts[i], () => {
+  repeat(counts[i]) {
     put(level, 9 + 49 * (delay || 256))
     put(0, 17 + 49 * (delay || 256))
-  })
+  }
   wait(52)
 })
 `);
@@ -134,7 +134,7 @@ let speed = ${slider('Starting speed', p.speed, -1024, -64)}
 
 function swoop(change, target) {
   do {
-    repeat(16, () => {
+    repeat(16) {
       const delay = floor(place / 256) || 256
       // Eight steps up, pause, eight steps down, pause
       for (let v = 0; v < 256; v += 32) put(v, 11)
@@ -142,7 +142,7 @@ function swoop(change, target) {
       for (let v = 224; v >= 0; v -= 32) put(v, 11)
       wait(46 + 20 * delay)
       place = (place + speed + 65536) % 65536
-    })
+    }
     wait(wrap(speed) + change > 255 ? 35 : 29)
     speed += change
   } while (speed < target)
@@ -168,10 +168,10 @@ const delay = ${slider('Delay', p.delay, 1, 100)}
 let place = 0
 
 for (let speed = start; speed > end; speed--) {
-  repeat(count, () => {
+  repeat(count) {
     place = wrap(place + speed)
     put(wave[floor(place * wave.length / 256)], 48 + 6 * delay)
-  })
+  }
   wait(21)
 }
 `);

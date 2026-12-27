@@ -4,6 +4,7 @@ import { disk, find, listing, loadable, place, receive, send } from '../src/basi
 import { emacs } from '../src/lib/emacs.ts';
 import { asCode, command } from '../src/lib/typed.ts';
 import { LISTINGS, program } from '../src/listings.ts';
+import { blocks } from '../src/recipes/blocks.ts';
 import { runRecipe, RecipeError } from '../src/recipes/runtime.ts';
 import { CHANGES, SIMPLE } from '../src/recipes/simple.ts';
 import { statements } from '../src/recipes/statements.ts';
@@ -219,4 +220,22 @@ test('mistakes with dots get help on the right line', () => {
   fails('beep().loop(3, () => 4)', /gives back a sound/, 1);
   fails('beep().faster(0)', /faster is 0/, 1);
   for (const [typed, code] of [['laser.backwards', 'laser.backwards()'], ['laser.faster 2', 'laser.faster(2)'], ['beep(440).repeat 3 // three', 'beep(440).repeat(3) // three'], ['laser.steps', 'laser.steps'], ['laser.faster(2)', 'laser.faster(2)']]) assert.equal(asCode(typed), code);
+});
+
+test('repeat and cut take a block', () => {
+  same('repeat(3) {\n  beep()\n  rest(0.1)\n}', 'repeat(3, () => {\n  beep()\n  rest(0.1)\n})');
+  same('repeat(3, i) { beep(200 + i * 50) }', 'beep(200)\nbeep(250)\nbeep(300)');
+  same('repeat(2) {\n  repeat(max(1, 3), n) { beep(200 + n) }\n}\n[440].map(beep)', '[200, 201, 202, 200, 201, 202, 440].map(beep)');
+  same('cut(6) { beep(440, 5) }', 'cut(6, () => beep(440, 5))');
+  same('laser = zap()\nrepeat(2) {\n  laser\n}', 'zap()\nzap()');
+  same('if (1) repeat(2) { beep() } else zap()', 'beep()\nbeep()');
+  same('repeat (2)  { // twice }\n  beep()\n}', 'beep()\nbeep()');
+  for (const code of ['repeat(3, () => { beep() })', "play('repeat(3) {')", '// repeat(3) { }', 'function repeat(n) { }', 'beep().repeat(3)', 'cut(4, beep)', 'repeat(3', 'x.repeat(3) { }']) assert.equal(blocks(code), code);
+  const code = 'repeat(2) {\n  beep()\n}\nzap(900, 200)';
+  assert.equal(blocks(code).split('\n').length, 4, 'lines keep their places');
+  assert.deepEqual(statements(code).map((s) => [s.from, s.to, !!s.error]), [[0, 2, false], [3, 3, false]]);
+  fails('repeat(2) {\n  beep()\n  zpa()\n}', 'I don’t know “zpa”. Did you mean zap?', 3);
+  fails('beep()\nrepeat(2) {\n  beep()', 'Something is not finished. Is a ) or a } missing?', 2);
+  fails('beep()\nrepeat(3)', /repeat needs something to do/, 2);
+  for (const [typed, made] of [['repeat 10', 'repeat(10) {'], ['REPEAT(10)', 'repeat(10) {'], ['  repeat 4 { // four', '  repeat(4) { // four'], ['repeat(4) {', 'repeat(4) {'], ['repeat(4, i) {', 'repeat(4, i) {']]) assert.equal(asCode(typed), made);
 });

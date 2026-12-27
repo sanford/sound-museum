@@ -2,6 +2,7 @@ import { Dac, FRAMES_PER_SECOND, POWER_ON_SEED, ShiftRegister } from '../engines
 import { keepInRange } from '../engines/gwave.ts';
 import type { DacStream } from '../engines/types.ts';
 import { friendly } from './friendly.ts';
+import { blocks } from './blocks.ts';
 import { named } from './names.ts';
 import { CHANGES, SIMPLE, SIMPLE_CODE } from './simple.ts';
 import { statements, unfinished } from './statements.ts';
@@ -51,7 +52,7 @@ export const WORDS: [example: string, meaning: string][] = [
   ['output()', 'The level being sent right now, from 0 to 255.'],
   ['bit()', 'A random 0 or 1. Many recipes make their own, to show how the original did it.'],
   ['random()', 'A random number from 0 up to 1. Use `seed` to change the luck.'],
-  ['cut(frames, () => { ... })', 'Play something, but cut it off after a number of video frames.'],
+  ['cut(frames) { ... }', 'Play something, but cut it off after a number of video frames.'],
   ['SECOND', 'How many ticks there are in a second.'],
   ['hold(ms)', 'Freeze the output where it is.'],
   ['fade(wave, n, original)', 'Subtract n sixteenths of the original, rounded down and wrapped at 256. Works on lists and formulas. On a list it also takes time, as it did on the original CPU.'],
@@ -59,7 +60,8 @@ export const WORDS: [example: string, meaning: string][] = [
   ['wrap(n)', 'Keep a number between 0 and 255 by wrapping around.'],
   ['sine, square, saw, pulse(width)', 'Ready-made shapes. Any formula works too: x => sin(x) * sin(3 * x)'],
   ['table(shape, size)', 'Turn a formula into a list of numbers.'],
-  ['repeat(times, i => { ... })', 'Do something a number of times.'],
+  ['repeat(times) { ... }', 'Do something a number of times.'],
+  ['repeat(times, i) { ... }', 'The same, and count as you go: `i` is 0, then 1, 2 and so on.'],
   ['sweep(from, to, steps)', 'A list of evenly spaced numbers, for use with for...of.'],
   ['sound([[level, ticks], ...])', 'Make a sound from a list of levels and how long each lasts. It can do everything `beep` can: `.repeat(3)`, `.backwards()` and so on.'],
   ['slider(label, value, min, max, step)', 'A number you can change with a slider.'],
@@ -74,6 +76,7 @@ function number(value: unknown, name: string, min: number, max: number): number 
 
 /** Play a recipe. Give a `line`, counting from 0, to hear only the statement on it: what comes before still runs, unheard. */
 export function runRecipe(code: string, maxCycles: number, clock: number, bits: ArrayLike<number> = [], line?: number): RecipeResult {
+  code = blocks(code);
   let heard = 0;
   if (line !== undefined) {
     const all = statements(code), wanted = all.find((s) => s.from <= line && s.to >= line);
@@ -272,7 +275,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
 
     cut(frames: number, body: () => void) {
       number(frames, 'frames', 0, 36000);
-      if (typeof body !== 'function') throw new RecipeError('cut needs something to play: cut(4, () => { ... })');
+      if (typeof body !== 'function') throw new RecipeError('cut needs something to play: cut(4) { beep() }');
       const outer = until;
       if (!dac.times.length) dac.t = 0; // setting up before the first sound is free
       const start = dac.times.length === cutWrites ? cutEnd : dac.t;
@@ -337,7 +340,7 @@ export function runRecipe(code: string, maxCycles: number, clock: number, bits: 
 
     repeat(times: number, body: (i: number) => void) {
       number(times, 'repeat', 0, 1e7);
-      if (typeof body !== 'function') throw new RecipeError('To repeat a sound, put a dot after it: beep(440).repeat(3)');
+      if (typeof body !== 'function') throw new RecipeError((body as unknown) instanceof Sound ? 'To repeat a sound, put a dot after it: beep(440).repeat(3)' : 'repeat needs something to do: repeat(3) { beep() }');
       for (let i = 0; i < times; i++) body(i);
     },
     sweep: (from: number, to: number, steps: number) =>

@@ -65,8 +65,8 @@ export function chain(steps: Step[], finish = true): Engine<ChainParams> {
         const frames = p[`frames${i + 1}`];
         const cut = timed(step, i) ? `cut(slider('${step.label} length', ${frames}, 1, ${Math.max(step.most ?? 60, frames)}), ${name})` : '';
         const play = finish && isLast(i)
-          ? `${repeats > 1 ? `${repeats > 2 ? `repeat(${repeats - 1}, () => ${cut})` : cut}\n` : ''}${name}()`
-          : repeats > 1 ? `repeat(${repeats}, () => ${cut})` : cut;
+          ? `${repeats > 1 ? `${repeats > 2 ? `repeat(${repeats - 1}) { ${cut} }` : cut}\n` : ''}${name}()`
+          : repeats > 1 ? `repeat(${repeats}) { ${cut} }` : cut;
         return { define: `function ${name}() {\n${code}\n}`, play };
       });
       return {

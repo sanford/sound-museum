@@ -95,7 +95,7 @@ export function wavetableRecipe(p: GWaveParams): Recipe {
   // Lose some sixteenths of the original. Below zero, it wraps around to 255.
   // The sound waits while the CPU works this out.
   wave = fade(wave, amount, original)`;
-  const passes = `repeat(passes, () => {\n${pass}\n})`;
+  const passes = `repeat(passes) {\n${pass}\n}`;
   const lines = [
     '// One cycle of the wave, as a list of levels',
     list('original', p.wave),
@@ -140,19 +140,19 @@ const start = ${slider('Fade at start', p.preDecay, 0, 32)}
 let wave = fade(original, start)
 
 function restart(frames) {
-  cut(frames, () => {
-    repeat(${p.echoes || 256}, () => {
+  cut(frames) {
+    repeat(${p.echoes || 256}) {
       for (const delay of delays) samples(wave, { delay, cycles })
       wave = fade(wave, ${p.echoDecay}, original)
-    })
-  })
+    }
+  }
   // Each restart is a little higher than the last
   delays = shift(delays, step)
   wave = fade(original, start)
 }
 
-repeat(${slider('Slow triggers', p.slowHits, 1, 128)}, () => restart(${p.slowFrames}))
-repeat(${slider('Fast triggers', p.fastHits, 0, 192)}, () => restart(${p.fastFrames}))
+repeat(${slider('Slow triggers', p.slowHits, 1, 128)}) { restart(${p.slowFrames}) }
+repeat(${slider('Fast triggers', p.fastHits, 0, 192)}) { restart(${p.fastFrames}) }
 `);
 }
 
@@ -172,10 +172,10 @@ const amount = ${slider('Fade per pass', p.echoDecay, 0, 15)}
 // Set this to 0 to hear the sound without it.
 const pause = ${slider('Pause (ms)', pause, 0, 20, 0.1)}
 
-repeat(passes, i => {
+repeat(passes, i) {
   tone(fade(sine, ${p.preDecay} + i * amount), { hz, cycles: 1 })
   hold(pause)
-})
+}
 `,
   };
 }
@@ -212,12 +212,12 @@ let delay = ${slider('Starting delay', p.startDelay, 1, 255)}
 
 for (let level = loudest; level > 0; level -= fadeStep) {
   wait(12)
-  repeat(count, () => {
+  repeat(count) {
     // Each sample is either silent or at full level
     const on = bit()
     wait(on ? 40 : 37)
     put(on ? level : 0, 10 + 8 * delay)
-  })
+  }
   wait(29)
   delay += slowdown
 }
@@ -238,13 +238,13 @@ wait(11)
 put(out, 4)
 for (let delay = start; delay > 0 && delay < 256; delay += step) {
   wait(3)
-  repeat(count, () => {
+  repeat(count) {
     // Toss a coin: flip the output, or leave it alone
     const flip = bit()
     wait(flip ? 36 : 30)
     if (flip) { out = 255 - out; put(out) }
     wait(9 + 6 * delay)
-  })
+  }
   wait(14)
 }
 `);
@@ -277,11 +277,11 @@ const seconds = ${slider('Seconds', p.hold / 10, 0.1, 10, 0.1)}
 
 ${top}
 // The original runs until the game plays something else. There are 60.096 video frames in a second.
-cut(seconds * 60.096, () => {
+cut(seconds * 60.096) {
   wait(27)
   glide(start, ${p.segment})
   for (;;) glide(start, 65536)
-})
+}
 `);
   }
   return original(`// A roar that slows down until it stops, made from random levels
@@ -303,11 +303,11 @@ ${laser ? `
 function laser() {
   for (let level = 255, delay = 1; level > 0; level--, delay++) {
     wait(12)
-    repeat(32, () => {
+    repeat(32) {
       const on = bit()
       wait(on ? 40 : 37)
       put(on ? level : 0, 10 + 8 * delay)
-    })
+    }
     wait(29)
   }
 }
@@ -319,12 +319,12 @@ function zap() {
   put(out, 4)
   for (let delay = 1; delay < 256; delay += ${p.zapDelayStep}) {
     wait(3)
-    repeat(${p.zapCount}, () => {
+    repeat(${p.zapCount}) {
       const flip = bit()
       wait(flip ? 36 : 30)
       if (flip) { out = 255 - out; put(out) }
       wait(9 + 6 * delay)
-    })
+    }
     wait(14)
   }
 }
@@ -337,16 +337,16 @@ ${indent(slowing(`${slider('Explosion speed', p.speed, 1, 255)} * 256`, slider('
 }
 
 // Play each for a few video frames, then cut to the next
-${laser ? `cut(${slider('Laser length', p.laserFrames, 0, 60)}, laser)\n` : ''}repeat(${slider('Zaps', p.zaps, 0, 24)}, () => cut(${slider('Zap length', p.zapFrames, 1, 30)}, zap))
-${p.blasts > 1 ? `repeat(${p.blasts - 1}, () => cut(${slider('Blast spacing', p.blastFrames, 1, 60)}, blast))\n` : ''}blast()
+${laser ? `cut(${slider('Laser length', p.laserFrames, 0, 60)}, laser)\n` : ''}repeat(${slider('Zaps', p.zaps, 0, 24)}) { cut(${slider('Zap length', p.zapFrames, 1, 30)}, zap) }
+${p.blasts > 1 ? `repeat(${p.blasts - 1}) { cut(${slider('Blast spacing', p.blastFrames, 1, 60)}, blast) }\n` : ''}blast()
 `);
 }
 
 export function hitThenBlastRecipe(hit: string, p: BlastParams): Recipe {
   return original(`// The hit: play this for a few video frames, then cut it off
-cut(${slider('Hit length', p.hitFrames, 1, 60)}, () => {
+cut(${slider('Hit length', p.hitFrames, 1, 60)}) {
 ${hit.trimEnd().replace(/^(?=.)/gm, '  ')}
-})
+}
 
 // The explosion
 ${randomBits(p.seed)}
@@ -395,19 +395,21 @@ const hold = ${slider('Time per step', p.hold, 32, 4096)}
 ${TICKS}
 ${swingFunction}
 
-repeat(${slider('Restarts', p.triggers, 1, 31)}, i => cut(${slider('Spacing', p.frames, 1, 12)}, () => {
-  // Big steps in pitch at first, then smaller ones
-  const n = 31 - i
-  const first = n > 20 ? 100 + (n - 20) * 14 : n * 5
+repeat(${slider('Restarts', p.triggers, 1, 31)}, i) {
+  cut(${slider('Spacing', p.frames, 1, 12)}) {
+    // Big steps in pitch at first, then smaller ones
+    const n = 31 - i
+    const first = n > 20 ? 100 + (n - 20) * 14 : n * 5
 
-  wait(8)
-  out = 255
-  put(out, 14)
+    wait(8)
+    out = 255
+    put(out, 14)
 
-  for (let second = 1; second !== end; second = wrap(second + step)) {
-    swing(first, second)
+    for (let second = 1; second !== end; second = wrap(second + step)) {
+      swing(first, second)
+    }
   }
-}))
+}
 `);
 }
 
@@ -436,7 +438,7 @@ const pitch = [${slider('Starting pitch', p.pitch, 2, 127)}, 0, 0, 0]
 ${TICKS}
 const phase = [0, 0, 0, 0] // how far each voice is through its cycle, from 0 to 255
 for (;;) {
-  repeat(count, () => {
+  repeat(count) {
     let sum = 0
     wait(11)
     for (let v = 0; v < 4; v++) {
@@ -447,7 +449,7 @@ for (;;) {
     }
     wait(5)
     put(sum, 10)
-  })
+  }
   if (!pitch.some(p => p > 0)) break
 
   wait(107)

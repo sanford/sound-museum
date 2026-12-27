@@ -44,7 +44,7 @@ ${TICKS}
 const half = 9 + 122 * delay
 let level = low
 let step = 1
-cut(seconds * 60.096, () => {
+cut(seconds * 60.096) {
   put(level, half)
   for (;;) {
     put(255 - level, half)
@@ -54,7 +54,7 @@ cut(seconds * 60.096, () => {
     if (level === low || level === high) step = -step
     wait(half)
   }
-})
+}
 `);
 }
 

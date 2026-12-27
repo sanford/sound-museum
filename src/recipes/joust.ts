@@ -215,13 +215,13 @@ function flutter({ delay, delayStep, level, levelStep, count }) {
   let out = 0
   let pause = delay
   while (level > 0 && level < 256 && levelStep) {
-    repeat(count, () => {
+    repeat(count) {
       wait(10 + 48 * pause)
       put(out, 130)
       out = bit() ? level : 0
       if (out) wait(3)
       pause = delay
-    })
+    }
     // Change the volume and the speed, then go again
     level += levelStep
     wait(delayStep > 0 ? 28 : delayStep < 0 ? 34 : 14)
