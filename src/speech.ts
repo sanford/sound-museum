@@ -253,7 +253,8 @@ async function useLine(button: HTMLButtonElement, name: string, thenPlay: boolea
 
 for (const [text, name] of [...LINES, ['Robot', '']]) {
   const b = document.createElement('button');
-  b.textContent = text;
+  b.textContent = name ? `${text}*` : text;
+  if (name) b.setAttribute('aria-describedby', 'recreated');
   b.onclick = () => {
     if (name) { void useLine(b, name, true); return; }
     pick(b);
