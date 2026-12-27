@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>From a number to the speaker - Digital Sound Museum</title>
+  <meta name="description" content="Follow one sound through Defender’s sound board, from a number in a program to the speaker.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Digital Sound Museum">
+  <meta property="og:title" content="From a number to the speaker">
+  <meta property="og:description" content="Follow one sound through Defender’s sound board, from a number in a program to the speaker.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/lesson.css">
+</head>
+<body class="room lessons">
+  <nav class="top" aria-label="Museum">
+    <div class="wrap">
+      <a class="brand" href="../"><svg viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital Sound Museum</span></a>
+      <a href="../#games">Games</a>
+      <a href="../#tricks">Tricks</a>
+      <a href="../#map">Sound map</a>
+      <a href="../primer/">How sound works</a>
+      <a href="../speech/">Speech chip</a>
+      <a href="../blip/">BLIP-64</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <header class="intro"><div>
+      <h1>From a number to the speaker</h1>
+      <p>A sound program does one thing: it writes numbers, from 0 to 255. This is how Defender turned those numbers into a noise you could hear across the arcade. Pick a sound, and follow it through the machine.</p>
+      <div id="sounds"></div>
+    </div></header>
+    <div id="whole" class="panel"></div>
+    <section class="lesson" aria-labelledby="number-title">
+      <div class="say">
+        <h2 id="number-title"><i>1</i>The program picks a number</h2>
+        <p>The sound board has a small computer of its own, a 6808. It works out a number and puts it on eight wires, one for each bit. A moment later it puts out another. How long it waits between them decides the pitch.</p>
+      </div>
+      <div class="panel" id="number"><div class="part"></div><canvas role="img" aria-label="The numbers the program writes"></canvas><p class="hint"></p><div class="controls"></div></div>
+    </section>
+    <section class="lesson" aria-labelledby="chip-title">
+      <div class="say">
+        <h2 id="chip-title"><i>2</i>A chip turns it into electricity</h2>
+        <p>The converter chip, a 1408, pulls electric current through its output pin: the bigger the number, the harder it pulls.</p>
+        <p>That current comes through a resistor from the 5-volt supply. The more that flows, the less voltage is left at the other end. So the wave comes out upside down: 0 gives 5 volts, and 255 gives almost none. You can’t hear the difference.</p>
+      </div>
+      <div class="panel" id="chip"><div class="part"></div><canvas role="img" aria-label="The voltage after the converter, upside down"></canvas><p class="hint"></p><div class="controls"></div></div>
+    </section>
+    <section class="lesson" aria-labelledby="cap-title">
+      <div class="say">
+        <h2 id="cap-title"><i>3</i>A capacitor lets only the wiggles through</h2>
+        <p>A capacitor passes changes and blocks anything that stays the same. The voltage before it is always above zero. After it, the wave swings evenly around zero.</p>
+        <p>That matters, because a steady voltage would only hold the speaker’s cone out to one side. It’s also why every wave in this museum is drawn around a middle line.</p>
+      </div>
+      <div class="panel" id="cap"><div class="part"></div><canvas role="img" aria-label="The same wave, centered on zero"></canvas><p class="hint"></p><div class="controls"></div></div>
+    </section>
+    <section class="lesson" aria-labelledby="knob-title">
+      <div class="say">
+        <h2 id="knob-title"><i>4</i>The volume knob makes it smaller</h2>
+        <p>Turning a volume knob down doesn’t change the sound’s shape. It lets less of the voltage through.</p>
+        <p>Even turned all the way up, the resistors around it pass on less than a tenth.</p>
+      </div>
+      <div class="panel" id="knob"><div class="part"></div><canvas role="img" aria-label="The wave after the volume knob"></canvas><p class="hint"></p><div class="controls"></div></div>
+    </section>
+    <section class="lesson" aria-labelledby="amp-title">
+      <div class="say">
+        <h2 id="amp-title"><i>5</i>The amplifier moves the speaker</h2>
+        <p>Two resistors, 220 ohms and 2.2 ohms, tell the amplifier how much bigger to make its copy: about 100 times.</p>
+        <p>It can’t go past its 12-volt supply, though. Turn the knob up too far and the tops of the wave are cut off flat. That’s called clipping, and it sounds harsh.</p>
+        <p>One more capacitor stands guard before the speaker. It’s a big one, and with the speaker it holds back anything deeper than about 25 Hz, close to the lowest sound people can hear.</p>
+      </div>
+      <div class="panel" id="amp"><div class="part"></div><canvas role="img" aria-label="The wave at the speaker"></canvas><p class="hint"></p><div class="controls"></div></div>
+    </section>
+    <section aria-labelledby="about-title">
+      <h2 id="about-title">About this drawing</h2>
+      <div class="facts">
+        <div>
+          <p>We drew this circuit ourselves, from the diagram of Williams sound board D8224 in Defender’s 1981 manual. We left out a transistor between the converter and its resistor, other parts that only help the circuit run steadily, and the wires that carry speech in other machines.</p>
+          <p>The waves are worked out from the values of the parts. It’s a simple model, not a recording: we count the two capacitors whose effect the diagram lets us work out, and take the supply to be exactly 12 volts. The diagram doesn’t give the value of the volume knob, so we treat it as passing on a share of the wave.</p>
+          <p>Stargate’s manual lists a sound board with the same number, D-8224. We haven’t compared the diagrams for the other games yet.</p>
+        </div>
+        <dl id="parts"></dl>
+      </div>
+    </section>
+    <section class="next" aria-labelledby="next-title">
+      <h2 id="next-title">Keep going</h2>
+      <div class="cards">
+        <a class="panel" href="../primer/"><h3>How sound becomes numbers</h3><p>Start from the beginning, with wiggling air.</p></a>
+        <a class="panel" href="../defender/"><h3>Defender’s sounds</h3><p>See how the numbers for each one are made.</p></a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/src/board.ts"></script>
+</body>
+</html>

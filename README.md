@@ -20,6 +20,8 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/recipes/names.ts`: lets a program say `laser = zap(1600, 100)` and then `laser.backwards()`. What a sound can do after a dot is `CHANGES` in `src/recipes/simple.ts`
 - `src/lib/editor.ts`: the BLIP-64 editor, used by that page, every sound's workshop and the speech page
 - `speech/`, `src/speech.ts`: record a voice and hear it through a 1980s speech chip
+- `primer/`, `src/primer.ts`: how sound becomes numbers, and back again. The math is in `src/lib/signal.ts`
+- `board/`, `src/board.ts`: Defender's sound board, from a number to the speaker. The circuit model is in `src/lib/circuit.ts`
 - `src/lib/audio.ts`: DAC output to audio, and `.wav` export
 
 No ROMs belong in this repo. The pictures in the game folders under `public` are screenshots of the games; the scripts that take them, `tools/*-shots.sh`, are in the internal repo.

@@ -30,7 +30,7 @@
 .tag { position:absolute; z-index:4; translate:-50% 0; pointer-events:none; padding:7px 13px; border-radius:10px; background:var(--ink); color:#120a2b; font-weight:700; line-height:1.2; white-space:nowrap; }
 .pick { z-index:5; display:flex; align-items:center; gap:18px; padding:10px 10px 10px 16px; border-radius:16px; pointer-events:auto; } .pick b,.pick small { display:block; } .pick small { margin-top:2px; font-weight:500; font-size:14px; } .pick .go { padding:11px 18px; }
 
-.talk { padding:60px 0 80px; } .talk .wrap { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:48px; align-items:center; } .talk .go { margin-top:20px; } .bits { height:260px; padding:18px; border-radius:18px; background:linear-gradient(135deg,#1b0d4a,#0b0719 60%); } #bits { height:100%; }
+.talk { padding:60px 0 80px; } .talk .wrap { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:48px; align-items:center; } .talk .go { margin-top:20px; } .bits { height:260px; padding:18px; border-radius:18px; background:linear-gradient(135deg,#1b0d4a,#0b0719 60%); } #bits,#samples { height:100%; } #numbers { padding-bottom:0; } .ways { display:flex; flex-wrap:wrap; gap:10px; }
 .foot { padding:28px 0 50px; border-top:1px solid var(--line); color:var(--soft); }
 
 @media (max-width:360px) { .uses { grid-template-columns:minmax(0,1fr); } }

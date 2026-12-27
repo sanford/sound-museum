@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How sound becomes numbers - Digital Sound Museum</title>
+  <meta name="description" content="What sound is, how it turns into numbers, and how the numbers turn back into sound. With something to try at every step.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Digital Sound Museum">
+  <meta property="og:title" content="How sound becomes numbers">
+  <meta property="og:description" content="What sound is, how it turns into numbers, and how the numbers turn back into sound. With something to try at every step.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/lesson.css">
+</head>
+<body class="room lessons">
+  <nav class="top" aria-label="Museum">
+    <div class="wrap">
+      <a class="brand" href="../"><svg viewBox="0 0 49 48" aria-hidden="true"><rect x="0" y="16" width="4" height="8"/><rect x="5" y="6" width="4" height="18"/><rect x="10" y="2" width="4" height="22"/><rect x="15" y="6" width="4" height="18"/><rect x="20" y="16" width="4" height="8"/><rect x="25" y="24" width="4" height="8"/><rect x="30" y="24" width="4" height="18"/><rect x="35" y="24" width="4" height="22"/><rect x="40" y="24" width="4" height="18"/><rect x="45" y="24" width="4" height="8"/></svg><span>Digital Sound Museum</span></a>
+      <a href="../#games">Games</a>
+      <a href="../#tricks">Tricks</a>
+      <a href="../#map">Sound map</a>
+      <a href="../primer/">How sound works</a>
+      <a href="../speech/">Speech chip</a>
+      <a href="../blip/">BLIP-64</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <header class="intro"><div>
+      <h1>How sound becomes numbers, and back again</h1>
+      <p>Every sound you play on a phone, a computer or an arcade game is kept as a list of numbers. But ears can’t hear numbers. They hear moving air. Here’s the whole trip, from air to numbers and back to air, with something to try at every stop.</p>
+    </div></header>
+    <section class="lesson" aria-labelledby="air-title">
+      <div class="say">
+        <h2 id="air-title"><i>1</i>Sound is wiggling air</h2>
+        <p>Clap your hands, and you give the air a shove. That air bumps the air beside it, which bumps the air beside that, and the shove travels all the way to your ear. A steady sound is lots of shoves in a row.</p>
+        <p>The air itself hardly goes anywhere. Press Listen and watch the big white dot: it only rocks back and forth. What travels is the squeeze.</p>
+        <p>The green line shows how squeezed the air is at each spot. That’s the wave you see all over this museum.</p>
+      </div>
+      <div class="panel" id="air"><canvas role="img" aria-label="Air as dots, squeezed and stretched by a speaker, with the wave drawn below"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="shape-title">
+      <div class="say">
+        <h2 id="shape-title"><i>2</i>The shape of the wave is the sound</h2>
+        <p>A flute and a buzzer can play the same note and still sound nothing alike. What’s different is the shape of the wave. A round, smooth wave hums. A wave with sharp corners buzzes.</p>
+        <p>Here’s a surprise: you can build the sharp one out of smooth ones. Just stack them up, each faster and quieter than the last. Any sound that repeats is a stack like this.</p>
+      </div>
+      <div class="panel" id="shape"><canvas role="img" aria-label="Smooth waves and the shape they add up to"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="mic-title">
+      <div class="say">
+        <h2 id="mic-title"><i>3</i>A microphone turns it into electricity</h2>
+        <p>Inside one common kind of microphone is a thin disk joined to a coil of wire, with a magnet next to it. Air pushes the disk, the disk moves the coil, and a coil moving past a magnet makes electricity.</p>
+        <p>Only movement counts. Hold the disk still, even pushed all the way in, and the electricity stops.</p>
+        <p>The electricity rises and falls just as the sound does. It’s a copy of the sound, in a wire. That’s called an <b>analog</b> signal.</p>
+      </div>
+      <div class="panel" id="mic"><canvas role="img" aria-label="A microphone’s disk, coil and magnet, and the electricity they make"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="measure-title">
+      <div class="say">
+        <h2 id="measure-title"><i>4</i>Measure it, and you have numbers</h2>
+        <p>A computer can’t keep a wave, but it’s very good at keeping numbers. So a chip measures the electricity over and over, very quickly, and writes down each answer. One measurement is called a <b>sample</b>.</p>
+        <p>That’s all digital sound is: a long list of numbers that say where the wave was, moment by moment.</p>
+      </div>
+      <div class="panel" id="measure"><canvas role="img" aria-label="A wave with a dot at each measurement"></canvas><div class="controls"></div><p id="numbers" aria-label="The measurements"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="rate-title">
+      <div class="say">
+        <h2 id="rate-title"><i>5</i>How often should you measure?</h2>
+        <p>The number of measurements each second is the <b>sample rate</b>. A CD has 44,100 for every second of sound. An old-style phone call has 8,000.</p>
+        <p>Measuring less often saves space, but the fastest wiggles slip between the measurements, and those are the crisp, high parts of a sound.</p>
+        <p>The rule: you can only keep pitches below half the sample rate. People hear up to about 20,000 Hz at best, so 44,100 is enough for all of it, with a little to spare.</p>
+      </div>
+      <div class="panel" id="rate"><canvas role="img" aria-label="The high and low sounds in a voice, and which of them are kept"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="alias-title">
+      <div class="say">
+        <h2 id="alias-title"><i>6</i>What if you measure too slowly?</h2>
+        <p>Then the numbers tell a lie. In old movies, wagon wheels sometimes seem to roll backward, because the camera doesn’t look often enough to see which way they went. Sound can do that too.</p>
+        <p>Here we measure 8,000 times a second. Press Listen and slide the pitch up. Past 4,000 Hz, half the sample rate, you’ll hear it turn around and come back <i>down</i>.</p>
+        <p>This is called <b>aliasing</b>, because the sound shows up under a false name. To prevent it, recorders take out everything too high before they measure.</p>
+      </div>
+      <div class="panel" id="alias"><canvas role="img" aria-label="A fast wave, the measurements of it, and the slower wave they describe"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="bits-title">
+      <div class="say">
+        <h2 id="bits-title"><i>7</i>How exact should each number be?</h2>
+        <p>Every number gets the same amount of room, counted in <b>bits</b>. One bit can only say one of two things, such as up or down. Each bit you add doubles the choices.</p>
+        <p>Every measurement is rounded to the nearest level there is. With few levels, the rounding is rough, and you hear it as hiss and grit.</p>
+        <p>Sinistar’s voice does use one bit at a time, with a clever trick to make it work. <a href="../speech/">See how the speech chip does it</a>.</p>
+      </div>
+      <div class="panel" id="bits"><canvas role="img" aria-label="A close-up of a voice, with each measurement rounded to the nearest level"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="stairs-title">
+      <div class="say">
+        <h2 id="stairs-title"><i>8</i>Back to smooth: there are no stairs</h2>
+        <p>Digital sound is often drawn as stairs. But stairs aren’t what comes out of your headphones.</p>
+        <p>The converter that turns numbers back into electricity may hold each level until the next one, so there are stairs for a moment. Then comes a filter that takes out everything above half the sample rate. Corners are made of very fast wiggles, just like the stack of waves above. Take those away, and only one smooth curve is left.</p>
+        <p>It isn’t a guess, either. If nothing in the sound was too fast to measure, it’s the same curve that went in, a tiny bit of rounding aside.</p>
+      </div>
+      <div class="panel" id="stairs"><canvas role="img" aria-label="Measurements, and the wave that comes out between them"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <aside class="panel aside"><h3>So why do arcade games sound so jagged?</h3><p>Because they really are. Nobody recorded those sounds. A program made them up, by jumping straight from one level to another, and there was no filter like that to round off the jumps on the sound board we studied. The corners are the buzz, the zap and the crunch.</p></aside>
+    <section class="lesson" aria-labelledby="speaker-title">
+      <div class="say">
+        <h2 id="speaker-title"><i>9</i>A speaker is a microphone in reverse</h2>
+        <p>Move a coil past a magnet and you get electricity. Send electricity through the coil instead, and the coil moves. Glue a paper cone to it, and the cone shoves the air. We’re back where we started.</p>
+        <p>The part that moves is called a <b>driver</b>. Headphones have a tiny one for each ear. Big speakers often have two or three, because deep sounds take a lot of air, and high ones take something light enough to move fast.</p>
+        <p>Electricity that never changes only holds the cone out to one side. It takes change to make a sound.</p>
+      </div>
+      <div class="panel" id="speaker"><canvas role="img" aria-label="A speaker’s magnet, coil and cone, pushing on the air"></canvas><div class="controls"></div><p class="hint"></p></div>
+    </section>
+    <section class="lesson" aria-labelledby="wire-title">
+      <div class="say">
+        <h2 id="wire-title">A short detour: the electricity in the wire</h2>
+        <p>From the microphone to the speaker, it’s the same wave. Only its size changes. An amplifier uses power from the wall or a battery to make a big copy of a small wave.</p>
+        <p>Electricity needs a loop, so there are always at least two wires: one out, and one back. A sound pushes the electricity one way and then pulls it the other, hundreds or thousands of times a second.</p>
+        <p><b>Volts</b> say how hard it pushes, and <b>amps</b> how much flows. Headphones need only a trickle. Moving a big cone takes much more, which is why speakers need an amplifier, and why you should never plug headphones into the outputs meant for speakers.</p>
+      </div>
+      <div class="panel" id="wire"><dl class="sizes"><dt>Out of a microphone</dt><dd style="--v:.06">A few thousandths of a volt</dd><dt>From one machine to another</dt><dd style="--v:.55">About a third of a volt to a little over one. It’s called line level</dd><dt>To headphones</dt><dd style="--v:.55">Usually less than a volt or so</dd><dt>To a speaker</dt><dd style="--v:1">Several volts, or dozens for a big, loud one</dd></dl><div class="controls"></div><p id="volts" role="status"></p><p class="hint">For the usual kind of speaker, marked 8 ohms.</p><svg class="plug" viewBox="0 0 520 150" role="img" aria-label="A headphone plug. The tip carries the left ear, the ring carries the right ear, and the sleeve is the way back for both."><g fill="#c9d3d6"><path d="M20 75q0-7 8-12l14-9q8-5 14 0l10 8v26l-10 8q-6 5-14 0l-14-9q-8-5-8-12z"/><rect x="76" y="61" width="52" height="28"/><rect x="138" y="61" width="122" height="28"/></g><g fill="#0b0719"><rect x="66" y="61" width="10" height="28"/><rect x="128" y="61" width="10" height="28"/></g><rect x="260" y="50" width="150" height="50" rx="8" fill="#4b5563"/><path d="M410 75h100" stroke="#4b5563" stroke-width="12"/><g fill="none" stroke="#aab4ba"><path d="M42 50V36M102 58V36M200 58V36"/></g><g fill="#f3f0ff" font-size="17" font-weight="600" text-anchor="middle"><text x="42" y="26">Left</text><text x="102" y="26">Right</text><text x="200" y="26">Way back</text></g></svg><p class="hint">The common headphone plug has three metal parts. A plug with a fourth one carries a microphone too.</p></div>
+    </section>
+    <section class="next" aria-labelledby="next-title">
+      <h2 id="next-title">Now see it for real</h2>
+      <div class="cards">
+        <a class="panel" href="../board/"><h3>From a number to the speaker</h3><p>Follow one sound through the circuit of a real arcade machine.</p></a>
+        <a class="panel" href="../blip/"><h3>Make your own numbers</h3><p>Write a few lines of code, and hear what they do.</p></a>
+      </div>
+      <p class="hint">Microphone and line levels: <a href="https://www.shure.com/en-US/insights/whats-the-difference-between-line-and-mic-levels">Shure</a>.</p>
+    </section>
+  </main>
+  <script type="module" src="/src/primer.ts"></script>
+</body>
+</html>

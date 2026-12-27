@@ -1,10 +1,11 @@
 import { encode, SpeechChip } from './engines/cvsd.ts';
+import { curve, dot, GREEN, line } from './lib/lesson.ts';
 import { exhibits, look, TRICKS } from './exhibits/index.ts';
 import type { Sound } from './exhibits/types.ts';
 import { clip, hear } from './lib/clip.ts';
 import { createGrid } from './lib/grid.ts';
 import { createPlayer } from './lib/player.ts';
-import { drawBits } from './lib/scope.ts';
+import { drawBits, surface } from './lib/scope.ts';
 import { evenOut, robotVoice } from './lib/voice.ts';
 import { newIssue } from './lib/github.ts';
 import points from './map.json';
@@ -127,6 +128,15 @@ const filters = exhibits.map(({ game }) => {
   $('filters').append(b);
   return b;
 });
+
+// ---- sound as numbers
+
+const samples = $<HTMLCanvasElement>('samples');
+new ResizeObserver(() => {
+  const { g, w, h } = surface(samples), y = (x: number) => h / 2 - h * 0.42 * (0.7 * Math.sin((x / w) * 13) + 0.3 * Math.sin((x / w) * 26 + 1));
+  curve(g, 0, w, y, GREEN);
+  for (let x = 12; x < w; x += 24) { line(g, x, h, x, y(x)); dot(g, x, y(x)); }
+}).observe(samples);
 
 // ---- the speech chip
 
