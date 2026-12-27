@@ -69,8 +69,8 @@ dl { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:8px 20
 .dial { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; max-width:62ch; margin-bottom:14px; } .dial span { font-weight:600; } .dial output { text-align:right; font-variant-numeric:tabular-nums; } .dial input { grid-column:1 / -1; width:100%; }
 /* Look closer */
 #scope { touch-action:pan-y; } .look { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin-top:10px; color:#d5dfe2; font-size:14px; } .look label { display:flex; align-items:center; gap:6px; }
-.look button,.look select { min-width:0; min-height:32px; padding:2px 8px; background:#20282c; color:#fff; border:1px solid #55646a; border-radius:4px; font-size:14px; } .look .zoom { display:flex; gap:4px; } .look .zoom button { width:36px; font-size:20px; line-height:1; } .look button:disabled { color:#6c7b81; border-color:#333d41; } #look-note { flex-basis:100%; min-height:1.5em; color:#9fb0b5; }
+.look button { min-width:0; min-height:32px; padding:2px 8px; background:#20282c; color:#fff; border:1px solid #55646a; border-radius:4px; font-size:14px; } .look .zoom { display:flex; gap:4px; } .look .zoom button { width:36px; font-size:20px; line-height:1; } .look button:disabled { color:#6c7b81; border-color:#333d41; } #look-note { flex-basis:100%; min-height:1.5em; color:#9fb0b5; }
 .screen :focus-visible { outline-color:#fff; }
 @media (max-width:760px) { #try-list li { grid-template-columns:minmax(0,1fr); gap:14px; } }
 html { overflow-anchor:none; }
-.look .zoom { align-items:center; } #zoom { width:150px; accent-color:#78dc00; } .look label:has(input:disabled) { color:#6c7b81; }
+.look .zoom { align-items:center; } #zoom,#speed { width:130px; accent-color:#78dc00; } #speed { width:100px; } #speed-name { min-width:3em; font-variant-numeric:tabular-nums; } .look label:has(input:disabled) { color:#6c7b81; }

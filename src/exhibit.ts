@@ -48,9 +48,6 @@ const position = () => {
 };
 /** The part of the sound on show, in samples, when zoomed in. */
 let look: { from: number; to: number } | undefined;
-/** Where the view was when playing began. It drifts along with the sound, and goes back when the sound ends by itself. */
-let home: typeof look;
-let following = false;
 let speed = 1;
 
 /** A voice passes through three stages. The last is the finished sound, which every other kind of sound has too. */
@@ -63,7 +60,7 @@ const early: Record<'before' | 'even', Float32Array<ArrayBuffer>> = { before: ne
 
 // ---- playback
 
-const playName = () => (look && !$<HTMLInputElement>('full').checked ? 'Play this part' : 'Play');
+const playName = () => (look ? 'Play this part' : 'Play');
 
 function stop() {
   if (!playing) return;
@@ -142,17 +139,13 @@ function play(stage: Heard = 'after') {
   context ??= new AudioContext();
   void context.resume();
   const { node, gain } = source(context, heard);
-  // Zoomed in, only the part on show plays, unless the visitor asks for all of it. Only the finished sound can be slowed down.
+  // Zoomed in, only the part on show plays. Only the finished sound can be slowed down.
   const main = stage === 'after';
-  const part = main && !$<HTMLInputElement>('full').checked ? look : undefined;
+  const part = main ? look : undefined;
   const loop = part && looping() ? loopPoints(audio, part.from, part.to) : undefined;
   const from = loop?.[0] ?? part?.from ?? 0;
-  home = look && { ...look };
-  following = main && !part;
-  // Follow the full wave from its start, if the view is wide enough to follow at this speed
-  if (following && look && canFollow(look.to - look.from, speed)) { look = { from: 0, to: look.to - look.from }; measureLook(); }
   node.playbackRate.value = main ? speed : 1;
-  node.onended = () => { if (main && following) look = home; stop(); if (main) lookChanged(); };
+  node.onended = stop;
   if (loop) {
     node.loop = true;
     node.loopStart = loop[0] / RATE;
@@ -168,7 +161,7 @@ function play(stage: Heard = 'after') {
 
 function tick() {
   if (!playing) return;
-  if (typeof playing.stage === 'number') drawStep(playing.stage); else { drift(); drawScope(); }
+  if (typeof playing.stage === 'number') drawStep(playing.stage); else drawScope();
   requestAnimationFrame(tick);
 }
 
@@ -178,22 +171,12 @@ const LEAST = 0.002 * RATE;
 function measureLook() { peaks = measurePeaks(audio, canvas('scope').clientWidth, look?.from, look?.to); }
 
 /** Keep the marker in the middle once it gets there, unless it would rush by too fast to see. */
-const looping = () => !!look && $<HTMLInputElement>('loop').checked && !$<HTMLInputElement>('full').checked;
+const looping = () => !!look && $<HTMLInputElement>('loop').checked;
 let relooping = 0;
 /** Keep a loop on the part on show while the visitor zooms or drags. */
 function loopSoon() {
   if (!playing?.loop || relooping) return;
   relooping = window.setTimeout(() => { relooping = 0; if (playing?.loop) play(); }, 60);
-}
-
-function canFollow(span: number, speed: number) { return span / (RATE * speed) >= 0.4; }
-function drift() {
-  if (!look || !following || !playing || playing.stage !== 'after') return;
-  const span = look.to - look.from;
-  const from = Math.min(position() - span / 2, audio.length - span);
-  if (from <= look.from || !canFollow(span, playing.speed)) return;
-  look = { from, to: from + span };
-  measureLook();
 }
 
 /** Show part of the sound. Anything as long as the sound shows all of it. */
@@ -215,7 +198,6 @@ let zooming = 0;
 /** The zoom buttons glide, so that you can see where you are going. */
 function glide(factor: number) {
   cancelAnimationFrame(zooming);
-  following = false;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return zoom(factor);
   const start = performance.now();
   let done = 0;
@@ -238,9 +220,7 @@ function lookChanged() {
   const slider = $<HTMLInputElement>('zoom'), most = audio.length / Math.min(LEAST, audio.length || 1);
   slider.value = String(most > 1 ? Math.round((1000 * Math.log(audio.length / (s * RATE))) / Math.log(most)) : 0);
   slider.setAttribute('aria-valuetext', look ? `${across(s)} across` : 'The whole sound');
-  $<HTMLInputElement>('full').disabled = !look;
   $('loop-label').style.visibility = look ? 'visible' : 'hidden';
-  $<HTMLInputElement>('loop').disabled = $<HTMLInputElement>('full').checked;
   loopSoon();
   noteLook();
   trackSoon();
@@ -281,27 +261,39 @@ function findPitch() {
     lookChanged();
   }
   const view = look ? `${look.from} ${look.to}` : '';
-  if (view === track.view || (playing && following)) return;
+  if (view === track.view) return;
   track.view = view;
   track.shown = look ? [...trackPitch(audio, RATE, look.from, look.to, moments), ...track.whole.filter((p) => p.at < look!.from || p.at > look!.to)] : track.whole;
   drawScope();
   noteLook();
 }
 
+/** The stops on the speed slider: each plays one part in this many of full speed. */
+const SPEEDS = [100, 30, 10, 4, 2, 1];
+function setSpeed(next: number) {
+  speed = next;
+  const slider = $<HTMLInputElement>('speed'), part = Math.round(1 / next);
+  slider.value = String(SPEEDS.indexOf(part));
+  $('speed-name').textContent = part === 1 ? 'Full' : `1/${part}`;
+  slider.setAttribute('aria-valuetext', part === 1 ? 'Full speed' : `1/${part} speed`);
+}
+
 /** Go back to the whole sound at full speed. */
 function lookAway() {
-  look = home = undefined;
-  speed = 1;
-  $<HTMLSelectElement>('speed').value = '1';
+  look = undefined;
+  setSpeed(1);
   $<HTMLInputElement>('loop').checked = false;
 }
 
 function setUpLook() {
   const scope = canvas('scope');
-  const speeds = $<HTMLSelectElement>('speed');
-  for (const [part, name] of [[1, 'Full'], [2, '1/2'], [4, '1/4'], [10, '1/10'], [30, '1/30'], [100, '1/100']] as const) speeds.add(new Option(name, String(part)));
-  speeds.onchange = () => {
-    speed = 1 / Number(speeds.value);
+  const speeds = $<HTMLInputElement>('speed');
+  speeds.max = String(SPEEDS.length - 1);
+  $('speed-stops').replaceChildren(...SPEEDS.map((_, i) => new Option('', String(i))));
+  setSpeed(1);
+  // The speed changes as the slider moves, even in the middle of a sound
+  speeds.oninput = () => {
+    setSpeed(1 / SPEEDS[speeds.valueAsNumber]);
     noteLook();
     if (playing?.stage !== 'after' || !context) return;
     Object.assign(playing, { from: position(), started: context.currentTime, speed });
@@ -311,14 +303,13 @@ function setUpLook() {
   $('zoom-in').onclick = () => glide(1 / 3);
   $('zoom-out').onclick = () => glide(3);
   $('zoom').oninput = () => {
-    following = false;
     cancelAnimationFrame(zooming);
     const { from, to } = look ?? { from: 0, to: audio.length };
     const least = Math.min(LEAST, audio.length);
     // Every step of the slider zooms by the same factor
     zoom((audio.length * (least / audio.length) ** (Number($<HTMLInputElement>('zoom').value) / 1000)) / (to - from));
   };
-  $('full').onchange = $('loop').onchange = () => {
+  $('loop').onchange = () => {
     const again = playing?.stage === 'after';
     if (again) play();
     lookChanged();
@@ -326,7 +317,7 @@ function setUpLook() {
   $('pitch').onchange = lookChanged;
 
   const span = () => (look ? look.to - look.from : audio.length);
-  const slide = (samples: number) => { if (look) { following = false; frameOn(look.from + samples, span()); } };
+  const slide = (samples: number) => { if (look) { frameOn(look.from + samples, span()); } };
   scope.onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const act = { '+': () => glide(1 / 3), '=': () => glide(1 / 3), '-': () => glide(3), 0: () => frameOn(0, audio.length), ArrowLeft: () => slide(-span() / 5), ArrowRight: () => slide(span() / 5), Home: () => frameOn(0, span()), End: () => frameOn(audio.length, span()), Enter: () => void togglePlay(), ' ': () => void togglePlay() }[e.key];
@@ -334,7 +325,7 @@ function setUpLook() {
   };
   scope.addEventListener('wheel', (e) => {
     const box = scope.getBoundingClientRect();
-    if (e.ctrlKey) { e.preventDefault(); following = false; zoom(Math.exp(e.deltaY * 0.01), (e.clientX - box.left) / box.width); }
+    if (e.ctrlKey) { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.01), (e.clientX - box.left) / box.width); }
     else if (look && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); slide((e.deltaX / box.width) * span()); }
   }, { passive: false });
 
@@ -350,7 +341,6 @@ function setUpLook() {
     moved += Math.abs(e.clientX - was);
     if (moved > 5) scope.setPointerCapture(e.pointerId);
     if (other !== undefined) {
-      following = false;
       const before = Math.max(20, Math.abs(was - other)), after = Math.max(20, Math.abs(e.clientX - other));
       zoom(before / after, ((e.clientX + other) / 2 - box.left) / box.width);
     } else if (moved > 5) slide(((was - e.clientX) / box.width) * span());

@@ -34,8 +34,7 @@
           <p id="status" role="status"></p>
           <div class="look" role="group" aria-label="Look closer">
             <span class="zoom"><button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><input type="range" id="zoom" min="0" max="1000" value="0" aria-label="Zoom"><button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button></span>
-            <label>Speed <select id="speed"></select></label>
-            <label><input type="checkbox" id="full" disabled> Full wave</label>
+            <label>Speed <input type="range" id="speed" min="0" max="5" step="1" value="5" list="speed-stops"><output id="speed-name" for="speed">Full</output></label><datalist id="speed-stops"></datalist>
             <label><input type="checkbox" id="pitch"> Show pitch</label>
             <label id="loop-label" style="visibility:hidden"><input type="checkbox" id="loop"> Loop</label>
             <span id="look-note" role="status"></span>
