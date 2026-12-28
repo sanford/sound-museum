@@ -12,6 +12,8 @@
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cg fill='%23ff7a1f'%3E%3Crect x='2' y='5' width='2' height='3'/%3E%3Crect x='4' y='2' width='2' height='6'/%3E%3Crect x='6' y='5' width='2' height='3'/%3E%3Crect x='8' y='8' width='2' height='3'/%3E%3Crect x='10' y='8' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/lesson.css">
+  <link rel="stylesheet" href="/src/how.css">
   <link rel="stylesheet" href="/src/synth.css">
 </head>
 <body class="room synth">
@@ -23,19 +25,19 @@
       <a href="../#map">Sound map</a>
       <a href="../primer/">How sound works</a>
       <a href="../speech/">Speech chip</a>
-      <a href="../synth/">Synth</a>
+      <a aria-current="page" href="../synth/">Synth</a>
       <a href="../blip/">BLIP-64</a>
     </div>
   </nav>
   <main>
     <h1 class="unseen">Synth</h1>
-    <div id="synth">
+    <div class="wrap" id="synth">
       <div class="strip">
         <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
         <div class="pick"><button id="before" aria-label="The sound before">‹</button><select id="starts" aria-label="Start with a sound"></select><button id="after" aria-label="The next sound">›</button></div>
         <button id="surprise">Surprise me</button>
         <span class="space"></span>
-        <button id="share">Copy link</button><button id="download">Download .wav</button><a class="to-code" href="#code-title">Code</a>
+        <button id="share">Copy link</button><button id="download">Download .wav</button><a class="to-code" href="#code-title">Code</a><a class="to-code" href="#how-title">How it works</a>
       </div>
       <div class="screen"><canvas id="show" role="img" aria-label="The waves of this sound"></canvas><p class="readout"><b id="what"></b><code id="line"></code></p></div>
       <div class="racks">
@@ -51,6 +53,158 @@
       <pre id="code" tabindex="0" aria-label="The code for this sound"></pre>
       <p id="about"></p>
       <div class="actions"><button class="go" id="copy">Copy code</button><a class="go quiet" id="to-blip">Open in BLIP-64</a></div>
+    </section>
+    <section class="wrap how" aria-labelledby="how-title">
+      <header class="intro">
+        <h2 id="how-title">How a synth works</h2>
+        <p>A synth is a line of small machines. The first ones make a sound, and each one after that changes it a little and passes it on.</p>
+        <p>The people who made Defender’s sounds in 1980 had no such machines inside the game. They had a small computer, a speaker, and room for about 2,000 numbers. So they built the machines out of code, one line at a time. Others did it too, in games all over the arcade. Here’s every stage twice: on the synth, and by hand.</p>
+      </header>
+      <nav class="stages" aria-label="The stages">
+        <div><h3>Generators</h3><p>They make the raw sound.</p><ol start="1"><li><a href="#how-wave"><b>A wave that repeats</b><span>By hand: count, flip, wait</span></a></li><li><a href="#how-width"><b>A pulse with a width</b><span>By hand: flip a little later each time</span></a></li><li><a href="#how-table"><b>A wavetable</b><span>By hand: walk along a list of numbers</span></a></li><li><a href="#how-coins"><b>Noise</b><span>By hand: shuffle sixteen bits</span></a></li><li><a href="#how-mix"><b>Two oscillators</b><span>By hand: add the numbers up</span></a></li><li><a href="#how-bend"><b>Bend and Glide</b><span>By hand: change the pitch every frame</span></a></li></ol></div>
+        <div><h3>Shapers</h3><p>They carve it.</p><ol start="7"><li><a href="#how-envelope"><b>ADSR envelope</b><span>By hand: a level that shrinks</span></a></li><li><a href="#how-filter"><b>Filter</b><span>By hand: don’t let it move too fast</span></a></li></ol></div>
+        <div><h3>Effects</h3><p>They finish it off.</p><ol start="9"><li><a href="#how-effects"><b>Echo, repeat and crush</b><span>By hand: start a quieter copy</span></a></li></ol></div>
+      </nav>
+      <section class="lesson" id="how-wave" aria-labelledby="how-wave-title">
+        <div class="say">
+          <h3 class="big" id="how-wave-title"><i>1</i>Make a wave</h3>
+          <p>Every sound starts with something that wiggles. On a synth that’s an <b>oscillator</b>. It makes one small wave, over and over, hundreds of times a second.</p>
+          <p>The faster it repeats, the higher the note. The shape of the wave gives the sound its tone.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="The wave"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: count, flip, wait</h4>
+          <p>The sound computer in Defender could do one thing: send the speaker a number from 0 to 255. So the program sent a high number, waited, sent a low one, and waited again. That’s a pulse wave.</p>
+          <p>There was no pitch knob. For a higher note, you waited less. The waits were counted in ticks of the chip, with about 895 of them in a thousandth of a second.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-width" aria-labelledby="how-width-title">
+        <div class="say">
+          <h3 class="big" id="how-width-title"><i>2</i>Squeeze the pulse</h3>
+          <p>A pulse goes up, then down. It doesn’t have to spend the same time on each. Make the up part thin, and the note stays put while the tone turns sharp.</p>
+          <p>Now let the width move by itself while the note plays. That’s <b>PWM</b>, or pulse width modulation. It makes one plain oscillator sound rich and alive.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="A pulse wave, and how wide it is"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: flip a little later each time</h4>
+          <p>Defender’s coin does just this. Every wave is as long as the last, but each time the program switches the speaker on one count later. The tone sweeps from thin to full and back to thin.</p>
+          <p>The people who wrote it called it a variable duty cycle. That’s the engineers’ name for the same thing.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-table" aria-labelledby="how-table-title">
+        <div class="say">
+          <h3 class="big" id="how-table-title"><i>3</i>Draw your own wave</h3>
+          <p>Why stop at simple shapes? Write any wave you like as a list of numbers, and read the list over and over. That’s a <b>wavetable</b>.</p>
+          <p>To play a higher note, take bigger steps through the list.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="32 bars that make up one wave"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: walk along a list of numbers</h4>
+          <p>David Thiel’s program for Q*bert walks along a list of 16 numbers. It keeps its place, adds a stride, and sends the speaker whatever number it lands on. The synth’s own code does the same thing with 32.</p>
+          <p>In Pac-Man, a chip did the walking, so the program only had to pick a list, a speed and a loudness.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-coins" aria-labelledby="how-coins-title">
+        <div class="say">
+          <h3 class="big" id="how-coins-title"><i>4</i>Flip some coins</h3>
+          <p>Some sounds have no note at all: wind, explosions, a crash. For those, a synth has a <b>noise</b> generator. It jumps up or down at random, like flipping a coin thousands of times a second.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="A wave that jumps up and down at random"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: shuffle sixteen bits</h4>
+          <p>A computer has no coin. So the Williams programs keep sixteen bits in a row and shuffle them along by one. The new bit comes from comparing two of the old ones. It isn’t really random, but your ear can’t tell.</p>
+          <p>Defender’s laser is made of these flips.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-mix" aria-labelledby="how-mix-title">
+        <div class="say">
+          <h3 class="big" id="how-mix-title"><i>5</i>Play two at once</h3>
+          <p>Most synths have two oscillators or more, and a mixer to blend them. Mixing sounds difficult, but it’s only adding.</p>
+          <p>Tune them slightly apart, and they drift in and out of step. That’s the secret behind a lot of big, thick synth sounds.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="Two waves added together"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: add the numbers up</h4>
+          <p>This coin from Robotron is a buzz and a hiss at the same time. The program keeps one running sum. When the buzz flips, it changes the sum. When the hiss jumps, it adds that on top. Either way, the speaker gets one number.</p>
+          <p>One small chip had to do all of that adding itself, before the next number was due. Pac-Man’s chip could play three waves by itself, so its siren, dots and fruit can all sound together.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-bend" aria-labelledby="how-bend-title">
+        <div class="say">
+          <h3 class="big" id="how-bend-title"><i>6</i>Bend the pitch</h3>
+          <p>A note that stays still sounds like a doorbell. Let it slide, and it turns into a laser, a jump or a siren.</p>
+          <p>On this synth, <b>Bend</b> says how far away the note starts, and <b>Glide</b> says how long it takes to arrive.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="The pitch of the note as it plays"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: change the pitch every frame</h4>
+          <p>This one trick is all over the arcade. Pac-Man’s siren adds a little to its pitch 60 times a second, once for every picture on the screen. After 12 pictures it turns around and comes back down.</p>
+          <p>Make the numbers different, and the same few lines play a coin.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-envelope" aria-labelledby="how-envelope-title">
+        <div class="say">
+          <h3 class="big" id="how-envelope-title"><i>7</i>Shape the loudness</h3>
+          <p>Pluck a string, and it’s loud at once, then dies away. Bow it, and it swells. An <b>envelope</b> draws that shape, in four parts.</p>
+          <p><b>Attack</b> is how long it takes to get loud. <b>Decay</b> is how long it takes to settle. <b>Sustain</b> is how loud it stays while you hold the key. <b>Release</b> is how long it lasts after you let go.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="How loud the note is as it plays"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: a level that shrinks</h4>
+          <p>Robert Moog built envelopes for his synths in the 1960s, out of electronic parts. Arcade programmers had a number and a loop.</p>
+          <p>Defender’s laser starts at level 255 and takes away 1, again and again, until nothing is left. That’s a decay, and nothing else. A laser doesn’t need the other three.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-filter" aria-labelledby="how-filter-title">
+        <div class="say">
+          <h3 class="big" id="how-filter-title"><i>8</i>Carve some away</h3>
+          <p>A buzzy wave is really a stack of smooth waves, low ones and high ones. A <b>filter</b> takes some of them out. Starting with a lot and carving it down is called subtractive synthesis.</p>
+          <p>The <b>cutoff</b> says where to carve. <b>Resonance</b> makes the sound ring there. Let the envelope move the cutoff, and you get that famous synth <i>wow</i>.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="The sounds inside a pulse, before and after the filter"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: don’t let it move too fast</h4>
+          <p>This is the clever one. A filter takes a lot of multiplying, and this chip had no instruction for that. So for Defender’s thrust, the program picks a random level but only lets the speaker creep toward it.</p>
+          <p>A speaker that can’t move fast can’t hiss. All that’s left is a low roar. The people who wrote it called it filtered noise, and it works a lot like a low-pass filter.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-effects" aria-labelledby="how-effects-title">
+        <div class="say">
+          <h3 class="big" id="how-effects-title"><i>9</i>Add some effects</h3>
+          <p>Effects come last, and work on the finished sound. An <b>echo</b> plays it again a moment later. <b>Repeat</b> starts it over. <b>Crush</b> throws away detail, until it sounds like an old game.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="The blip with its effect"></canvas><div class="controls"></div><p class="hint"></p></div>
+        <div class="say hand">
+          <h4>By hand: start a quieter copy</h4>
+          <p>Real echo needs memory, to keep the sound you just made. This sound computer had 128 bytes. That wouldn’t hold even a hundredth of a second of this page’s sound.</p>
+          <p>So Defender’s scream makes its echoes from scratch. It plays the same falling note up to four times at once, each starting later and half as loud. As for crush, nobody had to add it. Eight bits were all they had.</p>
+        </div>
+        <div class="old"></div>
+      </section>
+      <section class="lesson" id="how-whole" aria-labelledby="how-whole-title">
+        <div class="say">
+          <h3 class="big" id="how-whole-title"><i>10</i>Put it all together</h3>
+          <p>Here’s one sound going down the line. Add the stages one at a time, and listen to a plain buzz turn into something from a game.</p>
+          <p>Then put it on the synth and make it yours.</p>
+        </div>
+        <div class="panel"><canvas role="img" aria-label="The whole sound so far"></canvas><div class="controls"></div><p class="hint"></p></div>
+      </section>
+      <section class="after" aria-labelledby="how-after">
+        <h3 class="big" id="how-after">Why do it by hand?</h3>
+        <p>Synths were around. The Minimoog came out in 1970 with oscillators, a filter and envelopes, much like the one on this page. But the sound boards in Defender and Q*bert had none of that inside. They had a cheap 8-bit computer, and every number the speaker got had to be worked out in time for it to move.</p>
+        <p>That’s why these programs are so short and so strange. A stage that cost too much got left out, or swapped for a trick. And some of the best sounds come from the arithmetic itself. In Defender’s <a href="../defender/#start">Start</a>, numbers drop below 0 and roll over to 255, and a smooth wave shatters.</p>
+        <p>Then the machines caught up. In 1982, the Commodore 64 came with a sound chip designed by Bob Yannes, who had real synths in mind. It had three oscillators, pulse width, noise, an ADSR envelope for each voice, and a filter you could switch between low, band and high. Look up at the synth on this page. It’s nearly the same list.</p>
+        <p>Today’s synths are programs again. When you turn a knob up there, the page writes code and runs it, one number at a time, just as they did. The difference is that your computer has time to spare. <a href="#code-title">Read the code for your sound</a>, and see how many of these stages you can find.</p>
+        <p class="hint">We rewrote the arcade programs in BLIP-64 so that they’re easier to read. The originals were written in the chips’ own language, assembly. Sources: <a href="https://github.com/historicalsource/williams-soundroms">Williams sound source code</a>, <a href="https://github.com/mamedev/mame/blob/master/src/devices/sound/namco.cpp">how MAME describes Pac-Man’s chip</a>, and Wikipedia on <a href="https://en.wikipedia.org/wiki/Envelope_(music)">envelopes</a>, <a href="https://en.wikipedia.org/wiki/Minimoog">the Minimoog</a>, <a href="https://en.wikipedia.org/wiki/Subtractive_synthesis">subtractive synthesis</a> and <a href="https://en.wikipedia.org/wiki/MOS_Technology_6581">the Commodore 64’s sound chip</a>.</p>
+      </section>
     </section>
   </main>
   <script type="module" src="/src/synth.ts"></script>

@@ -1,4 +1,5 @@
 import { encodeWav, programAudio } from './lib/audio.ts';
+import { lessons } from './how.ts';
 import { dial } from './lib/dial.ts';
 import { toLink } from './lib/link.ts';
 import { fadeOut, hush, RATE, sharedContext, source, takeTurn, VOLUME } from './lib/player.ts';
@@ -370,7 +371,8 @@ for (let n = -12; n <= 12; n++) {
   $('keys').append(key);
 }
 document.addEventListener('keydown', (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('select,textarea,input')) return;
+  // Further down the page, the keys are for reading
+  if (e.repeat || $('synth').getBoundingClientRect().bottom < 120 || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('select,textarea,input')) return;
   const n = e.key.length === 1 ? LETTERS.indexOf(e.key.toLowerCase()) : -1;
   if (n >= 0) void strike(n, true);
   else if (e.key === ' ' && !(e.target as Element).closest('button,a,pre')) { e.preventDefault(); $('play').click(); }
@@ -420,3 +422,5 @@ if (sent) first = { patch: sent, name: MINE };
 else try { const old = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as { patch: unknown; name: unknown } | null, sound = tidy(old?.patch); if (sound) first = { patch: sound, name: START.some(([n]) => n === old!.name) ? String(old!.name) : MINE }; } catch { /* start afresh */ }
 if (location.hash.startsWith('#s=')) history.replaceState(null, '', location.pathname);
 begin(first.name, first.patch, false);
+
+lessons({ render, load: (p) => { begin(MINE, tidy(p)!, true); $('synth').scrollIntoView({ block: 'start', behavior: still.matches ? 'auto' : 'smooth' }); } });

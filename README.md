@@ -15,6 +15,7 @@ Sound algorithms from games and devices, rebuilt as readable code you can tweak,
 - `src/home.ts`, `src/game.ts`, `src/workshop.ts`: the home page, a game's page and its sound design workshop
 - `blip/`, `src/blip.ts`: write your own sounds in BLIP-64, the Beginner’s Language for Inventing Pings: JavaScript with a few words for sound. `src/recipes/simple.ts` has the beginner’s words, and `src/basic.ts` understands `beep 440` and `LOAD "WARP"`. A link holds a whole program (`src/lib/link.ts`), so programs run sealed off from the network and the page (`src/recipes/walled.ts`)
 - `synth/`, `src/synth.ts`: build a sound with sliders and keys. `src/lib/patch.ts` holds the sound and writes its code, as BLIP-64 and as plain JavaScript
+- `src/how.ts`: how a synth works, below the synth. `src/lib/by-hand.ts` says which arcade program did each stage by hand
 - `src/saved.ts`: the visitor's own programs, kept in their browser by name, or as `.blip` files, which are plain text
 - `sandbox/`, `blip-64/`: forward to `blip/`, with any program in the link
 - `src/recipes/blocks.ts`: lets a program say `repeat(10) { ... }`, `list.each(hz) { ... }`, `forever { ... }` and `shape(x) = sin(x)`, by translating them to JavaScript. Plain JavaScript passes through unchanged
