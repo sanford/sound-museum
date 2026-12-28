@@ -20,7 +20,7 @@ export const exhibits = [
 
 /** Ideas that turn up in game after game, with sounds that use each one. The first can be played on the home page. */
 export const TRICKS: { title: string; term: string; text: string; from: [game: string, sound: string][]; /** Swap the wave by hand, in place of a player. */ swap?: true }[] = [
-  { title: 'Reuse one tiny wave', term: 'Wavetable', text: 'Store one short wave. Play it over and over, and change its speed or its shape as it goes.', from: [['defender', 'Start'], ['stargate', 'Pod hit'], ['defender', 'Lander pick-up'], ['stargate', 'Mutant shot']] },
+  { title: 'Reuse one tiny wave', term: 'Wavetable', text: 'Store one short wave. Play it over and over, and change its speed or its shape as it goes. Music programs such as Serum 2 and Vital are built on the same idea.', from: [['defender', 'Start'], ['stargate', 'Pod hit'], ['defender', 'Lander pick-up'], ['stargate', 'Mutant shot']] },
   { title: 'Flip a coin', term: 'Noise', text: 'Push the speaker in or out at random. Fast flips hiss. Slow flips crackle.', from: [['defender', 'Fire'], ['joust', 'Wing up'], ['stargate', 'Appear'], ['robotron', 'Tank hit']] },
   { title: 'Use just two numbers', term: 'Square wave', text: 'Send the speaker a high number, wait, send a low one, wait. A shorter wait makes a higher note.', from: [['defender', 'Free ship'], ['stargate', 'Human lands'], ['robotron', 'Extra man'], ['joust', 'Game start']] },
   { title: 'Start again before it ends', term: 'Retriggering', text: 'Play a short blip, then cut it off and start it again. Do that many times and it turns into something new.', from: [['stargate', 'Warp'], ['defender', 'Lander absorbs human'], ['robotron', 'Human reprogrammed'], ['robotron', 'Wave start']] },

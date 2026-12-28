@@ -25,6 +25,7 @@ export const pacman: Exhibit = {
   notes: {
     text: [
       'Pac-Man works in a different way from the other games here. In those, a small computer works out every single point of the wave. In Pac-Man, a sound chip reads short waves from a memory all by itself. The game only tells it which wave to use, how fast to read it and how loud to be.',
+      'Reading a stored wave over and over is called wavetable synthesis. The idea is older than arcade games: Max Mathews was doing it on a room-sized computer in 1958. Now it’s popular again. Music programs such as Serum 2 and Vital are built around it. Their lists are longer, and they can glide from one wave to the next while a note plays.',
       'The chip can read three waves at once. That’s why you can hear the siren, the dots and a coin at the same time. In our other games, a new sound effect nearly always cuts off the last one.',
       'Every sound effect goes through the same small player. Each has just eight numbers that say where to start, how far to slide and when to turn around. Change those numbers and a siren becomes a coin.',
       'The game changes its sounds 60 times a second, once for every picture it draws.',
@@ -51,6 +52,9 @@ export const pacman: Exhibit = {
     sources: [
       ['Pac-Man on Wikipedia', 'https://en.wikipedia.org/wiki/Pac-Man'],
       ['How MAME describes the sound chip', 'https://github.com/mamedev/mame/blob/master/src/devices/sound/namco.cpp'],
+      ['Wavetable synthesis on Wikipedia', 'https://en.wikipedia.org/wiki/Wavetable_synthesis'],
+      ['Serum 2 at MusicRadar', 'https://www.musicradar.com/music-tech/serum-2-just-dropped-one-of-the-greatest-soft-synths-of-all-time-gets-a-massive-update-and-its-completely-free-for-existing-users'],
+      ['Vital', 'https://vital.audio/'],
     ],
   },
   sounds: [
