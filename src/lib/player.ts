@@ -332,15 +332,18 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   // ---- drawing
 
   /** The rows, unless the visitor is looking closer or at the pitch. */
-  const inRows = () => !!rowsBox?.checked && !look && !pitchBox?.checked && audio.length > 1;
+  let wantRows = rows;
+  const inRows = () => wantRows && !look && !pitchBox?.checked;
   let plan: Plan | undefined, planned: Float32Array | undefined;
   let named: boolean | undefined;
   function draw() {
     if (lent) return;
     host.classList.toggle('in-rows', inRows());
+    // Lit only while the rows are really on show. A click brings them back
+    if (rowsBox) rowsBox.checked = inRows();
     const from = look?.from ?? 0, at = position();
     if (wave.clientWidth && untouched() && opening!.paint) opening!.paint(wave, at > 0 && audio.length ? at / audio.length : -1);
-    else if (wave.clientWidth && inRows()) {
+    else if (wave.clientWidth && inRows() && audio.length > 1) {
       if (planned !== audio) { plan = planRows(audio, RATE); planned = audio; }
       drawRows(wave, audio, plan!, peaks, at, !playing && at <= 0, !calm.matches);
     } else if (wave.clientWidth) {
@@ -401,7 +404,12 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   };
   loopBox.onchange = () => { if (playing) play(); note(); draw(); };
   if (pitchBox) pitchBox.onchange = lookChanged;
-  if (rowsBox) rowsBox.onchange = () => { if (rowsBox.checked) { if (pitchBox) pitchBox.checked = false; frameOn(0, audio.length); } else lookChanged(); };
+  if (rowsBox) rowsBox.onchange = () => {
+    wantRows = rowsBox.checked;
+    if (!wantRows) return lookChanged();
+    if (pitchBox) pitchBox.checked = false;
+    frameOn(0, audio.length);
+  };
 
   const slide = (samples: number) => { if (look) frameOn(look.from + samples, span()); };
   wave.onkeydown = (e) => {
