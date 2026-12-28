@@ -130,7 +130,7 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
     const each = RATE / SPEEDS[speed.value], turn = each * AGAIN, long = Math.floor((RATE * 3.5) / turn) * turn;
     return Float32Array.from({ length: long }, (_, i) => (flip(Math.floor(i / each)) ? 0.4 : -0.4));
   }, { changed: (on) => pic.run(on) });
-  const same = choices(box, 'The flips', [['Random', false], ['Same 64 again', true]], false, () => change());
+  const same = choices(box, 'The flips', [['Random', false], ['Repeat 64', true]], false, () => change());
   const speed = slider(box, 'Coin flips', [0, SPEEDS.length - 1, 1], 7, (i) => `${whole(SPEEDS[i])} a second`, () => change());
   const change = () => {
     const now = SPEEDS[speed.value], hz = now / AGAIN;
