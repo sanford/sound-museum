@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 40 544 184">
+  <path fill="#000" d="M0 0h604v264H0z"/>
+  <g fill="#aeb8bc"><path d="M49 62h12v-8h-3v-12h-6v12h-3z"/><path d="M75 62h12v-8h-3v-12h-6v12h-3z"/><path d="M101 62h12v-8h-3v-12h-6v12h-3z"/><path d="M127 62h12v-8h-3v-12h-6v12h-3z"/><path d="M153 62h12v-8h-3v-12h-6v12h-3z"/><path d="M179 62h12v-8h-3v-12h-6v12h-3z"/><path d="M205 62h12v-8h-3v-12h-6v12h-3z"/><path d="M231 62h12v-8h-3v-12h-6v12h-3z"/><path d="M257 62h12v-8h-3v-12h-6v12h-3z"/><path d="M283 62h12v-8h-3v-12h-6v12h-3z"/><path d="M309 62h12v-8h-3v-12h-6v12h-3z"/><path d="M335 62h12v-8h-3v-12h-6v12h-3z"/><path d="M361 62h12v-8h-3v-12h-6v12h-3z"/><path d="M387 62h12v-8h-3v-12h-6v12h-3z"/><path d="M413 62h12v-8h-3v-12h-6v12h-3z"/><path d="M439 62h12v-8h-3v-12h-6v12h-3z"/><path d="M465 62h12v-8h-3v-12h-6v12h-3z"/><path d="M491 62h12v-8h-3v-12h-6v12h-3z"/><path d="M517 62h12v-8h-3v-12h-6v12h-3z"/><path d="M543 62h12v-8h-3v-12h-6v12h-3z"/><path d="M49 202h12v8h-3v12h-6v-12h-3z"/><path d="M75 202h12v8h-3v12h-6v-12h-3z"/><path d="M101 202h12v8h-3v12h-6v-12h-3z"/><path d="M127 202h12v8h-3v12h-6v-12h-3z"/><path d="M153 202h12v8h-3v12h-6v-12h-3z"/><path d="M179 202h12v8h-3v12h-6v-12h-3z"/><path d="M205 202h12v8h-3v12h-6v-12h-3z"/><path d="M231 202h12v8h-3v12h-6v-12h-3z"/><path d="M257 202h12v8h-3v12h-6v-12h-3z"/><path d="M283 202h12v8h-3v12h-6v-12h-3z"/><path d="M309 202h12v8h-3v12h-6v-12h-3z"/><path d="M335 202h12v8h-3v12h-6v-12h-3z"/><path d="M361 202h12v8h-3v12h-6v-12h-3z"/><path d="M387 202h12v8h-3v12h-6v-12h-3z"/><path d="M413 202h12v8h-3v12h-6v-12h-3z"/><path d="M439 202h12v8h-3v12h-6v-12h-3z"/><path d="M465 202h12v8h-3v12h-6v-12h-3z"/><path d="M491 202h12v8h-3v12h-6v-12h-3z"/><path d="M517 202h12v8h-3v12h-6v-12h-3z"/><path d="M543 202h12v8h-3v12h-6v-12h-3z"/></g>
+  <path fill="#2b3033" d="M30 60h544v144H30z"/>
+  <path fill="#1b1f21" d="M30 66h544v138H30z"/>
+  <path fill="#0b0d0e" d="M30 118a14 14 0 0 1 0 28z"/>
+  <circle cx="52" cy="188" r="4.5" fill="#0b0d0e"/>
+  <g fill="#d8b98a" font-family="ui-monospace,Menlo,Consolas,monospace" font-weight="600" text-anchor="middle">
+    <text x="302" y="139" font-size="46">MCS6502</text>
+    <text x="302" y="172" font-size="20" letter-spacing="5">MOS</text>
+  </g>
+</svg>
