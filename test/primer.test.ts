@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { ShiftRegister } from '../src/engines/dac.ts';
 
 test('every stop on the primer and the sound board page has its picture and its controls', () => {
   for (const [page, stops] of [['primer', ['air', 'shape', 'noise', 'mic', 'measure', 'rate', 'alias', 'bits', 'stairs', 'speaker', 'wire']], ['board', ['number', 'chip', 'cap', 'knob', 'amp']]] as const) {
@@ -33,4 +34,10 @@ test('every wave to swap on the home page plays the same note, and joins up with
     const audio = streamToAudio(readWave(wave, 14, 1.5 * CHIP_CLOCK), CHIP_CLOCK, 48000);
     for (let i = 0; i < 224; i++) assert.ok(Math.abs(audio[100 * 224 + i] - audio[300 * 224 + i]) < 0.01, `${name} at ${i}`);
   }
+});
+test('the Williams coin starts over after as many flips as the page says', () => {
+  const coin = new ShiftRegister(0x5eed);
+  let flips = 0;
+  do { coin.next(); flips++; } while (((coin.high << 8) | coin.low) !== 0x5eed && flips < 1e5);
+  assert.ok(readFileSync(new URL('../primer/index.html', import.meta.url), 'utf8').includes(`after ${flips.toLocaleString('en-US')} flips`));
 });

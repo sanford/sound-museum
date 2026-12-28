@@ -100,27 +100,41 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
 // ---- 3: noise
 
 {
-  const c = canvas('noise'), box = controls('noise'), SPEEDS = [125, 250, 500, 1000, 2000, 4000, 8000, 12000, 16000], AGAIN = 64, SECONDS = 0.032;
+  const c = canvas('noise'), box = controls('noise'), SPEEDS = [125, 250, 500, 1000, 2000, 4000, 8000, 12000, 16000], AGAIN = 64, SECONDS = 0.008, ROWS = 8, SLOWED = 400;
   // The coin is the random number generator from the Williams sound boards
   const coin = new ShiftRegister(0x5eed), flips = Array.from({ length: 16000 * 3.5 }, () => coin.next());
-  const flip = (i: number) => flips[same.value ? i % AGAIN : i];
-  const pic = picture(c, () => {
-    const { g, w, h } = surface(c), all = SPEEDS[speed.value] * SECONDS, y = (on: unknown) => (on ? h * 0.2 : h * 0.8);
-    if (same.value) for (let i = AGAIN; i < all; i += AGAIN) line(g, (i / all) * w, 0, (i / all) * w, h, BLUE, 1.5);
+  const flip = (i: number) => flips[same.value ? i % AGAIN : i % flips.length];
+  // The picture has got as far as flip `at`. It moves on, in slow motion, while the sound plays.
+  let at = AGAIN * ROWS, last = 0;
+  const pic = picture(c, (t) => {
+    const { g, w, h } = surface(c), rate = SPEEDS[speed.value], all = rate * SECONDS;
+    at += ((t - last) * rate) / SLOWED; last = t;
+    // The last few flips as a wave
+    const tall = h * 0.4, from = at - all, x = (i: number) => ((i - from) / all) * w;
+    if (same.value) for (let i = Math.ceil(from / AGAIN) * AGAIN; i < at; i += AGAIN) line(g, x(i), 0, x(i), tall, BLUE, 1.5);
     g.beginPath();
-    for (let i = 0; i < all; i++) { g.lineTo((i / all) * w, y(flip(i))); g.lineTo(((i + 1) / all) * w, y(flip(i))); }
-    g.strokeStyle = GREEN; g.lineWidth = all > 200 ? 1.2 : 2.5; g.stroke();
+    for (let i = Math.floor(from); i < at; i++) for (const side of [i, i + 1]) g.lineTo(x(side), tall * (flip(i) ? 0.18 : 0.82));
+    g.strokeStyle = GREEN; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+    // Every flip as a square, 64 to a row, with the newest at the bottom
+    const top = tall + 10, wide = (w - 20) / AGAIN, high = (h - top - 10) / ROWS, first = Math.ceil(at / AGAIN - 1e-9) - ROWS;
+    line(g, 10, tall, w - 10, tall);
+    for (let row = 0; row < ROWS; row++) for (let n = 0; n < AGAIN; n++) {
+      const i = (first + row) * AGAIN + n;
+      if (i >= at) break;
+      g.fillStyle = flip(i) ? GREEN : '#ffffff14';
+      g.fillRect(10 + n * wide, top + row * high, wide - 1, high - 2);
+    }
   });
   const play = listen(box, () => {
     // Whole flips, and whole repeats, so that it goes around without a seam
     const each = RATE / SPEEDS[speed.value], turn = each * AGAIN, long = Math.floor((RATE * 3.5) / turn) * turn;
     return Float32Array.from({ length: long }, (_, i) => (flip(Math.floor(i / each)) ? 0.4 : -0.4));
-  });
-  const same = choices(box, 'The flips', [['Keep flipping', false], ['Same 64 again', true]], false, () => change());
+  }, { changed: (on) => pic.run(on) });
+  const same = choices(box, 'The flips', [['Random', false], ['Same 64 again', true]], false, () => change());
   const speed = slider(box, 'Coin flips', [0, SPEEDS.length - 1, 1], 7, (i) => `${whole(SPEEDS[i])} a second`, () => change());
   const change = () => {
     const now = SPEEDS[speed.value], hz = now / AGAIN;
-    note('noise', same.value ? `The blue lines show where the 64 flips start over, ${hz < 10 ? Number(hz.toFixed(1)) : whole(hz)} times a second. ${hz >= 60 ? 'That’s fast enough to be a note.' : hz >= 20 ? 'That’s a very low buzz.' : 'That’s too slow for a note, so you hear a rhythm.'}` : now >= 8000 ? 'A hiss. Slide it down and listen to it come apart.' : now >= 1000 ? 'A rough, gritty roar.' : 'Now you can hear the separate crackles.');
+    note('noise', `Each square is one flip, 64 to a row. ${same.value ? `Every row is the same, so they line up. The row starts over ${hz < 10 ? Number(hz.toFixed(1)) : whole(hz)} times a second. ${hz >= 60 ? 'That’s fast enough to be a note.' : hz >= 20 ? 'That’s a very low buzz.' : 'That’s too slow for a note, so you hear a rhythm.'}` : `No two rows match. ${now >= 8000 ? 'You hear a hiss. Slide it down and listen to it come apart.' : now >= 1000 ? 'You hear a rough, gritty roar.' : 'Now you can hear the separate crackles.'}`}${still ? '' : ` While you listen, the picture runs ${SLOWED} times slower than the sound.`}`);
     pic.draw(); play.again();
   };
   change();
