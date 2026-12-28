@@ -8,6 +8,7 @@ export const MIDDLE_C = 261.63;
 export const TYPES = ['sine', 'triangle', 'pulse', 'noise', 'wavetable'] as const;
 export const FILTERS = ['off', 'low', 'high', 'band', 'notch'] as const;
 export interface Oscillator {
+  on: boolean;
   type: (typeof TYPES)[number];
   /** The wavetable: one wave, as 32 numbers from 0 to 255. */
   wave: number[];
@@ -61,12 +62,12 @@ export type OscKnob = keyof typeof OSC_KNOBS;
 export type MainKnob = keyof typeof MAIN_KNOBS;
 export type Knob = OscKnob | MainKnob;
 
-export const OSC: Oscillator = { type: 'pulse', wave: wave('ramp'), level: 0.8, tune: 0, fine: 0, bend: 0, glide: 0.3, width: 0.5, pwm: 0, rate: 2 };
+export const OSC: Oscillator = { on: true, type: 'pulse', wave: wave('ramp'), level: 0.8, tune: 0, fine: 0, bend: 0, glide: 0.3, width: 0.5, pwm: 0, rate: 2 };
 export const PLAIN: Patch = {
-  osc: [OSC, { ...OSC, type: 'triangle', level: 0 }], attack: 0.005, decay: 0.3, sustain: 0.6, release: 0.2, hold: 0.4,
+  osc: [OSC, { ...OSC, on: false, type: 'triangle' }], attack: 0.005, decay: 0.3, sustain: 0.6, release: 0.2, hold: 0.4,
   filter: 'off', cutoff: 1200, resonance: 0.2, env: 0, crush: 0, times: 1, step: 0, echo: 0, delay: 0.15,
 };
-const patch = (changes: Partial<Patch>, one: Partial<Oscillator>, two: Partial<Oscillator> = {}): Patch => ({ ...PLAIN, ...changes, osc: [{ ...PLAIN.osc[0], ...one }, { ...PLAIN.osc[1], ...two }] });
+const patch = (changes: Partial<Patch>, one: Partial<Oscillator>, two?: Partial<Oscillator>): Patch => ({ ...PLAIN, ...changes, osc: [{ ...PLAIN.osc[0], ...one }, { ...PLAIN.osc[1], on: !!two, ...two }] });
 const table = (name: string) => ({ type: 'wavetable', wave: wave(name) }) as const;
 export const START: [name: string, patch: Patch][] = [
   ['Laser', patch({ decay: 0.3, sustain: 0, release: 0.3 }, { tune: -14, bend: 48, glide: 0.28 })],
@@ -91,7 +92,7 @@ export function tidy(from: unknown): Patch | undefined {
   if (!Array.isArray(p.osc) || p.osc.length !== 2 || !p.osc.every((o) => o && typeof o === 'object' && Array.isArray(o.wave) && o.wave.length === SIZE)) return undefined;
   const knobs = <T extends object>(out: T, given: Record<string, unknown>, all: object) => { for (const k of Object.keys(all) as Knob[]) { const v = given[k]; if (typeof v === 'number' && Number.isFinite(v)) Object.assign(out, { [k]: snap(k, v) }); } return out; };
   const osc = (p.osc as Record<string, unknown>[]).map((o, i) => knobs({
-    ...PLAIN.osc[i], type: TYPES.find((t) => t === o.type) ?? 'pulse',
+    ...PLAIN.osc[i], on: typeof o.on === 'boolean' ? o.on : !i, type: TYPES.find((t) => t === o.type) ?? 'pulse',
     wave: (o.wave as unknown[]).map((n) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.max(0, Math.min(255, n))) : 128)),
   }, o, OSC_KNOBS)) as Patch['osc'];
   return knobs({ ...PLAIN, osc, filter: FILTERS.find((f) => f === p.filter) ?? 'off' }, p, MAIN_KNOBS);
@@ -109,13 +110,13 @@ export const higher = (p: Patch, halfSteps: number): Patch => ({ ...p, osc: p.os
 export function surprise(random = Math.random): Patch {
   const pick = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)], maybe = (chance: number, yes: () => number, no = 0) => (random() < chance ? yes() : no), between = (a: number, b: number) => a * (b / a) ** random();
   const times = pick([1, 1, 1, 2, 4, 7]), quick = times > 2, tune = pick([-24, -12, -5, 0, 7, 12, 19]);
-  const osc = (level: number, tune: number): Oscillator => ({
-    type: pick(['sine', 'triangle', 'pulse', 'pulse', 'noise', 'wavetable', 'wavetable']), wave: pick(WAVES)[1], level, tune, fine: 0,
+  const osc = (on: boolean, level: number, tune: number): Oscillator => ({
+    on,    type: pick(['sine', 'triangle', 'pulse', 'pulse', 'noise', 'wavetable', 'wavetable']), wave: pick(WAVES)[1], level, tune, fine: 0,
     bend: maybe(0.6, () => (random() < 0.6 ? 1 : -1) * between(5, 45)), glide: quick ? 0.1 : between(0.06, 0.9), width: 0.1 + random() * 0.4, pwm: maybe(0.4, random), rate: between(0.5, 12),
   });
   const sustain = maybe(0.5, () => 0.3 + random() * 0.7);
   const made = tidy({
-    osc: [osc(0.8, tune), { ...osc(maybe(0.5, () => 0.3 + random() * 0.5), Math.min(36, tune + pick([0, 0, 7, 12, -12]))), fine: pick([-9, 6, 12]) }],
+    osc: [osc(true, 0.8, tune), { ...osc(random() < 0.5, 0.3 + random() * 0.5, Math.min(36, tune + pick([0, 0, 7, 12, -12]))), fine: pick([-9, 6, 12]) }],
     attack: maybe(0.2, () => between(0.02, 0.3), 0.005), decay: quick ? 0.15 : between(0.15, 1.2), sustain, release: quick ? 0.04 : between(0.05, 0.8), hold: quick ? between(0.05, 0.14) : between(0.15, 0.9),
     filter: pick(['off', 'low', 'low', 'high', 'band', 'notch']), cutoff: between(200, 4000), resonance: random() * 0.85, env: maybe(0.6, () => random() * 7 - 2),
     crush: maybe(0.2, () => 3 + random() * 3), times, step: pick([-3, 0, 2, 5]), echo: maybe(0.35, () => 0.2 + random() * 0.4), delay: between(0.06, 0.35),
@@ -131,6 +132,9 @@ export function loudness(p: Patch, time: number) {
 }
 /** How many seconds one note lasts, without its echoes. */
 export const lasts = (p: Patch) => Math.min(p.hold + p.release, p.sustain ? Infinity : p.attack + p.decay);
+
+/** Whether an oscillator adds anything. */
+const sounds = (o: Oscillator) => o.on && o.level > 0;
 
 // ---- the code
 
@@ -150,9 +154,9 @@ export function write(p: Patch, language: Language = 'blip'): Line[] {
   const close = (id: string) => { deep--; say(id, '}'); };
   const send = (id: string) => say(id, js ? `samples.push(${math}floor(128 + 127 * sound) / 128 - 1)` : `put(128 + 127 * sound, SECOND / ${RATE}) // move the speaker`);
 
-  const long = lasts(p), climbs = p.times > 1 && p.step !== 0, echoes = p.echo > 0, on = ([1, 2] as const).filter((n) => p.osc[n - 1].level);
+  const long = lasts(p), climbs = p.times > 1 && p.step !== 0, echoes = p.echo > 0, on = ([1, 2] as const).filter((n) => sounds(p.osc[n - 1]));
   // Together they fill the range from -1 to 1, and never go past it
-  const whole = Math.max(1, p.osc[0].level + p.osc[1].level);
+  const whole = Math.max(1, on.reduce((sum, n) => sum + p.osc[n - 1].level, 0));
 
   if (js) say('list', 'const samples = []');
   for (const n of on) {

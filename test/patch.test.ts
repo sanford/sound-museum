@@ -19,7 +19,7 @@ test('every sound to start from, and many surprises, run as BLIP-64 and make a s
 });
 
 test('the BLIP-64 and the JavaScript make the same wave', () => {
-  for (const p of all.slice(0, 45).filter((p) => p.osc.every((o) => o.type !== 'noise' || !o.level))) {
+  for (const p of all.slice(0, 45).filter((p) => p.osc.every((o) => o.type !== 'noise' || !o.on))) {
     const { times, values } = blip(p), samples = js(p);
     let at = 0;
     samples.forEach((v, i) => {
@@ -31,7 +31,7 @@ test('the BLIP-64 and the JavaScript make the same wave', () => {
 
 const osc = (one: Partial<Oscillator>, p: Partial<Patch> = {}): Patch => ({ ...PLAIN, ...p, osc: [{ ...PLAIN.osc[0], ...one }, PLAIN.osc[1]] });
 test('no knob can push a sound out of range', () => {
-  const both = (o: Partial<Oscillator>, p: Partial<Patch>): Patch => ({ ...PLAIN, hold: 0.1, ...p, osc: [{ ...PLAIN.osc[0], level: 1, ...o }, { ...PLAIN.osc[1], level: 1, ...o }] });
+  const both = (o: Partial<Oscillator>, p: Partial<Patch>): Patch => ({ ...PLAIN, hold: 0.1, ...p, osc: [{ ...PLAIN.osc[0], level: 1, ...o }, { ...PLAIN.osc[1], on: true, level: 1, ...o }] });
   const ends = <T extends object>(all: T) => (Object.entries(all) as [string, readonly number[]][]).flatMap(([k, [min, max]]) => [{ [k]: min }, { [k]: max }]);
   for (const p of [
     ...TYPES.flatMap((type) => [both({ type }, {}), ...FILTERS.map((filter) => both({ type }, { filter, resonance: 1, env: 6, echo: 0.8, delay: 0.03 }))]),
@@ -67,6 +67,13 @@ test('a link brings back the same sound, and a damaged one brings back nothing',
   for (const bad of ['', '#s=', '#s=!!!', `#s=${btoa('[{}]')}`, `#s=${btoa('{"osc":[1,2]}')}`, '#p=abc']) assert.equal(patchFrom(bad), undefined);
   const wild = tidy({ ...osc({ tune: 1e9, type: 'x' as never, wave: Array(32).fill('1); alert(1)') }), hold: -4, times: '9); alert(1', filter: 'x' })!;
   assert.deepEqual([wild.osc[0].tune, wild.osc[0].type, wild.osc[0].wave[0], wild.hold, wild.times, wild.filter], [36, 'pulse', 128, 0.03, 1, 'off']);
+});
+
+test('an oscillator that is off is silent, and keeps its knobs', () => {
+  const off = (p: Patch, i: number): Patch => ({ ...p, osc: p.osc.map((o, k) => (k === i ? { ...o, on: false } : o)) as Patch['osc'] });
+  const fat = START.find(([n]) => n === 'Fat bass')![1], one = off(fat, 1);
+  assert.ok(!text(write(one)).includes('place2') && one.osc[1].level === fat.osc[1].level);
+  assert.ok(js(off(one, 0)).every((v) => v === 0) && new Set(blip(off(one, 0)).values).size === 1);
 });
 
 test('an octave up is twelve half steps, on both oscillators', () => assert.deepEqual(higher(PLAIN, 12).osc.map((o) => o.tune), [12, 12]));

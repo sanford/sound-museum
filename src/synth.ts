@@ -221,7 +221,7 @@ const shapeAt = (o: Oscillator, x: number) => ({ sine: Math.sin(2 * Math.PI * x)
   const osc = () => patch.osc[i];
   const set = (changes: Partial<Oscillator>, done: boolean, what: string, line = `mix${n}`) => change({ osc: patch.osc.map((o, k) => (k === i ? { ...o, ...changes } : o)) as Patch['osc'] }, done, `${title} ${what}`, line);
   // Choosing something for an oscillator that is off turns it on
-  const awake = () => (osc().level ? {} : { level: 0.8 });
+  const awake = () => ({ on: true, ...(osc().level ? {} : { level: 0.8 }) });
   const turn = (type: Type) => set({ type, ...awake() }, true, `plays ${type === 'noise' || type === 'wavetable' ? '' : 'a '}${type === 'wavetable' ? 'its wavetable' : LABELS[type]}`);
   tabs.className = 'tabs';
   tabs.setAttribute('role', 'group');
@@ -234,6 +234,13 @@ const shapeAt = (o: Oscillator, x: number) => ({ sine: Math.sin(2 * Math.PI * x)
     tabs.append(b);
   }
   head.after(tabs);
+  const power = document.createElement('button');
+  power.className = 'switch';
+  power.setAttribute('role', 'switch');
+  power.setAttribute('aria-label', title);
+  power.onclick = () => set(osc().on ? { on: false } : awake(), true, osc().on ? 'is off' : 'is on');
+  refresh.push(() => { power.setAttribute('aria-checked', String(osc().on)); face.classList.toggle('off', !osc().on); });
+  head.after(power);
 
   // The wave: a picture of a basic shape, or bars to draw on
   const bars = document.createElement('canvas'), row = document.createElement('div'), shapes = kinds<Type>(SHAPES, `${title} shape`, () => osc().type, turn);
@@ -250,7 +257,6 @@ const shapeAt = (o: Oscillator, x: number) => ({ sine: Math.sin(2 * Math.PI * x)
   });
   const paint = () => {
     const { g, w, h } = surface(bars), o = osc(), table = o.type === 'wavetable', wide = w / SIZE, middle = h / 2;
-    bars.classList.toggle('off', !o.level);
     bars.classList.toggle('draws', table);
     bars.tabIndex = table ? 0 : -1;
     bars.setAttribute('role', table ? 'application' : 'img');
