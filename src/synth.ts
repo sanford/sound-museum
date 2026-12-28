@@ -1,10 +1,10 @@
 import { encodeWav, programAudio } from './lib/audio.ts';
 import { dial } from './lib/dial.ts';
 import { toLink } from './lib/link.ts';
-import { fadeOut, hush, RATE, sharedContext, source, takeTurn } from './lib/player.ts';
+import { fadeOut, hush, RATE, sharedContext, source, takeTurn, VOLUME } from './lib/player.ts';
 import { drawRows, planRows, STRIP, type Plan } from './lib/rows.ts';
 import { measurePeaks, surface, type Peaks } from './lib/scope.ts';
-import { higher, patchFrom, patchLink, PLAIN, sides, SIZE, START, surprise, text, tidy, WAVES, write, type Knob, type Patch } from './lib/patch.ts';
+import { FILTERS, higher, lasts, loudness, OSC, patchFrom, patchLink, PLAIN, sides, SIZE, START, surprise, text, through, tidy, TYPES, WAVES, write, type MainKnob, type Oscillator, type OscKnob, type Patch } from './lib/patch.ts';
 import { run } from './recipes/client.ts';
 
 const CLOCK = 3579545 / 4, LONGEST = 61, KEPT = 'synth', MINE = 'Your sound';
@@ -18,37 +18,70 @@ let patch: Patch = START[0][1], name = START[0][0], language: 'blip' | 'js' = 'b
 type Audio = Float32Array<ArrayBuffer>;
 /** Sounds are worked out one at a time, because starting one would stop the one before. */
 let line: Promise<unknown> = Promise.resolve();
-/** Every note of the sound as it is now, once it has been worked out. 0 is the sound itself. */
-let notes = new Map<number, Promise<Audio | undefined>>();
-function audioOf(n: number): Promise<Audio | undefined> {
-  let audio = notes.get(n);
-  if (audio) return audio;
-  const mine = notes, code = text(write(higher(patch, n)));
-  audio = line.then(async () => {
-    // A knob has moved on since
-    if (mine !== notes) return undefined;
-    const reply = await run({ code, clock: CLOCK, maxCycles: LONGEST * CLOCK });
+function render(p: Patch, wanted: () => boolean): Promise<Audio | undefined> {
+  const audio = line.then(async () => {
+    // Something newer has taken its place
+    if (!wanted()) return undefined;
+    const reply = await run({ code: text(write(p)), clock: CLOCK, maxCycles: LONGEST * CLOCK });
     return reply && reply.error === undefined ? programAudio(reply.result, CLOCK, RATE) : undefined;
   });
   line = audio.catch(() => undefined);
-  notes.set(n, audio);
+  return audio;
+}
+/** Every note of the sound as it is now, once it has been worked out. 0 is the sound itself. */
+let notes = new Map<string, Promise<Audio | undefined>>();
+/** The longest that holding down a key can hold a note, in seconds. */
+const HELD = 3;
+const noteOf = (n: number, held: boolean): Patch => ({ ...higher(patch, n), ...(held ? { hold: HELD } : {}) });
+function audioOf(n: number, held = false) {
+  const mine = notes, id = `${n} ${held}`;
+  let audio = mine.get(id);
+  if (!audio) mine.set(id, audio = render(noteOf(n, held), () => mine === notes));
   return audio;
 }
 
-let playing: { context: BaseAudioContext; from: number; long: number } | undefined, pressed = 0;
-async function strike(n: number) {
-  const mine = ++pressed, context = sharedContext(), key = keys.get(n), audio = await audioOf(n);
+interface Playing { sound: ReturnType<typeof source>; context: AudioContext; from: number; long: number; end: () => void; letting?: boolean }
+let playing: Playing | undefined, pressed = 0;
+/** The key that is down now. */
+let finger: { n: number } | undefined;
+/** Play a note. `held` lets it last for as long as the key is down. A sound that repeats plays itself. */
+async function strike(n: number, held = false) {
+  const mine = ++pressed, context = sharedContext(), key = keys.get(n), holds = held && patch.times === 1, down = held ? finger = { n } : undefined, p = noteOf(n, holds), audio = await audioOf(n, holds);
   if (!audio || mine !== pressed) return;
   const sound = source(context, audio);
   let over = false;
-  const end = () => { if (over) return; over = true; fadeOut(sound); key?.classList.remove('on'); playing = undefined; draw(); };
-  takeTurn(end);
-  sound.node.onended = end;
+  const now: Playing = { sound, context, from: 0, long: audio.length, end: () => { if (over) return; over = true; fadeOut(now.sound); key?.classList.remove('on'); if (playing === now) playing = undefined; draw(); } };
+  takeTurn(now.end);
+  sound.node.onended = now.end;
+  now.from = context.currentTime;
   sound.node.start();
   key?.classList.add('on');
-  playing = { context, from: context.currentTime, long: audio.length };
+  playing = now;
   look(audio);
   requestAnimationFrame(frame);
+  if (holds) { release = () => void letGo(now, p); if (finger !== down) release(); }
+}
+let release: (() => void) | undefined;
+function lift() { finger = undefined; const go = release; release = undefined; go?.(); }
+/** The key came up. Work out the note again, held for just this long. Up to now the two are the same, so nobody can hear the change. */
+async function letGo(now: Playing, p: Patch) {
+  if (now !== playing || now.letting) return;
+  now.letting = true;
+  const hold = Math.max(0.03, now.context.currentTime - now.from + 0.05), audio = hold < p.hold ? await render({ ...p, hold: Number(hold.toFixed(3)) }, () => now === playing) : undefined;
+  if (!audio || now !== playing) return;
+  const next = source(now.context, audio), at = now.context.currentTime + 0.01, old = now.sound;
+  old.node.onended = null;
+  if ((at - now.from) * RATE >= audio.length) { now.end(); return; }
+  next.gain.gain.setValueAtTime(0, at);
+  next.gain.gain.linearRampToValueAtTime(VOLUME, at + 0.004);
+  old.gain.gain.setValueAtTime(VOLUME, at);
+  old.gain.gain.linearRampToValueAtTime(0, at + 0.004);
+  old.node.stop(at + 0.01);
+  next.node.onended = now.end;
+  next.node.start(at, at - now.from);
+  now.sound = next;
+  now.long = audio.length;
+  look(audio);
 }
 
 // ---- the screen
@@ -81,7 +114,7 @@ async function settle(aloud: boolean) {
   if (audio && mine === notes && !playing) look(audio);
 }
 /** `done` is false while a knob is still turning. */
-function change(changes: Partial<Patch>, done: boolean, what: string) {
+function change(changes: Partial<Patch>, done: boolean, what: string, by = '') {
   const before = JSON.stringify(patch);
   patch = { ...patch, ...changes };
   const moved = JSON.stringify(patch) !== before;
@@ -89,7 +122,8 @@ function change(changes: Partial<Patch>, done: boolean, what: string) {
   for (const f of refresh) f();
   $('what').textContent = what;
   // Letting go of a knob changes nothing, so its line stays lit
-  if (moved) showCode(true, Object.keys(changes)[0]);
+  if (moved) showCode(true, by);
+  else if (by) $('line').textContent = write(patch, language).find((l) => l.id === by)?.text.trim() ?? '';
   if (done) { keep(); void settle(true); return; }
   clearTimeout(soon);
   soon = window.setTimeout(() => void settle(false), 50);
@@ -114,8 +148,6 @@ function keep() {
 // ---- the code
 
 let shown = new Map<string, string>();
-/** The line that a knob is all about, where turning it moves others too. */
-const OWN: Record<string, string> = { level1: 'level1', level2: 'level2', noise: 'noise', echo: 'echo', delay: 'back', wave1: 'wave1', wave2: 'wave2', move: 'move' };
 function showCode(light: boolean, by = '') {
   const lines = write(patch, language), lit: string[] = [];
   $('code').replaceChildren(...lines.map(({ id, text }) => {
@@ -128,133 +160,192 @@ function showCode(light: boolean, by = '') {
   }));
   shown = new Map(lines.map((l) => [l.id, l.text.trim()]));
   // The screen has room for one line. A knob at zero may have none
-  if (light) $('line').textContent = (OWN[by] ? lines.find((l) => l.id === OWN[by])?.text.trim() : lit.find((l) => !/^(const along|let |\/\/)/.test(l)) ?? lit[0]) ?? '';
+  if (light) $('line').textContent = (by ? lines.find((l) => l.id === by)?.text.trim() : lit[0]) ?? '';
   for (const b of document.querySelectorAll<HTMLElement>('#languages button')) b.ariaPressed = String(b.dataset.as === language);
   $('about').textContent = language === 'blip' ? 'This is the code you’re hearing. BLIP-64 is the museum’s own small language.' : 'The same sound for your own web page or game. There’s nothing to install.';
 }
 
 // ---- the racks
 
-function module(rack: string, title: string, wide = false) {
+function module(rack: string, title: string) {
   const el = document.createElement('div');
-  el.className = `module${wide ? ' wide' : ''}`;
-  el.innerHTML = '<h3></h3><div class="face"></div>';
+  el.className = 'module';
+  el.innerHTML = '<header><h3></h3></header><div class="face"></div>';
   el.querySelector('h3')!.textContent = title;
   $(rack).append(el);
   return el.querySelector<HTMLElement>('.face')!;
 }
-function knob(face: HTMLElement, k: Knob, label: string, say: (v: number) => string, long: (v: number) => string = say, even = false) {
-  const title = face.parentElement!.querySelector('h3')!.textContent!, whole = title === label ? title : `${title} ${label.toLowerCase()}`;
-  const d = dial(k, { label, name: whole, say, even, rest: PLAIN[k], turned: (v, done) => change({ [k]: v }, done, `${whole}: ${long(v)}`) });
+/** `line` is the line of code that this knob is all about. */
+function knob(face: HTMLElement, k: MainKnob, label: string, line: string, say: (v: number) => string, long: (v: number) => string = say, even = false) {
+  const title = face.previousElementSibling!.querySelector('h3')!.textContent!, name = title === label ? title : `${title} ${label.toLowerCase()}`;
+  const d = dial(k, { label, name, say, even, rest: PLAIN[k], turned: (v, done) => change({ [k]: v }, done, `${name}: ${long(v)}`, line) });
   face.append(d.el);
   refresh.push(() => d.put(patch[k]));
 }
+/** A row of buttons, one for each kind of something. */
+function kinds<T extends string>(all: readonly (readonly [T, label: string, path: string])[], name: string, is: () => T, pick: (kind: T, label: string) => void) {
+  const row = document.createElement('div');
+  row.className = 'kinds';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', name);
+  for (const [kind, label, path] of all) {
+    const b = document.createElement('button');
+    b.ariaLabel = b.title = label;
+    b.innerHTML = `<svg viewBox="0 0 24 18" aria-hidden="true"><path d="${path}"/></svg>`;
+    b.onclick = () => pick(kind, label);
+    refresh.push(() => { b.ariaPressed = String(is() === kind); });
+    row.append(b);
+  }
+  return row;
+}
 /** A small picture of what a module does. */
 function sketch(face: HTMLElement, at: (x: number) => number) {
-  face.insertAdjacentHTML('beforeend', '<svg class="sketch" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke"/></svg>');
-  const path = face.lastElementChild!.querySelector('path')!;
-  refresh.push(() => path.setAttribute('d', `M${Array.from({ length: 101 }, (_, x) => `${x} ${(28 - 26 * Math.max(0, Math.min(1, at(x / 100)))).toFixed(1)}`).join('L')}`));
+  face.insertAdjacentHTML('beforeend', '<svg class="sketch" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path vector-effect="non-scaling-stroke"/></svg>');
+  const [fill, path] = face.lastElementChild!.querySelectorAll('path');
+  refresh.push(() => { const d = `M${Array.from({ length: 201 }, (_, x) => `${x} ${(57 - 53 * Math.max(0, Math.min(1, at(x / 200)))).toFixed(1)}`).join('L')}`; path.setAttribute('d', d); fill.setAttribute('d', `${d}L200 60L0 60Z`); });
 }
 const percent = (v: number) => `${Math.round(v * 100)}%`, big = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
-const waves = (v: number) => `${v.toLocaleString('en-US')} waves a second`, steps = (v: number) => (v ? `${v > 0 ? '+' : ''}${v}` : '0');
+const waves = (v: number) => `${v.toLocaleString('en-US')} waves a second`, steps = (v: number) => (v ? `${v > 0 ? '+' : '−'}${Math.abs(v)}` : '0');
+const quick = (v: number) => (v < 0.995 ? `${Math.round(v * 1000)}ms` : `${v.toFixed(1)}s`), secs = (v: number) => `${v} seconds`;
 
-for (const n of [1, 2] as const) {
-  const key = `wave${n}` as const, level = `level${n}` as const, face = module('generators', `Wave ${n}`);
-  const bars = document.createElement('canvas'), row = document.createElement('div');
+type Type = Oscillator['type'];
+const SHAPES = [['sine', 'Sine', 'M2 9C5 0 9 0 12 9S19 18 22 9'], ['triangle', 'Triangle', 'M2 9L7 3L17 15L22 9'], ['pulse', 'Pulse', 'M2 15V3H12V15H22V3'], ['noise', 'Noise', 'M2 9L4 4L6 14L8 7L10 11L12 2L14 16L16 6L18 12L20 5L22 10']] as const;
+const LABELS: Record<Type, string> = { sine: 'sine', triangle: 'triangle', pulse: 'pulse', noise: 'noise', wavetable: 'wavetable' };
+/** Coin flips to draw noise with, the same every time. */
+const FLIPS = Array.from({ length: 48 }, (_, i) => (Math.sin(i * i * 12.9898 + 4) > 0 ? 1 : -1));
+const shapeAt = (o: Oscillator, x: number) => ({ sine: Math.sin(2 * Math.PI * x), triangle: Math.abs(4 * (x % 1) - 2) - 1, pulse: x % 1 < o.width ? 1 : -1, noise: FLIPS[Math.min(47, Math.floor(x * 24))], wavetable: 0 })[o.type];
+
+([0, 1] as const).forEach((i) => {
+  const n = i + 1, title = `Osc ${n}`, face = module('generators', title), head = face.previousElementSibling!.querySelector('h3')!, tabs = document.createElement('div');
+  let basic: Type = i ? 'triangle' : 'pulse';
+  const osc = () => patch.osc[i];
+  const set = (changes: Partial<Oscillator>, done: boolean, what: string, line = `mix${n}`) => change({ osc: patch.osc.map((o, k) => (k === i ? { ...o, ...changes } : o)) as Patch['osc'] }, done, `${title} ${what}`, line);
+  // Choosing something for an oscillator that is off turns it on
+  const awake = () => (osc().level ? {} : { level: 0.8 });
+  const turn = (type: Type) => set({ type, ...awake() }, true, `plays ${type === 'noise' || type === 'wavetable' ? '' : 'a '}${type === 'wavetable' ? 'its wavetable' : LABELS[type]}`);
+  tabs.className = 'tabs';
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', `${title} source`);
+  for (const [label, table] of [['Basic', false], ['Wavetable', true]] as const) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => { if ((osc().type === 'wavetable') !== table) turn(table ? 'wavetable' : basic); };
+    refresh.push(() => { b.ariaPressed = String((osc().type === 'wavetable') === table); });
+    tabs.append(b);
+  }
+  head.after(tabs);
+
+  // The wave: a picture of a basic shape, or bars to draw on
+  const bars = document.createElement('canvas'), row = document.createElement('div'), shapes = kinds<Type>(SHAPES, `${title} shape`, () => osc().type, turn);
   bars.className = 'bars';
-  bars.tabIndex = 0;
-  bars.setAttribute('role', 'application');
   row.className = 'pick';
   row.innerHTML = '<button>‹</button><span></span><button>›</button>';
-  face.append(bars, row);
+  face.append(shapes, row, bars);
   let at = 0, last: [number, number] | undefined, focused = false;
-  const which = () => WAVES.findIndex(([, w]) => w.every((v, i) => v === patch[key][i]));
-  const set = (wave: number[], done: boolean, what: string) => change({ [key]: wave, ...(patch[level] ? {} : { [level]: 0.8 }) }, done, `Wave ${n}: ${what}`);
-  [...row.querySelectorAll('button')].forEach((b, i) => {
-    b.ariaLabel = `${i ? 'Next' : 'Last'} shape for wave ${n}`;
-    b.onclick = () => { const w = which(), next = w < 0 ? 0 : (w + (i ? 1 : WAVES.length - 1)) % WAVES.length; set(WAVES[next][1], true, WAVES[next][0]); };
+  const which = () => WAVES.findIndex(([, w]) => w.every((v, k) => v === osc().wave[k]));
+  const setWave = (wave: number[], done: boolean, what: string) => set({ wave, ...awake() }, done, `wave: ${what}`, `wave${n}`);
+  [...row.querySelectorAll('button')].forEach((b, k) => {
+    b.ariaLabel = `${title}, ${k ? 'next' : 'last'} wave`;
+    b.onclick = () => { const w = which(), next = w < 0 ? 0 : (w + (k ? 1 : WAVES.length - 1)) % WAVES.length; setWave(WAVES[next][1], true, WAVES[next][0]); };
   });
   const paint = () => {
-    const { g, w, h } = surface(bars), wide = w / SIZE, middle = h / 2;
-    bars.classList.toggle('off', !patch[level]);
-    patch[key].forEach((v, i) => { const y = h - 3 - (v / 255) * (h - 6); g.fillStyle = focused && i === at ? '#fff' : '#78dc00'; g.fillRect(i * wide + 0.5, Math.min(y, middle), wide - 1, Math.max(2, Math.abs(y - middle))); });
-    bars.setAttribute('aria-label', `Wave ${n}, as 32 bars. Bar ${at + 1} is ${patch[key][at]}. Left and right pick a bar, and up and down move it.`);
+    const { g, w, h } = surface(bars), o = osc(), table = o.type === 'wavetable', wide = w / SIZE, middle = h / 2;
+    bars.classList.toggle('off', !o.level);
+    bars.classList.toggle('draws', table);
+    bars.tabIndex = table ? 0 : -1;
+    bars.setAttribute('role', table ? 'application' : 'img');
+    bars.setAttribute('aria-label', table ? `${title} wave, as 32 bars. Bar ${at + 1} is ${o.wave[at]}. Left and right pick a bar, and up and down move it.` : `Two waves of ${title}: ${LABELS[o.type]}`);
     row.querySelector('span')!.textContent = WAVES[which()]?.[0] ?? 'your own';
+    if (table) { o.wave.forEach((v, k) => { const y = h - 3 - (v / 255) * (h - 6); g.fillStyle = focused && k === at ? '#fff' : '#78dc00'; g.fillRect(k * wide + 0.5, Math.min(y, middle), wide - 1, Math.max(2, Math.abs(y - middle))); }); return; }
+    g.strokeStyle = '#78dc00';
+    g.lineWidth = 2;
+    g.lineJoin = 'round';
+    g.beginPath();
+    for (let x = 0; x < w; x += 0.5) g.lineTo(x, middle - shapeAt(o, (2 * x) / w) * (middle - 8));
+    g.stroke();
   };
-  refresh.push(paint);
   new ResizeObserver(paint).observe(bars);
   const put = (e: PointerEvent) => {
-    const box = bars.getBoundingClientRect(), i = Math.max(0, Math.min(SIZE - 1, Math.floor(((e.clientX - box.left) / box.width) * SIZE))), v = Math.max(0, Math.min(255, Math.round(255 * (1 - (e.clientY - box.top - 3) / (box.height - 6)))));
-    const [i0, v0] = last ?? [i, v], wave = [...patch[key]];
+    const box = bars.getBoundingClientRect(), k = Math.max(0, Math.min(SIZE - 1, Math.floor(((e.clientX - box.left) / box.width) * SIZE))), v = Math.max(0, Math.min(255, Math.round(255 * (1 - (e.clientY - box.top - 3) / (box.height - 6)))));
+    const [k0, v0] = last ?? [k, v], wave = [...osc().wave];
     // Fill in the bars that a quick stroke jumps over
-    for (let k = Math.min(i, i0); k <= Math.max(i, i0); k++) wave[k] = Math.round(i === i0 ? v : v0 + ((v - v0) * (k - i0)) / (i - i0));
-    last = [i, v];
-    set(wave, false, 'your own');
+    for (let j = Math.min(k, k0); j <= Math.max(k, k0); j++) wave[j] = Math.round(k === k0 ? v : v0 + ((v - v0) * (j - k0)) / (k - k0));
+    last = [k, v];
+    setWave(wave, false, 'your own');
   };
-  bars.onpointerdown = (e) => { bars.setPointerCapture(e.pointerId); last = undefined; put(e); };
+  bars.onpointerdown = (e) => { if (osc().type !== 'wavetable') return; bars.setPointerCapture(e.pointerId); last = undefined; put(e); };
   bars.onpointermove = (e) => { if (last) put(e); };
-  bars.onpointerup = bars.onpointercancel = () => { if (last) { last = undefined; set(patch[key], true, WAVES[which()]?.[0] ?? 'your own'); } };
+  bars.onpointerup = bars.onpointercancel = () => { if (last) { last = undefined; setWave(osc().wave, true, WAVES[which()]?.[0] ?? 'your own'); } };
   bars.onfocus = () => { focused = bars.matches(':focus-visible'); paint(); };
   bars.onblur = () => { focused = false; paint(); };
   bars.onkeydown = (e) => {
     const along = { ArrowLeft: -1, ArrowRight: 1 }[e.key], up = { ArrowUp: 16, ArrowDown: -16 }[e.key];
-    if (!along && !up) return;
+    if ((!along && !up) || osc().type !== 'wavetable') return;
     e.preventDefault();
     focused = true;
     if (along) { at = (at + along + SIZE) % SIZE; paint(); return; }
-    const wave = [...patch[key]];
+    const wave = [...osc().wave];
     wave[at] = Math.max(0, Math.min(255, wave[at] + up!));
-    set(wave, true, `bar ${at + 1} is ${wave[at]}`);
+    setWave(wave, true, `bar ${at + 1} is ${wave[at]}`);
   };
-  knob(face, level, 'Level', percent);
-  if (n === 2) knob(face, 'tune', 'Tune', steps, (v) => `${steps(v)} half steps`);
-}
-knob(module('generators', 'Noise'), 'noise', 'Level', percent);
+
+  // Its knobs. Some only make sense for one kind of wave
+  const has: [HTMLElement, readonly Type[]][] = [];
+  const add = (k: OscKnob, label: string, line: string, say: (v: number) => string, long = say, types: readonly Type[] = TYPES, even = false) => {
+    const name = `${title} ${label === 'PWM' ? label : label.toLowerCase()}`, d = dial(k, { label, name, say, even, rest: k === 'level' ? 0.8 : OSC[k], turned: (v, done) => set({ [k]: v }, done, `${name.slice(title.length + 1)}: ${long(v)}`, line + n) });
+    face.append(d.el);
+    has.push([d.el, types]);
+    refresh.push(() => d.put(osc()[k]));
+  };
+  const half = (v: number) => `${steps(v)} half steps`;
+  add('level', 'Level', 'mix', percent);
+  add('tune', 'Tune', 'hz', steps, half);
+  add('fine', 'Fine', 'hz', steps, (v) => `${steps(v)} hundredths of a half step`, ['sine', 'triangle', 'pulse', 'wavetable']);
+  add('bend', 'Bend', 'hz', steps, (v) => (v ? `starts ${Math.abs(v)} half steps ${v > 0 ? 'higher' : 'lower'}` : 'none'));
+  add('glide', 'Glide', 'hz', quick, (v) => `bends for ${secs(v)}`, TYPES, true);
+  add('width', 'Width', 'mix', percent, (v) => `up for ${percent(v)} of each wave`, ['pulse']);
+  add('pwm', 'PWM', 'width', percent, (v) => `the width moves ${percent(v)}`, ['pulse']);
+  add('rate', 'Rate', 'width', (v) => `${v}`, (v) => `the width moves ${v} times a second`, ['pulse'], true);
+  refresh.push(() => {
+    const { type } = osc();
+    if (type !== 'wavetable') basic = type;
+    shapes.hidden = type === 'wavetable';
+    row.hidden = type !== 'wavetable';
+    for (const [el, types] of has) el.hidden = !types.includes(type);
+    paint();
+  });
+});
 
 {
-  const face = module('shapers', 'Pitch', true), high = (hz: number) => Math.log(hz / 20) / Math.log(200);
-  const way = (x: number) => ({ slide: x, back: 1 - Math.abs(1 - 2 * x), jump: Math.floor(x * 8) % 2, hop: x < 0.2 ? 0 : 1 })[patch.move];
-  sketch(face, (x) => high(patch.from) + (high(patch.to) - high(patch.from)) * way(x));
-  knob(face, 'from', 'Start', big, waves, true);
-  knob(face, 'to', 'End', big, waves, true);
-  knob(face, 'seconds', 'Length', (v) => `${v}s`, (v) => `${v} seconds`, true);
-  const row = document.createElement('div');
-  row.className = 'moves';
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', 'How the pitch moves');
-  for (const [move, label, path] of [['slide', 'Slide', 'M2 14L22 4'], ['back', 'There and back', 'M2 14L12 4L22 14'], ['jump', 'Jump between', 'M2 14H7V4H12V14H17V4H22'], ['hop', 'Hop up once', 'M2 14H8V4H22']] as const) {
-    const b = document.createElement('button');
-    b.ariaLabel = b.title = label;
-    b.innerHTML = `<svg viewBox="0 0 24 18" aria-hidden="true"><path d="${path}"/></svg>`;
-    b.onclick = () => change({ move }, true, label);
-    refresh.push(() => { b.ariaPressed = String(patch.move === move); });
-    row.append(b);
-  }
-  face.append(row);
-}
-knob(module('shapers', 'Break'), 'slivers', 'Slivers', String, (v) => `${v} shaved off by the end`);
-{
-  const face = module('shapers', 'Filter'), high = (hz: number) => Math.log(hz / 60) / Math.log(16000 / 60), open = (v: number) => (v >= 16000 ? 'open' : big(v));
-  sketch(face, (x) => high(patch.bright) + (high(patch.dim) - high(patch.bright)) * x);
-  knob(face, 'bright', 'Start', open, (v) => (v >= 16000 ? 'wide open' : `softens above ${waves(v)}`), true);
-  knob(face, 'dim', 'End', open, (v) => (v >= 16000 ? 'wide open' : `softens above ${waves(v)}`), true);
+  const face = module('shapers', 'Envelope');
+  sketch(face, (x) => loudness(patch, x * Math.max(0.05, patch.sustain ? patch.hold + patch.release : lasts(patch))));
+  knob(face, 'attack', 'Attack', 'loud', quick, (v) => `rises for ${secs(v)}`, true);
+  knob(face, 'decay', 'Decay', 'loud', quick, (v) => `falls for ${secs(v)}`, true);
+  knob(face, 'sustain', 'Sustain', 'loud', percent, (v) => (v ? `stays at ${percent(v)}` : 'falls to silence'));
+  knob(face, 'release', 'Release', 'release', quick, (v) => `fades for ${secs(v)} after you let go`, true);
+  knob(face, 'hold', 'Hold', 'release', quick, (v) => `the Play button holds the key for ${secs(v)}`, true);
 }
 {
-  const face = module('shapers', 'Loudness');
-  sketch(face, (x) => (patch.fadeIn ? Math.min(1, x / patch.fadeIn) : 1) * (patch.fadeOut ? Math.min(1, (1 - x) / patch.fadeOut) : 1));
-  knob(face, 'fadeIn', 'Fade in', percent, (v) => `${percent(v)} of the sound`);
-  knob(face, 'fadeOut', 'Fade out', percent, (v) => `${percent(v)} of the sound`);
+  const face = module('shapers', 'Filter'), PICTURES = { off: 'M4 9H20', low: 'M2 5H11C15 5 16 9 18 16', high: 'M22 5H13C9 5 8 9 6 16', band: 'M2 16C8 16 9 4 12 4S16 16 22 16', notch: 'M2 5H7C10 5 11 16 12 16S14 5 17 5H22' }, NAMES = { off: 'Off', low: 'Low-pass', high: 'High-pass', band: 'Band-pass', notch: 'Notch' };
+  face.previousElementSibling!.querySelector('h3')!.after(kinds(FILTERS.map((f) => [f, NAMES[f], PICTURES[f]] as const), 'Filter type', () => patch.filter, (filter, label) => change({ filter }, true, `Filter: ${label.toLowerCase()}`, 'filter')));
+  // From 40 to 16,000 waves a second, an octave taking the same room everywhere
+  // Up the picture, each doubling takes the same room too, so that a ringing peak fits
+  sketch(face, (x) => (20 * Math.log10(Math.max(1e-6, through(patch, 40 * 400 ** x))) + 32) / 56);
+  knob(face, 'cutoff', 'Cutoff', 'cutoff', big, waves, true);
+  knob(face, 'resonance', 'Resonance', 'ring', percent);
+  knob(face, 'env', 'Envelope', 'cutoff', steps, (v) => (v ? `opens it ${steps(v)} octaves` : 'leaves it alone'));
+  refresh.push(() => face.classList.toggle('off', patch.filter === 'off'));
 }
-knob(module('effects', 'Crush'), 'crush', 'Crush', (v) => (v ? String(v) : 'off'), (v) => (v ? `${sides(v) * 2 + 1} levels` : 'off'));
+knob(module('effects', 'Crush'), 'crush', 'Crush', 'crush', (v) => (v ? String(v) : 'off'), (v) => (v ? `${sides(v) * 2 + 1} levels` : 'off'));
 {
   const face = module('effects', 'Repeat');
-  knob(face, 'times', 'Times', String);
-  knob(face, 'step', 'Climb', steps, (v) => `${steps(v)} half steps each time`);
+  knob(face, 'times', 'Times', 'times', String);
+  knob(face, 'step', 'Climb', 'step', steps, (v) => `${steps(v)} half steps each time`);
 }
 {
   const face = module('effects', 'Echo');
-  knob(face, 'echo', 'Amount', percent);
-  knob(face, 'delay', 'Delay', (v) => `${v}s`, (v) => `${v} seconds`);
+  knob(face, 'echo', 'Amount', 'echo', percent);
+  knob(face, 'delay', 'Delay', 'back', quick, secs);
 }
 
 // ---- the keyboard: an octave down, and an octave up. The letters start on the sound just as it is
@@ -265,8 +356,8 @@ for (let n = -12; n <= 12; n++) {
   key.className = `${note.includes('sharp') ? 'black' : ''}${n < 0 ? ' low' : ''}`;
   key.setAttribute('aria-label', n ? `${note}, ${Math.abs(n)} half step${Math.abs(n) > 1 ? 's' : ''} ${n > 0 ? 'higher' : 'lower'}` : `${note}, just as it is`);
   if (LETTERS[n]) key.innerHTML = `<kbd>${LETTERS[n]}</kbd>`;
-  key.onpointerdown = (e) => { if (e.button) return; if (key.hasPointerCapture(e.pointerId)) key.releasePointerCapture(e.pointerId); void strike(n); };
-  key.onpointerenter = (e) => { if (e.buttons & 1 && e.pointerType === 'mouse') void strike(n); };
+  key.onpointerdown = (e) => { if (e.button) return; if (key.hasPointerCapture(e.pointerId)) key.releasePointerCapture(e.pointerId); void strike(n, true); };
+  key.onpointerenter = (e) => { if (e.buttons & 1 && e.pointerType === 'mouse' && finger) void strike(n, true); };
   // Enter and Space press a key too, and those clicks come with no pointer
   key.onclick = (e) => { if (!e.detail) void strike(n); };
   keys.set(n, key);
@@ -275,9 +366,12 @@ for (let n = -12; n <= 12; n++) {
 document.addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('select,textarea,input')) return;
   const n = e.key.length === 1 ? LETTERS.indexOf(e.key.toLowerCase()) : -1;
-  if (n >= 0) void strike(n);
+  if (n >= 0) void strike(n, true);
   else if (e.key === ' ' && !(e.target as Element).closest('button,a,pre')) { e.preventDefault(); $('play').click(); }
 });
+
+document.addEventListener('keyup', (e) => { if (finger && LETTERS[finger.n] === e.key.toLowerCase()) lift(); });
+for (const up of ['pointerup', 'pointercancel', 'blur']) addEventListener(up, () => { if (finger) lift(); });
 
 // ---- along the top
 

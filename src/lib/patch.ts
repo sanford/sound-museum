@@ -3,23 +3,29 @@ import { CHIP_WAVES } from '../engines/pacman.ts';
 /** A sound made on the synth: where its knobs are, and the code that they write. The code is what plays, so what you read is what you hear. */
 
 export const SIZE = 32, RATE = 48000;
-export const MOVES = ['slide', 'back', 'jump', 'hop'] as const;
+/** The C in the middle of a piano, in waves a second. An oscillator plays it when its Tune is at 0. */
+export const MIDDLE_C = 261.63;
+export const TYPES = ['sine', 'triangle', 'pulse', 'noise', 'wavetable'] as const;
+export const FILTERS = ['off', 'low', 'high', 'band', 'notch'] as const;
+export interface Oscillator {
+  type: (typeof TYPES)[number];
+  /** The wavetable: one wave, as 32 numbers from 0 to 255. */
+  wave: number[];
+  level: number;
+  /** Half steps away from middle C, and hundredths of a half step. */
+  tune: number; fine: number;
+  /** How many half steps away the note starts, and how many seconds it takes to arrive. */
+  bend: number; glide: number;
+  /** How much of a pulse is up, how far that moves, and how many times a second. */
+  width: number; pwm: number; rate: number;
+}
 export interface Patch {
-  // Generators
-  /** Two waves, each as 32 numbers from 0 to 255. */
-  wave1: number[]; wave2: number[];
-  level1: number; level2: number; noise: number;
-  /** How many half steps the second wave is above the first. */
-  tune: number;
-  // Shapers
-  from: number; to: number; move: (typeof MOVES)[number]; seconds: number;
-  /** How many sixteenths have been shaved off every number by the end. */
-  slivers: number;
-  /** Where the filter starts and ends, in waves a second. At the top it is out of the way. */
-  bright: number; dim: number;
-  /** How much of the sound is spent fading in, and fading out, from 0 to 1. */
-  fadeIn: number; fadeOut: number;
-  // Effects
+  osc: [Oscillator, Oscillator];
+  /** The envelope, in seconds, except for `sustain`, which is a level from 0 to 1. `hold` is how long the key is down. */
+  attack: number; decay: number; sustain: number; release: number; hold: number;
+  filter: (typeof FILTERS)[number];
+  /** In waves a second. `env` is how many octaves the envelope moves it. */
+  cutoff: number; resonance: number; env: number;
   /** How many times the levels have been halved. */
   crush: number;
   times: number; step: number;
@@ -42,29 +48,38 @@ export function stack(bricks: number) {
 }
 
 /** How far each knob turns, and how finely. */
-export const KNOBS = {
-  level1: [0, 1, 0.01], level2: [0, 1, 0.01], noise: [0, 1, 0.01], tune: [-24, 24, 0.1],
-  from: [20, 4000, 1], to: [20, 4000, 1], seconds: [0.03, 1.5, 0.01], slivers: [0, 64, 1], bright: [100, 16000, 1], dim: [100, 16000, 1], fadeIn: [0, 1, 0.01], fadeOut: [0, 1, 0.01],
+export const OSC_KNOBS = {
+  level: [0, 1, 0.01], tune: [-36, 36, 1], fine: [-50, 50, 1], bend: [-48, 48, 1], glide: [0.02, 2, 0.01], width: [0.05, 0.95, 0.01], pwm: [0, 1, 0.01], rate: [0.1, 20, 0.1],
+} as const;
+export const MAIN_KNOBS = {
+  attack: [0.005, 2, 0.001], decay: [0.01, 2, 0.001], sustain: [0, 1, 0.01], release: [0.01, 2, 0.001], hold: [0.03, 2, 0.01],
+  cutoff: [40, 16000, 1], resonance: [0, 1, 0.01], env: [-6, 6, 0.1],
   crush: [0, 7, 1], times: [1, 8, 1], step: [-12, 12, 1], echo: [0, 0.8, 0.01], delay: [0.03, 0.5, 0.01],
 } as const;
-export type Knob = keyof typeof KNOBS;
-const NAMES = Object.keys(KNOBS) as Knob[];
+export const KNOBS = { ...OSC_KNOBS, ...MAIN_KNOBS };
+export type OscKnob = keyof typeof OSC_KNOBS;
+export type MainKnob = keyof typeof MAIN_KNOBS;
+export type Knob = OscKnob | MainKnob;
+
+export const OSC: Oscillator = { type: 'pulse', wave: wave('ramp'), level: 0.8, tune: 0, fine: 0, bend: 0, glide: 0.3, width: 0.5, pwm: 0, rate: 2 };
 export const PLAIN: Patch = {
-  wave1: wave('square'), wave2: wave('square'), level1: 0.8, level2: 0, noise: 0, tune: 0, from: 440, to: 440, move: 'slide', seconds: 0.4, slivers: 0,
-  bright: 16000, dim: 16000, fadeIn: 0, fadeOut: 1, crush: 0, times: 1, step: 0, echo: 0, delay: 0.15,
+  osc: [OSC, { ...OSC, type: 'triangle', level: 0 }], attack: 0.005, decay: 0.3, sustain: 0.6, release: 0.2, hold: 0.4,
+  filter: 'off', cutoff: 1200, resonance: 0.2, env: 0, crush: 0, times: 1, step: 0, echo: 0, delay: 0.15,
 };
-const patch = (changes: Partial<Patch>): Patch => ({ ...PLAIN, ...changes });
+const patch = (changes: Partial<Patch>, one: Partial<Oscillator>, two: Partial<Oscillator> = {}): Patch => ({ ...PLAIN, ...changes, osc: [{ ...PLAIN.osc[0], ...one }, { ...PLAIN.osc[1], ...two }] });
+const table = (name: string) => ({ type: 'wavetable', wave: wave(name) }) as const;
 export const START: [name: string, patch: Patch][] = [
-  ['Laser', patch({ from: 1800, to: 110, seconds: 0.28 })],
-  ['Coin', patch({ from: 990, to: 1320, move: 'hop', seconds: 0.5, fadeOut: 0.75 })],
-  ['Jump', patch({ wave1: wave('thin'), from: 180, to: 720, seconds: 0.25, fadeOut: 0.3 })],
-  ['Boom', patch({ level1: 0, noise: 1, from: 220, to: 20, seconds: 1.4, bright: 9000, dim: 500 })],
-  ['Siren', patch({ wave1: wave('triangle'), from: 420, to: 900, move: 'back', seconds: 0.6, times: 3, fadeOut: 0 })],
-  ['Power up', patch({ wave1: wave('bricks'), from: 260, to: 520, seconds: 0.09, times: 8, step: 2, fadeOut: 0.2, echo: 0.35, delay: 0.12 })],
-  ['Broken wave', patch({ wave1: wave('smooth'), from: 95, to: 95, seconds: 1.5, slivers: 48, fadeOut: 0.1 })],
-  ['Hit', patch({ wave1: wave('buzz'), noise: 0.7, from: 700, to: 40, seconds: 0.45, bright: 12000, dim: 900 })],
-  ['Two waves', patch({ wave1: wave('ramp'), wave2: wave('ramp'), level2: 0.8, tune: 0.2, from: 110, to: 110, seconds: 1.4, bright: 5000, dim: 300, fadeIn: 0.02, fadeOut: 0.6 })],
-  ['Tiny robot', patch({ wave1: wave('jagged'), from: 300, to: 1100, move: 'jump', seconds: 0.35, times: 2, step: 5, crush: 6, fadeOut: 0.3, echo: 0.4, delay: 0.09 })],
+  ['Laser', patch({ decay: 0.3, sustain: 0, release: 0.3 }, { tune: -14, bend: 48, glide: 0.28 })],
+  ['Coin', patch({ sustain: 0.8, release: 0.05, hold: 0.07, times: 2, step: 5, echo: 0.45, delay: 0.12 }, { tune: 23 })],
+  ['Jump', patch({ sustain: 1, release: 0.05, hold: 0.22 }, { width: 0.25, tune: 6, bend: -26, glide: 0.25 })],
+  ['Boom', patch({ decay: 1.5, sustain: 0, release: 1.2, hold: 1.5, filter: 'low', cutoff: 200, env: 5 }, { type: 'noise', tune: -30, bend: 42, glide: 1.2 })],
+  ['Siren', patch({ sustain: 1, release: 0.05, hold: 0.5, times: 3 }, { type: 'triangle', tune: 20, bend: -14, glide: 0.45 })],
+  ['Power up', patch({ sustain: 0.7, release: 0.03, hold: 0.07, times: 8, step: 2, echo: 0.35, delay: 0.12 }, table('bricks'))],
+  ['Hit', patch({ decay: 0.45, sustain: 0, release: 0.3, filter: 'low', cutoff: 500, env: 5 }, { ...table('buzz'), tune: -14, bend: 40, glide: 0.25 }, { type: 'noise', level: 0.6, tune: -6 })],
+  ['Drip', patch({ decay: 0.13, sustain: 0, release: 0.1, hold: 0.13, echo: 0.5, delay: 0.16 }, { type: 'sine', tune: 24, bend: -22, glide: 0.1 })],
+  ['Fat bass', patch({ decay: 0.5, sustain: 0.4, release: 0.25, hold: 0.8, filter: 'low', cutoff: 180, resonance: 0.6, env: 4 }, { tune: -24, pwm: 0.7, rate: 1.2 }, { ...table('ramp'), level: 0.7, tune: -24, fine: 9 })],
+  ['Soft cloud', patch({ attack: 0.5, decay: 0.6, sustain: 0.7, release: 1, hold: 1.2, filter: 'low', cutoff: 700, resonance: 0.3, env: 2, echo: 0.4, delay: 0.3 }, { ...table('ramp'), fine: -8 }, { ...table('ramp'), level: 0.8, fine: 8 })],
+  ['Tiny robot', patch({ sustain: 0.8, release: 0.05, hold: 0.16, filter: 'band', cutoff: 500, resonance: 0.7, env: 2.5, crush: 4, times: 3, step: 4, echo: 0.3, delay: 0.09 }, { ...table('jagged'), tune: 3, bend: 12, glide: 0.12 })],
 ];
 
 // ---- limits
@@ -72,34 +87,50 @@ export const START: [name: string, patch: Patch][] = [
 /** Make sense of a sound from a link or from storage, which could hold anything. */
 export function tidy(from: unknown): Patch | undefined {
   if (!from || typeof from !== 'object') return undefined;
-  const p = from as Record<string, unknown>, list = (v: unknown) => (Array.isArray(v) && v.length === SIZE ? v.map((n) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.max(0, Math.min(255, n))) : 128)) : undefined);
-  const wave1 = list(p.wave1), wave2 = list(p.wave2);
-  if (!wave1 || !wave2) return undefined;
-  const out: Patch = { ...PLAIN, wave1, wave2, move: MOVES.find((m) => m === p.move) ?? 'slide' };
-  for (const k of NAMES) { const v = p[k]; if (typeof v === 'number' && Number.isFinite(v)) out[k] = snap(k, v); }
-  return out;
+  const p = from as Record<string, unknown>;
+  if (!Array.isArray(p.osc) || p.osc.length !== 2 || !p.osc.every((o) => o && typeof o === 'object' && Array.isArray(o.wave) && o.wave.length === SIZE)) return undefined;
+  const knobs = <T extends object>(out: T, given: Record<string, unknown>, all: object) => { for (const k of Object.keys(all) as Knob[]) { const v = given[k]; if (typeof v === 'number' && Number.isFinite(v)) Object.assign(out, { [k]: snap(k, v) }); } return out; };
+  const osc = (p.osc as Record<string, unknown>[]).map((o, i) => knobs({
+    ...PLAIN.osc[i], type: TYPES.find((t) => t === o.type) ?? 'pulse',
+    wave: (o.wave as unknown[]).map((n) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.max(0, Math.min(255, n))) : 128)),
+  }, o, OSC_KNOBS)) as Patch['osc'];
+  return knobs({ ...PLAIN, osc, filter: FILTERS.find((f) => f === p.filter) ?? 'off' }, p, MAIN_KNOBS);
 }
 /** The nearest place a knob can really be. */
 export function snap(k: Knob, v: number) {
   const [min, max, step] = KNOBS[k];
-  return Number(Math.max(min, Math.min(max, Math.round(v / step) * step)).toFixed(2));
+  return Number(Math.max(min, Math.min(max, Math.round(v / step) * step)).toFixed(3));
 }
 
 /** The same sound, some half steps higher or lower. */
-export const higher = (p: Patch, halfSteps: number): Patch => ({ ...p, from: Math.round(p.from * 2 ** (halfSteps / 12)), to: Math.round(p.to * 2 ** (halfSteps / 12)) });
+export const higher = (p: Patch, halfSteps: number): Patch => ({ ...p, osc: p.osc.map((o) => ({ ...o, tune: o.tune + halfSteps })) as Patch['osc'] });
 
 /** A sound nobody chose. */
 export function surprise(random = Math.random): Patch {
-  const pick = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)], maybe = (chance: number, yes: () => number, no: number) => (random() < chance ? yes() : no), hz = () => 60 * 30 ** random();
-  const times = pick([1, 1, 1, 2, 4, 7]), from = hz();
-  const made: Patch = {
-    wave1: pick(WAVES)[1], wave2: pick(WAVES)[1], level1: 0.8, level2: maybe(0.4, () => 0.3 + random() * 0.5, 0), noise: maybe(0.25, () => 0.2 + random() * 0.8, 0), tune: pick([0.1, 7, 12, -12, 5, 19]),
-    from, to: maybe(0.2, () => from, hz()), move: pick(['slide', 'slide', 'back', 'jump', 'hop']), seconds: times > 2 ? 0.07 + random() * 0.15 : 0.15 + random() * 0.8,
-    slivers: maybe(0.15, () => 10 + random() * 50, 0), bright: maybe(0.4, () => 1500 * 8 ** random(), 16000), dim: maybe(0.4, () => 250 * 10 ** random(), 16000), fadeIn: maybe(0.2, () => random() * 0.5, 0), fadeOut: 0.2 + random() * 0.8,
-    crush: maybe(0.2, () => 3 + random() * 4, 0), times, step: pick([-3, 0, 0, 2, 5]), echo: maybe(0.35, () => 0.2 + random() * 0.4, 0), delay: 0.06 + random() * 0.25,
-  };
-  return tidy(made)!;
+  const pick = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)], maybe = (chance: number, yes: () => number, no = 0) => (random() < chance ? yes() : no), between = (a: number, b: number) => a * (b / a) ** random();
+  const times = pick([1, 1, 1, 2, 4, 7]), quick = times > 2, tune = pick([-24, -12, -5, 0, 7, 12, 19]);
+  const osc = (level: number, tune: number): Oscillator => ({
+    type: pick(['sine', 'triangle', 'pulse', 'pulse', 'noise', 'wavetable', 'wavetable']), wave: pick(WAVES)[1], level, tune, fine: 0,
+    bend: maybe(0.6, () => (random() < 0.6 ? 1 : -1) * between(5, 45)), glide: quick ? 0.1 : between(0.06, 0.9), width: 0.1 + random() * 0.4, pwm: maybe(0.4, random), rate: between(0.5, 12),
+  });
+  const sustain = maybe(0.5, () => 0.3 + random() * 0.7);
+  const made = tidy({
+    osc: [osc(0.8, tune), { ...osc(maybe(0.5, () => 0.3 + random() * 0.5), Math.min(36, tune + pick([0, 0, 7, 12, -12]))), fine: pick([-9, 6, 12]) }],
+    attack: maybe(0.2, () => between(0.02, 0.3), 0.005), decay: quick ? 0.15 : between(0.15, 1.2), sustain, release: quick ? 0.04 : between(0.05, 0.8), hold: quick ? between(0.05, 0.14) : between(0.15, 0.9),
+    filter: pick(['off', 'low', 'low', 'high', 'band', 'notch']), cutoff: between(200, 4000), resonance: random() * 0.85, env: maybe(0.6, () => random() * 7 - 2),
+    crush: maybe(0.2, () => 3 + random() * 3), times, step: pick([-3, 0, 2, 5]), echo: maybe(0.35, () => 0.2 + random() * 0.4), delay: between(0.06, 0.35),
+  })!;
+  // A filter could take out nearly all of it
+  return through(made, MIDDLE_C * 2 ** (tune / 12)) < 0.35 ? { ...made, filter: 'off' } : made;
 }
+
+/** How loud the envelope is, some seconds in. */
+export function loudness(p: Patch, time: number) {
+  const loud = time < p.attack ? time / p.attack : Math.max(p.sustain, 1 - ((1 - p.sustain) * (time - p.attack)) / p.decay);
+  return time > p.hold ? loud * Math.max(0, 1 - (time - p.hold) / p.release) : loud;
+}
+/** How many seconds one note lasts, without its echoes. */
+export const lasts = (p: Patch) => Math.min(p.hold + p.release, p.sustain ? Infinity : p.attack + p.decay);
 
 // ---- the code
 
@@ -109,71 +140,88 @@ type Language = 'blip' | 'js';
 const short = (v: number, digits = 3) => String(Number(v.toFixed(digits)));
 /** How many levels crushing leaves on each side of the middle. */
 export const sides = (crush: number) => 2 ** (7 - crush);
-/** How much of the way the filter lets a level move at each step. */
-const speed = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / RATE);
 
 /** The sound as a program. As BLIP-64 it runs in the museum, and as JavaScript it runs on any web page, with nothing to install. */
 export function write(p: Patch, language: Language = 'blip'): Line[] {
-  const js = language === 'js', math = js ? 'Math.' : '', out: Line[] = [];
+  const js = language === 'js', math = js ? 'Math.' : '', out: Line[] = [], turn = `2 * ${math}PI`;
   let deep = 0;
   const say = (id: string, text = '') => out.push({ id, text: text && '  '.repeat(deep) + text });
   const loop = (id: string, times: number | string, by: string, remark: string) => { say(id, `${js ? `for (let ${by} = 0; ${by} < ${times}; ${by}++) {` : `repeat(${times}, ${by}) {`} // ${remark}`); deep++; };
   const close = (id: string) => { deep--; say(id, '}'); };
-  const send = (id: string) => say(id, js ? 'samples.push(Math.floor(level) / 128 - 1)' : `put(level, SECOND / ${RATE}) // move the speaker`);
+  const send = (id: string) => say(id, js ? `samples.push(${math}floor(128 + 127 * sound) / 128 - 1)` : `put(128 + 127 * sound, SECOND / ${RATE}) // move the speaker`);
 
-  const count = Math.round(p.seconds * RATE), bends = p.from !== p.to, climbs = p.times > 1 && p.step !== 0, filters = p.bright < 16000 || p.dim < 16000, echoes = p.echo > 0;
-  const loud = [...(p.fadeIn ? [`${math}min(1, along / ${p.fadeIn})`] : []), ...(p.fadeOut ? [`${math}min(1, (1 - along) / ${p.fadeOut})`] : [])];
-  // Together they fill the range from 0 to 255, and never go past it
-  const whole = Math.max(1, p.level1 + p.level2 + p.noise), part = (level: number) => short(Math.floor((level / whole) * 100) / 100, 2);
+  const long = lasts(p), climbs = p.times > 1 && p.step !== 0, echoes = p.echo > 0, on = ([1, 2] as const).filter((n) => p.osc[n - 1].level);
+  // Together they fill the range from -1 to 1, and never go past it
+  const whole = Math.max(1, p.osc[0].level + p.osc[1].level);
 
   if (js) say('list', 'const samples = []');
-  for (const n of [1, 2] as const) {
-    if (!p[`level${n}`]) continue;
-    const wave = p[`wave${n}`];
+  for (const n of on) {
+    const { type, wave } = p.osc[n - 1];
+    if (type !== 'wavetable') continue;
     say(`wave${n}`, `const wave${n} = [${wave.slice(0, 16).join(', ')},`);
     say(`more${n}`, `  ${wave.slice(16).join(', ')}] // 32 numbers from 0 to 255`);
   }
   if (echoes) say('heard', 'const heard = []');
-  say('gap1');
+  if (out.length) say('gap1');
   if (p.times > 1) loop('times', p.times, 'turn', `play it ${p.times} times`);
   if (climbs) say('step', `const climb = 2 ** (turn * ${p.step} / 12) // each one ${Math.abs(p.step)} half step${Math.abs(p.step) === 1 ? '' : 's'} ${p.step > 0 ? 'higher' : 'lower'}`);
-  say('place', 'let place = 0 // how far along the wave we are');
-  if (p.noise) say('coin', 'let coin = 0, last = -1');
-  if (filters) say('soft', 'let soft = 128');
-  loop('seconds', count, 'i', `${p.seconds} seconds, at 48,000 numbers a second`);
-  if (bends || loud.length || p.slivers || p.bright !== p.dim) say('along', `const along = i / ${count} // 0 at the start, 1 at the end`);
-  if (bends && p.move !== 'slide') say('move', `const way = ${{ back: `1 - ${math}abs(1 - 2 * along) // there and back`, jump: `${math}floor(along * 8) % 2 // jump between the two`, hop: 'along < 0.2 ? 0 : 1 // hop up once', slide: '' }[p.move]}`);
-  say('hz', `const hz = ${p.from}${bends ? ` * (${p.to} / ${p.from}) ** ${p.move === 'slide' ? 'along' : 'way'}` : ''}${climbs ? ' * climb' : ''} // waves a second`);
-  say('go', `place += 32 * hz / ${RATE}`);
+  for (const n of on) {
+    say(`place${n}`, `let place${n} = 0 // how many waves so far`);
+    if (p.osc[n - 1].type === 'noise') say(`coin${n}`, `let coin${n} = 0, last${n} = -1`);
+  }
+  if (p.filter !== 'off') say('memory', 'let a = 0, b = 0 // what the filter remembers');
+  loop('long', Math.round(long * RATE), 'i', `${short(long)} seconds, at 48,000 numbers a second`);
+  say('time', `const time = i / ${RATE} // seconds so far`);
+  say('sound', 'let sound = 0 // silence. It goes from -1 to 1');
+
+  for (const n of on) {
+    const { type, level, tune, fine, bend, glide, width, pwm, rate } = p.osc[n - 1], part = short(Math.floor((level / whole) * 1000) / 1000);
+    say(`gap-osc${n}`);
+    say(`hz${n}`, `const hz${n} = ${short(MIDDLE_C * 2 ** ((tune + fine / 100) / 12), 2)}${bend ? ` * 2 ** (${bend} * ${math}max(0, 1 - time / ${glide}) / 12)` : ''}${climbs ? ' * climb' : ''} // waves a second`);
+    say(`go${n}`, `place${n} += hz${n} / ${RATE}`);
+    if (type === 'sine') say(`mix${n}`, `sound += ${math}sin(${turn} * place${n}) * ${part}`);
+    if (type === 'triangle') say(`mix${n}`, `sound += (${math}abs(4 * (place${n} % 1) - 2) - 1) * ${part} // down, and up again`);
+    if (type === 'pulse') {
+      if (pwm) say(`width${n}`, `const width${n} = ${math}max(0.05, ${math}min(0.95, ${width} + ${short(pwm * 0.45)} * ${math}sin(${turn} * ${rate} * time)))`);
+      say(`mix${n}`, `sound += (place${n} % 1 < ${pwm ? `width${n}` : width} ? 1 : -1) * ${part} // up, then down`);
+    }
+    if (type === 'noise') {
+      say(`flip${n}`, `if (${math}floor(32 * place${n}) !== last${n}) coin${n} = ${js ? '(Math.random() < 0.5 ? 0 : 1)' : 'bit()'} * 2 - 1 // flip a coin`);
+      say(`last${n}`, `last${n} = ${math}floor(32 * place${n})`);
+      say(`mix${n}`, `sound += coin${n} * ${part}`);
+    }
+    if (type === 'wavetable') say(`mix${n}`, `sound += (wave${n}[${math}floor(32 * place${n}) % 32] / 127.5 - 1) * ${part} // read the wave`);
+  }
+
   say('gap2');
-  say('mix', 'let level = 128 // the middle: silence');
-  if (p.level1) say('level1', `level += (wave1[${math}floor(place) % 32] - 128) * ${part(p.level1)}`);
-  if (p.level2) say('level2', `level += (wave2[${math}floor(place${p.tune ? ` * ${short(2 ** (p.tune / 12), 4)}` : ''}) % 32] - 128) * ${part(p.level2)}`);
-  if (p.noise) {
-    say('flip', `if (${math}floor(place) !== last) coin = ${js ? '(Math.random() < 0.5 ? 0 : 1)' : 'bit()'} * 255 // flip a coin`);
-    say('last', `last = ${math}floor(place)`);
-    say('noise', `level += (coin - 128) * ${part(p.noise)}`);
+  say('loud', `let loud = time < ${p.attack} ? time / ${p.attack} : ${math}max(${p.sustain}, 1 - ${p.sustain ? `${short(1 - p.sustain, 2)} * ` : ''}(time - ${p.attack}) / ${p.decay}) // attack, decay, sustain`);
+  if (long > p.hold) say('release', `if (time > ${p.hold}) loud *= ${math}max(0, 1 - (time - ${p.hold}) / ${p.release}) // let go`);
+  if (p.filter !== 'off') {
+    say('gap3');
+    say('cutoff', `const cutoff = ${p.env ? `${math}max(20, ${math}min(20000, ${p.cutoff} * 2 ** (${p.env} * loud)))` : p.cutoff} // waves a second`);
+    say('g', `const g = ${math}sin(${math}PI * cutoff / ${RATE}) / ${math}cos(${math}PI * cutoff / ${RATE})`);
+    say('ring', `const ring = ${short(damping(p.resonance))} // the smaller, the more it rings`);
+    say('mid', 'const mid = (a + g * (sound - b)) / (1 + g * (g + ring))');
+    say('low', 'const low = b + g * mid');
+    say('a', 'a = 2 * mid - a');
+    say('b', 'b = 2 * low - b');
+    say('filter', { low: 'sound = low // keep what is below the cutoff', high: 'sound -= ring * mid + low // keep what is above the cutoff', band: 'sound = ring * mid // keep what is near the cutoff', notch: 'sound -= ring * mid // take out what is near the cutoff' }[p.filter]);
+    say('gap4');
   }
-  if (p.slivers) { const shaved = `${math}floor(level) - ${math}floor(${p.slivers} * along) * ${math}floor(level / 16)`; say('slivers', `level = ${js ? `(${shaved}) & 255` : `wrap(${shaved})`} // shave slivers off, and roll over below 0`); }
-  if (filters) {
-    const [a, b] = [short(speed(p.bright)), short(speed(p.dim))];
-    say('filter', `soft += (level - soft) * ${a === b ? a : `${a} * (${b} / ${a}) ** along`} // follow slowly, to round off corners`);
-    say('softer', 'level = soft');
-  }
-  if (loud.length) say('loud', `level = 128 + (level - 128) * ${loud.join(' * ')} // fade`);
-  if (p.crush) { const gap = short(127 / sides(p.crush), 2); say('crush', `level = 128 + ${math}round((level - 128) / ${gap}) * ${gap} // only ${sides(p.crush) * 2 + 1} levels`); }
-  if (echoes) say('hear', 'heard.push(level)'); else send('put');
+  say('amp', `sound = ${p.filter === 'off' ? 'sound' : `${math}max(-1, ${math}min(1, sound))`} * loud`);
+  if (p.crush) say('crush', `sound = ${math}round(sound * ${sides(p.crush)}) / ${sides(p.crush)} // only ${sides(p.crush) * 2 + 1} levels`);
+  if (echoes) say('hear', 'heard.push(sound)'); else send('put');
   close('end1');
   if (p.times > 1) close('end2');
 
   if (echoes) {
     const late = Math.round(p.delay * RATE), tail = Math.min(Math.round(2.5 * RATE), late * Math.ceil(Math.log(0.03) / Math.log(p.echo)));
-    say('gap3');
+    say('gap5');
     say('room', 'const room = []');
     loop('tail', `heard.length + ${tail}`, 'n', 'and a while longer, for the echoes');
-    say('back', `const before = n < ${late} ? 128 : room[n - ${late}] // what we heard ${p.delay} seconds ago`);
-    say('echo', `const level = 128 + ((n < heard.length ? heard[n] : 128) - 128) * ${short(1 - p.echo, 2)} + (before - 128) * ${p.echo}`);
-    say('keep', 'room.push(level)');
+    say('back', `const before = n < ${late} ? 0 : room[n - ${late}] // what we heard ${p.delay} seconds ago`);
+    say('echo', `const sound = (n < heard.length ? heard[n] : 0) * ${short(1 - p.echo, 2)} + before * ${p.echo}`);
+    say('keep', 'room.push(sound)');
     send('put');
     close('end3');
   }
@@ -185,15 +233,24 @@ function play() {
   speaker ??= new AudioContext()
   const buffer = speaker.createBuffer(1, samples.length, ${RATE})
   buffer.copyToChannel(new Float32Array(samples), 0)
-  const sound = speaker.createBufferSource(), volume = speaker.createGain()
+  const source = speaker.createBufferSource(), volume = speaker.createGain()
   volume.gain.value = 0.4
-  sound.buffer = buffer
-  sound.connect(volume).connect(speaker.destination)
-  sound.start()
+  source.buffer = buffer
+  source.connect(volume).connect(speaker.destination)
+  source.start()
 }`;
   return [...out, ...foot.split('\n').map((text, i): Line => ({ id: `foot${i}`, text }))];
 }
 export const text = (lines: Line[]) => lines.map((l) => l.text).join('\n');
+
+/** The more resonance, the less the filter holds back its own ringing. */
+const damping = (resonance: number) => 1.6 * 0.05 ** resonance;
+/** How much of a pitch gets through the filter, when the envelope is at 0. */
+export function through(p: Patch, hz: number) {
+  if (p.filter === 'off') return 1;
+  const w = hz / p.cutoff, d = damping(p.resonance) * w, r = 1 - w * w, top = { low: 1, high: w * w, band: d, notch: Math.abs(r) }[p.filter];
+  return top / Math.hypot(r, d);
+}
 
 // ---- links
 
