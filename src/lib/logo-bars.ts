@@ -6,6 +6,14 @@ export const TOUR: [game: string, sound: string][] = [
   ['qbert', 'Q*bert swears'], ['robotron', 'Human reprogrammed'], ['pacman', 'Caught by a ghost'], ['defender', 'Lander pick-up'], ['joust', 'Wing up'],
 ];
 
+/** The logo’s orange in front, sinking into purple with distance. */
+const HAZE = [[255, 122, 31], [186, 52, 116], [122, 38, 142], [84, 32, 136], [62, 26, 118]];
+/** The color of a row that is `d` rows back from the front. */
+export function haze(d: number, alpha = 1) {
+  const k = Math.min(HAZE.length - 1.001, Math.max(0, d)), near = HAZE[Math.floor(k)], far = HAZE[Math.floor(k) + 1];
+  return `rgb(${near.map((v, i) => Math.round(v + (far[i] - v) * (k % 1))).join(' ')} / ${alpha})`;
+}
+
 /** Bars to a wave, as in the museum’s logo. */
 export const BARS = 10;
 /** Pick waves from all through a sound, and draw each the way the logo is drawn: as ten bars, from -1 to 1. */

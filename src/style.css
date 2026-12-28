@@ -61,3 +61,6 @@ button:not(:disabled),a[href],summary,select,label:has(input),input[type=range],
 .player.small .player-tools { flex:1; justify-content:flex-end; } .player.small .player-tools input[type=range] { flex:1; width:0; min-width:44px; max-width:110px; } .player.small .player-tools label { flex:0 1 164px; justify-content:flex-end; }
 @container (max-width:380px) { .player .player-tools { flex-basis:100%; } .player.small .player-tools input[type=range] { max-width:none; } .player:not(.small) .player-tools label { flex:1; } .player:not(.small) .player-tools input[type=range] { flex:1; width:0; min-width:0; } }
 @media (max-width:760px) { .player.small { --wave:100px; } }
+/* Rows of waves, above a slim picture of the whole sound. The position bar tucks up close, which leaves its room to the waves */
+#player.in-rows canvas { height:128px; } .player.in-rows input[type=range].seek { margin-top:-6px; }
+@container (max-width:260px) { .player.in-rows .player-note { visibility:hidden; height:0; } }

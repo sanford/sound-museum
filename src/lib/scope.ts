@@ -55,9 +55,10 @@ export function measurePeaks(audio: Float32Array, width: number, from = 0, to = 
 const BEFORE = '#ff5cd6';
 
 /** Draw the wave, with the part already played (up to `done`, from 0 to 1) in blue. Another wave can go behind it, or in a strip of its own above it. */
-export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false, other?: Peaks, above = false) {
+export function drawPeaks(c: HTMLCanvasElement, peaks: Peaks, done = -1, dim = false, other?: Peaks, above = false, low = 0) {
   const { g, w, h } = surface(c);
-  const strip = other && above ? h * 0.32 : 0;
+  // `low` keeps the wave to a strip of that height along the bottom
+  const strip = low ? h - low : other && above ? h * 0.32 : 0;
   const bar = ([lo, hi]: Peaks[number], x: number, top: number, tall: number) => g.fillRect(x, top + (tall / 2) * (1 - hi), 1, Math.max(1, ((hi - lo) * tall) / 2));
   g.fillStyle = BEFORE;
   other?.forEach((p, x) => bar(p, x, 0, strip ? strip - 8 : h));

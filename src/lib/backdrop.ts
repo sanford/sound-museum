@@ -1,7 +1,7 @@
 import { look } from '../exhibits/index.ts';
 import type { Sound } from '../exhibits/types.ts';
 import { clip, hear } from './clip.ts';
-import { BARS, logoBars, TOUR } from './logo-bars.ts';
+import { BARS, haze, logoBars, TOUR } from './logo-bars.ts';
 import { hush, RATE } from './player.ts';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,8 +9,6 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const PACE = 45, DRIFT = 5;
 /** How many sounds stand behind the front one, how long each stays in front, and how long the next takes to step forward, in seconds. */
 const DEEP = 4, STAY = 11, STEP = 1.8;
-/** The logo’s orange in front, sinking into the purple of the sky with distance. */
-const HAZE = [[255, 122, 31], [186, 52, 116], [122, 38, 142], [84, 32, 136], [62, 26, 118]];
 /** Enough bars to cross the widest screen in the farthest row. */
 const LONG = 1400;
 
@@ -87,8 +85,7 @@ export function createBackdrop(canvas: HTMLCanvasElement, hello: HTMLElement) {
       if (playing) left = Math.max(0, left - dt * PACE);
       row.travel += dt * (playing ? PACE : DRIFT);
       while (row.travel >= 1) { row.travel -= 1; pull(row); }
-      const k = Math.min(HAZE.length - 1.001, Math.max(0, d)), near = HAZE[Math.floor(k)], far = HAZE[Math.floor(k) + 1];
-      g.fillStyle = `rgb(${near.map((v, j) => Math.round(v + (far[j] - v) * (k % 1))).join(' ')} / ${Math.max(0, d < 0 ? 1 + d : Math.min(1, DEEP - d))})`;
+      g.fillStyle = haze(d, Math.max(0, d < 0 ? 1 + d : Math.min(1, DEEP - d)));
       for (let b = 0; b * wide < w + wide * 2; b++) {
         const v = row.line[b] ?? 0, high = Math.max(2 * size, Math.round(Math.abs(v) * 11) * tall * size);
         g.fillRect(w - (b + row.travel) * wide, v >= 0 ? y - high : y, wide * 0.8, high);

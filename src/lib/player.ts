@@ -1,6 +1,7 @@
 import { rough, seconds } from '../analysis/kit.ts';
 import { loopPoints, nextRise } from './audio.ts';
 import { pitchedShare, tooQuick, trackPitch, type Heard as Pitch } from './pitch.ts';
+import { drawRows, planRows, type Plan } from './rows.ts';
 import { drawPeaks, drawPitchLine, drawPitchSteps, measurePeaks, type Peaks } from './scope.ts';
 
 export const RATE = 48000;
@@ -50,6 +51,8 @@ export interface PlayerOptions {
   label?: string;
   /** Leave out speed and pitch, where there is little room. */
   small?: boolean;
+  /** Show the waves in rows, one behind another. */
+  rows?: boolean;
   /** Settles once the sound is ready to play. False if it never will be. */
   ready?: () => Promise<boolean>;
   /** Called whenever the player starts, stops or moves on. */
@@ -85,12 +88,13 @@ const across = (s: number) => (s < 0.0995 ? `${s * 1000 < 9.95 ? Number((s * 100
  * Turn an element into a player for exploring a sound: its wave, a position bar, and controls to zoom, loop, slow it
  * down and draw its pitch.
  */
-export function createPlayer(host: HTMLElement, { label = 'Waveform', small = false, ready = () => Promise.resolve(true), moved = () => {} }: PlayerOptions = {}) {
+export function createPlayer(host: HTMLElement, { label = 'Waveform', small = false, rows = false, ready = () => Promise.resolve(true), moved = () => {} }: PlayerOptions = {}) {
   host.classList.add('player');
   host.classList.toggle('small', small);
   host.innerHTML = `<div class="player-top">
       <p class="player-note" role="status"></p>
       <label class="chip loop"><input type="checkbox">Loop</label>
+      ${rows ? '<label class="chip rows"><input type="checkbox" checked>Waves</label>' : ''}
       ${small ? '' : '<label class="chip pitch"><input type="checkbox">Pitch</label>'}
     </div>
     <canvas tabindex="0" role="button" title="Click to play or pause"></canvas>
@@ -109,6 +113,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   const icon = find<SVGPathElement>('.player-play path'), clock = find<HTMLElement>('.player-time b'), total = find<HTMLElement>('.player-time span'), noted = find<HTMLElement>('.player-note');
   const loopLabel = find<HTMLElement>('.loop'), loopBox = find<HTMLInputElement>('.loop input');
   const pitchBox = host.querySelector<HTMLInputElement>('.pitch input'), speedButton = find<HTMLButtonElement>('.speed');
+  const rowsBox = host.querySelector<HTMLInputElement>('.rows input'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const zoomBar = find<HTMLInputElement>('.zoom');
   wave.setAttribute('aria-label', `${label}. Enter plays or pauses. Plus and minus zoom, and the arrow keys move along.`);
 
@@ -295,7 +300,8 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     }
     const inView = (p: Pitch) => !look || (p.at >= look.from && p.at <= look.to);
     const pitch = !pitchBox?.checked || track.audio !== audio ? '' : !track.steady ? 'No steady pitch to draw' : tooQuick(track.shown.filter(inView)) ? 'Too quick to follow. Zoom in to see the pitch' : 'Each dot is the pitch at that moment';
-    noted.textContent = lent ? 'Listening' : round || pitch || (untouched() || opening?.pitches ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message);
+    const rowsNote = !inRows() ? '' : playing || cursor > 0 ? 'Newest in front' : 'Start at the back';
+    noted.textContent = lent ? 'Listening' : round || pitch || (untouched() || opening?.pitches ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message) || rowsNote;
     // With nothing to say and no buttons, the row above the wave can give the wave its room
     noted.parentElement!.classList.toggle('empty', small && !look && !noted.textContent);
   }
@@ -327,12 +333,19 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
 
   // ---- drawing
 
-  let named: boolean | undefined;
+  /** The rows, unless the visitor is looking closer or at the pitch. */
+  const inRows = () => !!rowsBox?.checked && !look && !pitchBox?.checked && audio.length > 1;
+  let plan: Plan | undefined, planned: Float32Array | undefined;
+  let named: boolean | undefined, rested = true;
   function draw() {
     if (lent) return;
+    host.classList.toggle('in-rows', inRows());
     const from = look?.from ?? 0, at = position();
     if (wave.clientWidth && untouched() && opening!.paint) opening!.paint(wave, at > 0 && audio.length ? at / audio.length : -1);
-    else if (wave.clientWidth) {
+    else if (wave.clientWidth && inRows()) {
+      if (planned !== audio) { plan = planRows(audio, RATE); planned = audio; }
+      drawRows(wave, audio, plan!, peaks, at, !playing && at <= 0, !calm.matches);
+    } else if (wave.clientWidth) {
       const line = !!pitchBox?.checked && track.audio === audio && track.steady, steps = !line && opening?.pitches;
       drawPeaks(wave, peaks, at > from ? (at - from) / span() : -1, line || !!steps, behind, opening?.above);
       if (steps) drawPitchSteps(wave, steps, from / audio.length, (from + span()) / audio.length);
@@ -345,6 +358,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     clock.textContent = (at / RATE).toFixed(2);
     total.textContent = `${(audio.length / RATE).toFixed(2)} s`;
     seekBar.setAttribute('aria-valuetext', `${(at / RATE).toFixed(2)} of ${(audio.length / RATE).toFixed(2)} seconds`);
+    if (rested !== (!playing && at <= 0)) { rested = !rested; note(); }
     if (named !== !!playing) {
       named = !!playing;
       icon.setAttribute('d', named ? ICONS.pause : ICONS.play);
@@ -390,6 +404,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   };
   loopBox.onchange = () => { if (playing) play(); note(); draw(); };
   if (pitchBox) pitchBox.onchange = lookChanged;
+  if (rowsBox) rowsBox.onchange = () => { if (rowsBox.checked) { if (pitchBox) pitchBox.checked = false; frameOn(0, audio.length); } else lookChanged(); };
 
   const slide = (samples: number) => { if (look) frameOn(look.from + samples, span()); };
   wave.onkeydown = (e) => {

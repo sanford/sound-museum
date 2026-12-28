@@ -18,7 +18,7 @@ const { game } = exhibits.find((e) => e.game.id === document.body.dataset.game)!
 const sounds = game.groups.flatMap(([, names]) => names.map((name) => game.sounds.find((s) => s.name === name)!));
 let sound: Sound | undefined;
 const workshop = createWorkshop(game);
-const player = createPlayer($('player'));
+const player = createPlayer($('player'), { rows: true });
 
 // ---- how the sound is made
 
