@@ -69,16 +69,29 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
 
 {
   const c = canvas('shape'), box = controls('shape'), HZ = 220;
+  // Each wave has a row of its own, and their total is below. All of them are drawn to the same scale.
+  const MOST = 20, TALL = 34, size = (k: number) => (TALL * 4) / Math.PI / (2 * k + 1);
   const pic = picture(c, () => {
-    const { g, w, h } = surface(c), mid = h / 2, tall = h * 0.34, n = count.value, at = (x: number) => (x / w) * 2.5;
-    line(g, 0, mid, w, mid);
-    if (n > 1) for (let k = 0; k < n; k++) curve(g, 0, w, (x) => mid - ((tall * 4) / Math.PI / (2 * k + 1)) * Math.sin(TURN * at(x) * (2 * k + 1)), '#ff5cd666', 1.2);
-    curve(g, 0, w, (x) => mid - tall * stacked(at(x), n), GREEN, 3);
+    const { g, w, h } = surface(c), n = count.value, left = 38, right = w - 74, at = (x: number) => ((x - left) / (right - left)) * 2.5;
+    let top = 6;
+    for (let k = 0; k < MOST; k++) {
+      const row = Math.max(12.5, 2 * size(k) + 6), mid = top + row / 2, on = k < n;
+      if (on) curve(g, left, right, (x) => mid - size(k) * Math.sin(TURN * at(x) * (2 * k + 1)), PINK, 1.5);
+      else line(g, left, mid, right, mid, '#ffffff1c');
+      words(g, String(k + 1), left - 12, mid + 4, 'right', on ? '#ffffff' : '#ffffff40', 11);
+      if (on) words(g, `${whole(HZ * (2 * k + 1))} Hz`, w - 10, mid + 4, 'right', GRAY, 11);
+      top += row;
+    }
+    const mid = (top + h) / 2 + 2;
+    line(g, 10, top + 5, w - 10, top + 5, '#ffffff50');
+    curve(g, left, right, (x) => mid - TALL * stacked(at(x), n), GREEN, 3);
+    words(g, '=', left - 12, mid + 7, 'right', GREEN, 22);
+    words(g, `${HZ} Hz`, w - 10, mid + 4, 'right', GRAY, 11);
   });
   const play = listen(box, () => second((s) => 0.5 * stacked(s * HZ, count.value)));
-  const count = slider(box, 'How many smooth waves to add together', [1, 20, 1], 1, String, () => change());
+  const count = slider(box, 'How many smooth waves to add together', [1, MOST, 1], 1, String, () => change());
   const change = () => {
-    note('shape', count.value === 1 ? 'One smooth wave, which hums. Add some more.' : `Pink: the ${count.value} smooth waves. Green: all of them added together.${count.value > 9 ? ' That’s almost a square wave, the shape that beep makes in BLIP-64.' : ' The pitch stays the same, but it’s starting to buzz.'}`);
+    note('shape', count.value === 1 ? 'One smooth wave, which hums. Add some more, and watch the green one change.' : `Pink: ${count.value} smooth waves, one in each row. Green: all of them added together.${count.value > 9 ? ' That’s almost a square wave, the shape that beep makes in BLIP-64.' : ' The pitch stays the same, but it’s starting to buzz.'}`);
     pic.draw(); play.again();
   };
   change();
