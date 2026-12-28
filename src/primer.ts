@@ -5,7 +5,7 @@ import { RATE } from './lib/player.ts';
 import { loadRecording } from './lib/recording.ts';
 import { surface } from './lib/scope.ts';
 import { atRate, folded, pitches, power, round, smooth, stacked } from './lib/signal.ts';
-import { prepare } from './lib/voice.ts';
+import { evenOut, prepare } from './lib/voice.ts';
 
 type Audio = Float32Array<ArrayBuffer>;
 const TURN = 2 * Math.PI, whole = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -189,8 +189,8 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
 // ---- 6: sample rate
 
 let voice: Promise<Audio> | undefined;
-/** One of our own recordings, fetched the first time it is needed. */
-const speech = () => (voice ??= loadRecording('i-hunger').then((a) => prepare(a, RATE)).catch((e: unknown) => { voice = undefined; throw e; }));
+/** One of our own recordings, evened out as it is for the speech chip, and fetched the first time it is needed. */
+const speech = () => (voice ??= loadRecording('i-hunger').then((a) => evenOut(prepare(a, RATE), RATE)).catch((e: unknown) => { voice = undefined; throw e; }));
 {
   const c = canvas('rate'), box = controls('rate'), TOP = 12000, heard = new Map<number, Audio>();
   let map: Float32Array[] = [];
