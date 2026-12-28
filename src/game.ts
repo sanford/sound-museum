@@ -5,6 +5,7 @@ import { exhibits } from './exhibits/index.ts';
 import type { Sound } from './exhibits/types.ts';
 import { peakOf, streamToAudio } from './lib/audio.ts';
 import { clip, sketch } from './lib/clip.ts';
+import { withGames } from './lib/game-links.ts';
 import { newIssue } from './lib/github.ts';
 import { createPlayer, hush, RATE, type Opening, type Player } from './lib/player.ts';
 import { closeStart, drawClose, fitPitches } from './lib/scope.ts';
@@ -130,8 +131,8 @@ function describe(next: Sound) {
   $('name').textContent = starred(next);
   // The first sentence says what it is. The rest is for the workshop.
   const plain = /^.*?[.!?](?=\s|$)/.exec(next.note)?.[0] ?? next.note;
-  $('plain').textContent = plain;
-  $('details').textContent = next.note.slice(plain.length).trim();
+  $('plain').replaceChildren(...withGames(plain, game.id));
+  $('details').replaceChildren(...withGames(next.note.slice(plain.length).trim(), game.id));
   $('links').hidden = !next.links;
   $('links').replaceChildren(...(next.links ?? []).map((x) => (typeof x === 'string' ? x : link(x[0], x[1].startsWith('http') ? x[1] : BASE + x[1]))));
   picture('picture', next.picture, `${game.title} screenshot: ${next.name}`);
@@ -235,12 +236,12 @@ const fact = (name: string, value: string, href?: string) => {
   return [dt, dd];
 };
 $('makers-text').append(
-  ...game.makers.text.map((text) => words(text)),
+  ...game.makers.text.map((text) => words(...withGames(text, game.id))),
   words('Sources: ', ...game.makers.sources.flatMap(([name, href], i) => [i ? ', ' : '', link(name, href)]), '.'),
   words('Know more, or see a mistake? ', link('Tell us on GitHub', newIssue('correction.yml', `${game.title}: credits`)), '.'),
 );
 $('makers').append(...game.makers.people.flatMap(([name, work, href]) => fact(name, work, href)));
-$('notes-text').append(...game.notes.text.map((text) => words(text)));
+$('notes-text').append(...game.notes.text.map((text) => words(...withGames(text, game.id))));
 if (game.notes.more) $('notes-text').append(words(game.notes.more[0], ' ', link(game.notes.more[1], BASE + game.notes.more[2]), '.'));
 $('specs').append(...game.notes.specs.flatMap(([name, value]) => fact(name, value)));
 

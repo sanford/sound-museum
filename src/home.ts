@@ -1,3 +1,4 @@
+import { withGames } from './lib/game-links.ts';
 import { encode, SpeechChip } from './engines/cvsd.ts';
 import { curve, dot, GREEN, line } from './lib/lesson.ts';
 import { exhibits, look, TRICKS } from './exhibits/index.ts';
@@ -60,7 +61,7 @@ for (const { title, term, text, from, swap } of TRICKS) {
   card.dataset.game = first.game.id;
   card.innerHTML = '<h3></h3><p></p><div class="listen"></div><small>Used in</small><div class="uses"></div>';
   card.querySelector('h3')!.append(title, Object.assign(document.createElement('span'), { textContent: term }));
-  card.querySelector('p')!.textContent = text;
+  card.querySelector('p')!.replaceChildren(...withGames(text));
   $('ideas').append(card);
   if (swap) {
     card.classList.add('wide');

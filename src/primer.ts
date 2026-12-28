@@ -1,3 +1,4 @@
+import { withGames } from './lib/game-links.ts';
 import { byId, BLUE, choices, curve, dot, GRAY, GREEN, line, listen, picture, PINK, slider, still, words } from './lib/lesson.ts';
 import { ShiftRegister } from './engines/dac.ts';
 import { RATE } from './lib/player.ts';
@@ -10,7 +11,7 @@ type Audio = Float32Array<ArrayBuffer>;
 const TURN = 2 * Math.PI, whole = (n: number) => Math.round(n).toLocaleString('en-US');
 /** One second of a sound that repeats a whole number of times in it, so that it can go around without a click. */
 const second = (level: (seconds: number) => number): Audio => Float32Array.from({ length: RATE }, (_, i) => level(i / RATE));
-const canvas = (id: string) => byId(id).querySelector('canvas')!, controls = (id: string) => byId(id).querySelector<HTMLElement>('.controls')!, note = (id: string, text: string) => { byId(id).querySelector('.hint')!.textContent = text; };
+const canvas = (id: string) => byId(id).querySelector('canvas')!, controls = (id: string) => byId(id).querySelector<HTMLElement>('.controls')!, note = (id: string, text: string) => { byId(id).querySelector('.hint')!.replaceChildren(...withGames(text)); };
 /** The same scatter of dots each time. */
 const scatter = (n: number) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 
