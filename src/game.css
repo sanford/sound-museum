@@ -10,7 +10,7 @@
 
 /* The sound, and where it comes from */
 .sound { display:grid; grid-template:"title title" auto "main scene" minmax(230px,auto)/minmax(0,1fr) min(330px,34%); gap:14px 16px; padding:18px 22px 22px; border-radius:16px; background:var(--card); } .title { grid-area:title; } .title h2 { font-size:1.75rem; letter-spacing:-.02em; } .title p { max-width:60ch; margin-top:6px; font-size:1.05rem; color:var(--pale); } .title #links { margin-top:4px; }
-.turn { float:right; display:flex; gap:16px; padding-top:4px; } .turn a { color:var(--soft); } .turn a:hover { color:var(--ink); } #player { grid-area:main; } #player canvas { height:118px; } .bar { display:none; }
+.turn { float:right; display:flex; gap:16px; padding-top:4px; } .turn a { color:var(--soft); } .turn a:hover { color:var(--ink); } #player { grid-area:main; } #player canvas { height:142px; } .bar { display:none; }
 .scene { grid-area:scene; display:grid; place-items:center; overflow:hidden; border:1px solid #ffffff14; border-radius:12px; background:#000; } #picture { width:100%; height:100%; object-fit:contain; } #sprite { width:200px; height:160px; } .scene p { padding:24px; max-width:32ch; text-align:center; text-wrap:balance; } .scene.unknown { background:#ffffff0f; }
 .learn { display:flex; align-items:center; gap:20px; margin-top:14px; padding:14px 20px; border-radius:14px; background:var(--card); text-decoration:none; } .learn:hover { background:color-mix(in oklab,var(--card),#fff 8%); } .learn img { flex:none; width:110px; height:auto; mix-blend-mode:screen; } .learn b { display:block; font-size:1.15rem; }
 

@@ -29,14 +29,14 @@ export function rowBars(audio: Float32Array, from: number, wide: number, count: 
 
 const DEEP = 6, SHRINK = 0.78;
 /** Room along the bottom for the slim picture of the whole sound. */
-const STRIP = 22;
+const STRIP = 48;
 
 let kept: { audio?: Float32Array; key: string; rows: Map<number, number[]> } = { key: '', rows: new Map() };
 
 /** Draw the rows as they are at one moment, above a slim picture of the whole sound. Before it starts, the rows are spread through all of it. */
 export function drawRows(c: HTMLCanvasElement, audio: Float32Array, plan: Plan, peaks: Peaks, at: number, resting: boolean, smooth: boolean) {
   drawPeaks(c, peaks, resting ? -1 : at / audio.length, false, undefined, false, STRIP);
-  const g = c.getContext('2d')!, w = c.clientWidth, h = c.clientHeight - STRIP - 6;
+  const g = c.getContext('2d')!, w = c.clientWidth, h = c.clientHeight - STRIP - 4;
   const count = Math.max(24, Math.min(64, Math.round(w / 12))), step = w / count, tall = h * 0.36;
   const gap = resting ? audio.length / (DEEP + 2) : plan.gap, key = `${count} ${gap} ${plan.wide}`;
   if (kept.audio !== audio || kept.key !== key) kept = { audio, key, rows: new Map() };
