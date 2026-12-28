@@ -27,28 +27,31 @@
       <a href="../blip/">BLIP-64</a>
     </div>
   </nav>
-  <main class="wrap">
-    <h1>Build a sound</h1>
-    <p class="under">Every trick here comes from a game in the museum. Start with a sound, change something, and watch which line of code moves.</p>
-    <div id="starts" role="group" aria-label="Start with a sound"></div>
-    <div class="desk">
-      <div class="controls">
-        <div id="parts" role="group" aria-label="Which sound to change"></div>
-        <div id="cards"></div>
+  <main>
+    <h1 class="unseen">Synth</h1>
+    <div id="synth">
+      <div class="strip">
+        <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+        <div class="pick"><button id="before" aria-label="The sound before">‹</button><select id="starts" aria-label="Start with a sound"></select><button id="after" aria-label="The next sound">›</button></div>
+        <button id="surprise">Surprise me</button>
+        <span class="space"></span>
+        <button id="share">Copy link</button><button id="download">Download .wav</button><a class="to-code" href="#code-title">Code</a>
       </div>
-      <div class="side">
-        <div id="player"></div>
-        <div id="keys" role="group" aria-label="Keyboard"></div>
-        <section class="panel code" aria-labelledby="code-title">
-          <h2 id="code-title">The code</h2>
-          <div id="languages" role="group" aria-label="Language"><button data-as="blip">BLIP-64</button><button data-as="js">JavaScript</button></div>
-          <pre id="code" tabindex="0" aria-label="The code for this sound"></pre>
-          <p class="hint" id="about"></p>
-          <div class="actions"><button class="go" id="copy">Copy code</button><a class="go quiet" id="to-blip">Open in BLIP-64</a><button class="go quiet" id="download">Download .wav</button><button class="go quiet" id="share">Copy link</button></div>
-          <p class="hint" id="said" role="status"></p>
-        </section>
+      <div class="screen"><canvas id="show" role="img" aria-label="The waves of this sound"></canvas><p class="readout"><b id="what"></b><code id="line"></code></p></div>
+      <div class="racks">
+        <section aria-labelledby="g-title"><h2 id="g-title">Generators</h2><div class="rack" id="generators"></div></section>
+        <section aria-labelledby="s-title"><h2 id="s-title">Shapers</h2><div class="rack" id="shapers"></div></section>
+        <section aria-labelledby="e-title"><h2 id="e-title">Effects</h2><div class="rack" id="effects"></div></section>
       </div>
+      <div id="keys" role="group" aria-label="Keyboard"></div>
     </div>
+    <section class="wrap code" aria-labelledby="code-title">
+      <h2 id="code-title">The code for this sound</h2>
+      <div id="languages" role="group" aria-label="Language"><button data-as="blip">BLIP-64</button><button data-as="js">JavaScript</button></div>
+      <pre id="code" tabindex="0" aria-label="The code for this sound"></pre>
+      <p id="about"></p>
+      <div class="actions"><button class="go" id="copy">Copy code</button><a class="go quiet" id="to-blip">Open in BLIP-64</a></div>
+    </section>
   </main>
   <script type="module" src="/src/synth.ts"></script>
 </body>

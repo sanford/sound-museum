@@ -29,7 +29,7 @@ export function rowBars(audio: Float32Array, from: number, wide: number, count: 
 
 const DEEP = 6, SHRINK = 0.78;
 /** Room along the bottom for the slim picture of the whole sound. */
-const STRIP = 48;
+export const STRIP = 48;
 
 let kept: { audio?: Float32Array; key: string; rows: Map<number, number[]> } = { key: '', rows: new Map() };
 
