@@ -80,8 +80,8 @@ export const explainMunch: Explain<MunchParams> = (p, clock) => {
     gist: 'quick slides that take turns, one up and one down',
     steps: [
       ...start(p.wave, every[every.length >> 1], Math.min(...every), Math.max(...every), p.octave, clock),
-      { title: 'Wa: slide it up', text: `${CHANGE}, a little higher than the last. After ${some(p.frames, 'step')} it stops. That’s the first dot, and it takes ${time(p.frames)}.`, picture: { pitch: notes(up, p.octave, clock) }, render: play(renderMunch, { ...p, bites: 1 }) },
-      { title: 'Ka: slide it down', text: 'For the next dot, start high and slide down.', picture: { pitch: notes(down, p.octave, clock) }, render: play(renderEffect, down1) },
+      { title: '“Wa”: slide it up', text: `${CHANGE}, a little higher than the last. After ${some(p.frames, 'step')} it stops. That’s the first dot, and it takes ${time(p.frames)}.`, picture: { pitch: notes(up, p.octave, clock) }, render: play(renderMunch, { ...p, bites: 1 }) },
+      { title: '“Ka”: slide it down', text: 'For the next dot, start high and slide down.', picture: { pitch: notes(down, p.octave, clock) }, render: play(renderEffect, down1) },
       { title: 'Take turns', text: 'Up for one dot, down for the next, with a tiny rest in between. In the game, each dot Pac-Man eats starts the next slide. So you play this sound yourself, just by moving.', picture: { pitch: whole }, render: play(renderMunch, p) },
     ],
     tries: [
