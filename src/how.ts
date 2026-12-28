@@ -184,7 +184,7 @@ export function lessons(bench: Bench) {
     };
   });
 
-  // ---- how they did it by hand
+  // ---- how they did it in code
 
   for (const { id, game: from, sound: named, lines } of BY_HAND) {
     const { game, sound } = look(from, named), box = byId(`how-${id}`).querySelector<HTMLElement>('.old')!, code = document.createElement('pre'), more = document.createElement('p'), host = document.createElement('div');
