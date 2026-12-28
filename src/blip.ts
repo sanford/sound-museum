@@ -147,7 +147,7 @@ async function perform({ line, quiet = false }: { line?: number; quiet?: boolean
   stale = false;
   if (!quiet) say(stream.times.length || line !== undefined ? '' : 'That ran, but it made no sound.');
   if (!stream.times.length) { if (line === undefined) player.load(new Float32Array(1)); return false; }
-  player.load(programAudio(reply.result, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : 'What the program sounds like' });
+  player.load(programAudio(reply.result, CLOCK, RATE), { caption: stream.truncated ? 'Cut off after a minute' : line !== undefined ? `Line ${line + 1}` : '' });
   return true;
 }
 const play = async (line?: number) => { player.stop(); if (await perform({ line })) player.play(); };

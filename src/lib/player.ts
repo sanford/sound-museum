@@ -47,7 +47,7 @@ export function fadeOut({ node, gain }: { node: AudioBufferSourceNode; gain: Gai
 // ---- the player
 
 export interface PlayerOptions {
-  /** What the sound is, for people who can’t see the wave. */
+  /** The name of what it plays, always shown in the upper left. A sound can bring its own. */
   label?: string;
   /** Leave out speed and pitch, where there is little room. */
   small?: boolean;
@@ -60,7 +60,9 @@ export interface PlayerOptions {
 }
 /** How a sound is first shown, until the visitor zooms or drags. Playing from there plays all of it. */
 export interface Opening {
-  /** A few words about the view. */
+  /** The name of the sound, if it is not the player’s own label. */
+  name?: string;
+  /** A few words about the view, shown after the name. */
   caption: string;
   /** The part on show, in samples. Leave it out to show it all. */
   view?: { from: number; to: number };
@@ -92,7 +94,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   host.classList.add('player');
   host.classList.toggle('small', small);
   host.innerHTML = `<div class="player-top">
-      <p class="player-note" role="status"></p>
+      <div class="player-name"><b></b> <span class="player-note" role="status"></span></div>
       <label class="chip loop"><input type="checkbox">Loop</label>
       ${rows ? '<label class="chip rows"><input type="checkbox" checked>Waves</label>' : ''}
       ${small ? '' : '<label class="chip pitch"><input type="checkbox">Pitch</label>'}
@@ -115,7 +117,6 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   const pitchBox = host.querySelector<HTMLInputElement>('.pitch input'), speedButton = find<HTMLButtonElement>('.speed');
   const rowsBox = host.querySelector<HTMLInputElement>('.rows input'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const zoomBar = find<HTMLInputElement>('.zoom');
-  wave.setAttribute('aria-label', `${label}. Enter plays or pauses. Plus and minus zoom, and the arrow keys move along.`);
 
   let audio: Float32Array<ArrayBuffer> = new Float32Array(0);
   let peaks: Peaks = [], behind: Peaks | undefined;
@@ -301,8 +302,6 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     const inView = (p: Pitch) => !look || (p.at >= look.from && p.at <= look.to);
     const pitch = !pitchBox?.checked || track.audio !== audio ? '' : !track.steady ? 'No steady pitch to draw' : tooQuick(track.shown.filter(inView)) ? 'Too quick to follow. Zoom in to see the pitch' : 'Each dot is the pitch at that moment';
     noted.textContent = lent ? 'Listening' : round || pitch || (untouched() || opening?.pitches ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message);
-    // With nothing to say and no buttons, the row above the wave can give the wave its room
-    noted.parentElement!.classList.toggle('empty', small && !look && !noted.textContent);
   }
 
   /** The pitch of the sound on show. It takes a moment to work out, so it waits until the view has settled. */
@@ -445,12 +444,19 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     // Later versions of the same sound leave Loop as the visitor has it
     if (how?.loop && !opening) loopBox.checked = true;
     opening = how;
+    title(how?.name ?? label);
     if (kept) return frameOn(kept.from, kept.wide);
     if (how?.view && how.view.to >= audio.length) how.view = undefined;
     look = how?.view;
     cursor = home();
     lookChanged();
   }
+
+  function title(name: string) {
+    find<HTMLElement>('.player-name b').textContent = name;
+    wave.setAttribute('aria-label', `${name}. Enter plays or pauses. Plus and minus zoom, and the arrow keys move along.`);
+  }
+  title(label);
 
   let wide = 0, tall = 0;
   new ResizeObserver(() => { if (wave.clientWidth !== wide || wave.clientHeight !== tall) { wide = wave.clientWidth; tall = wave.clientHeight; lookChanged(); } }).observe(wave);

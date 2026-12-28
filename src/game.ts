@@ -18,7 +18,7 @@ const { game } = exhibits.find((e) => e.game.id === document.body.dataset.game)!
 const sounds = game.groups.flatMap(([, names]) => names.map((name) => game.sounds.find((s) => s.name === name)!));
 let sound: Sound | undefined;
 const workshop = createWorkshop(game);
-const player = createPlayer($('player'), { rows: true });
+const player = createPlayer($('player'), { label: '', rows: true });
 
 // ---- how the sound is made
 
@@ -160,16 +160,16 @@ async function select(next: Sound, play: boolean) {
   const parts = [$('steps').parentElement!, $('workshop')];
   if (next.engine.recording) {
     for (const part of parts) part.hidden = true;
-    player.load(new Float32Array(0), { caption: 'Loading the recording' });
+    player.load(new Float32Array(0), { name: next.name, caption: 'Loading the recording' });
     try { await next.engine.recording.load(); } catch {
-      if (sound === next) { sound = undefined; player.load(new Float32Array(0), { caption: 'The recording did not load. Click its name to try again' }); }
+      if (sound === next) { sound = undefined; player.load(new Float32Array(0), { name: next.name, caption: 'The recording did not load. Click its name to try again' }); }
       return;
     }
     if (sound !== next) return;
   }
   for (const part of parts) part.hidden = false;
   const stream = next.engine.render(next.params, (next.seconds ?? LONGEST) * clock, clock);
-  player.load(streamToAudio(stream, clock, RATE), { caption: stream.truncated ? `Cut off at ${next.seconds ?? LONGEST} seconds` : '' });
+  player.load(streamToAudio(stream, clock, RATE), { name: next.name, caption: stream.truncated ? `Cut off at ${next.seconds ?? LONGEST} seconds` : '' });
   const { steps } = next.engine.explain(next.params, clock), questions = more(steps);
   $('steps').replaceChildren(...steps.map((step, i) => stepCard(step, questions[i])));
   $('end').textContent = `That’s the whole sound.${ending(next)}`;

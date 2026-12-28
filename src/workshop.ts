@@ -92,10 +92,10 @@ export function createWorkshop(game: Exhibit) {
     audio = programAudio({ stream, loud }, clock, RATE);
     const cut = stream.truncated ? `Cut off at ${sound.seconds ?? LONGEST} seconds` : '';
     $<HTMLButtonElement>('reset').disabled = original;
-    if (original) { player.load(audio, { caption: cut || sound.name }); return; }
+    if (original) { player.load(audio, { name: sound.name, caption: cut }); return; }
     const s = slot(), key = `${sound.slug} ${!!s}`;
     if (first?.key !== key) first = { key, audio: streamToAudio(s ? renderSlot(sound.engine, sound.params, s, clock) : sound.engine.render(sound.params, longest(), clock), clock, RATE) };
-    player.load(audio, { caption: `${cut && `${cut}. `}The original is in pink`, before: first.audio, above: true });
+    player.load(audio, { name: sound.name, caption: `${cut && `${cut}. `}The original is in pink`, before: first.audio, above: true });
   }
   const same = () => JSON.stringify(params) === JSON.stringify(sound.params);
 

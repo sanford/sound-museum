@@ -56,7 +56,7 @@ find.oninput = () => { for (const { card, words } of cards) card.hidden = !words
 // ---- the tricks
 
 for (const { title, term, text, from, swap } of TRICKS) {
-  const card = document.createElement('article'), first = look(...from[0]), caption = `${first.sound.name}, ${first.game.title}`;
+  const card = document.createElement('article'), first = look(...from[0]), label = `${first.sound.name}, ${first.game.title}`;
   card.dataset.game = first.game.id;
   card.innerHTML = '<h3></h3><p></p><div class="listen"></div><small>Used in</small><div class="uses"></div>';
   card.querySelector('h3')!.append(title, Object.assign(document.createElement('span'), { textContent: term }));
@@ -66,8 +66,8 @@ for (const { title, term, text, from, swap } of TRICKS) {
     card.classList.add('wide');
     waveSwap(card.querySelector('.listen')!);
   } else {
-    const player = createPlayer(card.querySelector('.listen')!, { small: true, label: caption });
-    void clip(first.sound, first.game.clock).then((audio) => player.load(audio, { caption }));
+    const player = createPlayer(card.querySelector('.listen')!, { small: true, label });
+    void clip(first.sound, first.game.clock).then((audio) => player.load(audio));
   }
   for (const [id, name] of from) {
     const { game, sound } = look(id, name), a = document.createElement('a');
