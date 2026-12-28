@@ -63,4 +63,3 @@ button:not(:disabled),a[href],summary,select,label:has(input),input[type=range],
 @media (max-width:760px) { .player.small { --wave:100px; } }
 /* Rows of waves, above a slim picture of the whole sound. The position bar tucks up close, which leaves its room to the waves */
 #player.in-rows canvas { height:152px; } .player.in-rows input[type=range].seek { margin-top:-6px; }
-@container (max-width:260px) { .player.in-rows .player-note { visibility:hidden; height:0; } }

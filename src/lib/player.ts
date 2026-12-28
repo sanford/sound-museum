@@ -300,8 +300,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     }
     const inView = (p: Pitch) => !look || (p.at >= look.from && p.at <= look.to);
     const pitch = !pitchBox?.checked || track.audio !== audio ? '' : !track.steady ? 'No steady pitch to draw' : tooQuick(track.shown.filter(inView)) ? 'Too quick to follow. Zoom in to see the pitch' : 'Each dot is the pitch at that moment';
-    const rowsNote = !inRows() ? '' : playing || cursor > 0 ? 'Newest in front' : 'Start at the back';
-    noted.textContent = lent ? 'Listening' : round || pitch || (untouched() || opening?.pitches ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message) || rowsNote;
+    noted.textContent = lent ? 'Listening' : round || pitch || (untouched() || opening?.pitches ? opening!.caption : look ? `Showing ${across(span() / RATE)}` : message);
     // With nothing to say and no buttons, the row above the wave can give the wave its room
     noted.parentElement!.classList.toggle('empty', small && !look && !noted.textContent);
   }
@@ -336,7 +335,7 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
   /** The rows, unless the visitor is looking closer or at the pitch. */
   const inRows = () => !!rowsBox?.checked && !look && !pitchBox?.checked && audio.length > 1;
   let plan: Plan | undefined, planned: Float32Array | undefined;
-  let named: boolean | undefined, rested = true;
+  let named: boolean | undefined;
   function draw() {
     if (lent) return;
     host.classList.toggle('in-rows', inRows());
@@ -358,7 +357,6 @@ export function createPlayer(host: HTMLElement, { label = 'Waveform', small = fa
     clock.textContent = (at / RATE).toFixed(2);
     total.textContent = `${(audio.length / RATE).toFixed(2)} s`;
     seekBar.setAttribute('aria-valuetext', `${(at / RATE).toFixed(2)} of ${(audio.length / RATE).toFixed(2)} seconds`);
-    if (rested !== (!playing && at <= 0)) { rested = !rested; note(); }
     if (named !== !!playing) {
       named = !!playing;
       icon.setAttribute('d', named ? ICONS.pause : ICONS.play);
