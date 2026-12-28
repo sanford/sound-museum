@@ -161,12 +161,12 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
   });
   const play = listen(box, () => second((s) => 0.7 * Math.sin(TURN * 220 * s)), { changed: (on) => { clearTimeout(busy); if (!on) { disk.set(0); busy = window.setTimeout(() => pic.run(false), 2500); } pic.run(true); } });
   play.button.textContent = 'Listen';
-  const disk = slider(box, 'Push the disk', [-100, 100, 1], 0, (v) => (v ? `${Math.abs(v)}% ${v > 0 ? 'out' : 'in'}` : 'at rest'), () => {
+  const disk = slider(box, 'Disk position', [-100, 100, 1], 0, (v) => (v ? `${Math.abs(v)}% ${v > 0 ? 'out' : 'in'}` : 'at rest'), () => {
     if (play.on) { play.button.click(); return; }
     clearTimeout(busy);
     if (still) pic.draw(); else { pic.run(true); busy = window.setTimeout(() => pic.run(false), 4000); }
   });
-  note('mic', 'Push it slowly, then quickly. Then hold it still. Listen lets a sound do the pushing, slowed down so you can see it.');
+  note('mic', 'Drag the slider slowly, then quickly. Then hold it still. Or press Listen, and a sound moves the disk for you, slowed down so you can see it.');
 }
 
 // ---- 5: measuring
