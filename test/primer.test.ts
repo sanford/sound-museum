@@ -26,3 +26,11 @@ test('the coin on the primer is fair, and new for as long as it plays', async ()
   const few = flips.slice(0, 64).reduce((a, b) => a + b, 0);
   assert.ok(few > 22 && few < 42, `${few} heads in the first 64`);
 });
+
+test('every wave to swap on the home page plays the same note, and joins up with itself', async () => {
+  const { CHIP_CLOCK, CHIP_WAVES, readWave } = await import('../src/engines/pacman.ts'), { streamToAudio } = await import('../src/lib/audio.ts');
+  for (const [name, wave] of Object.entries(CHIP_WAVES)) {
+    const audio = streamToAudio(readWave(wave, 14, 1.5 * CHIP_CLOCK), CHIP_CLOCK, 48000);
+    for (let i = 0; i < 224; i++) assert.ok(Math.abs(audio[100 * 224 + i] - audio[300 * 224 + i]) < 0.01, `${name} at ${i}`);
+  }
+});

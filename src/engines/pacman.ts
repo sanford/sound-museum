@@ -23,6 +23,13 @@ export const CHIP_WAVES = {
   triangle: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
 };
 
+/** Read a wave over and over, staying on each of its numbers for `stay` ticks. */
+export function readWave(wave: number[], stay: number, long: number): DacStream {
+  const dac = new Dac();
+  for (let i = 0; i * stay < long; i++) { dac.write(wave[i % wave.length] * 17); dac.t += stay; }
+  return dac.finish(false);
+}
+
 /** Reads a wave at the chip's own speed. */
 export class Chip {
   readonly dac = new Dac();

@@ -19,13 +19,14 @@ export const exhibits = [
 ];
 
 /** Ideas that turn up in game after game, with sounds that use each one. The first can be played on the home page. */
-export const TRICKS: { title: string; term: string; text: string; from: [game: string, sound: string][] }[] = [
+export const TRICKS: { title: string; term: string; text: string; from: [game: string, sound: string][]; /** Swap the wave by hand, in place of a player. */ swap?: true }[] = [
   { title: 'Reuse one tiny wave', term: 'Wavetable', text: 'Store one short wave. Play it over and over, and change its speed or its shape as it goes.', from: [['defender', 'Start'], ['stargate', 'Pod hit'], ['defender', 'Lander pick-up'], ['stargate', 'Mutant shot']] },
   { title: 'Flip a coin', term: 'Noise', text: 'Push the speaker in or out at random. Fast flips hiss. Slow flips crackle.', from: [['defender', 'Fire'], ['joust', 'Wing up'], ['stargate', 'Appear'], ['robotron', 'Tank hit']] },
   { title: 'Use just two numbers', term: 'Square wave', text: 'Send the speaker a high number, wait, send a low one, wait. A shorter wait makes a higher note.', from: [['defender', 'Free ship'], ['stargate', 'Human lands'], ['robotron', 'Extra man'], ['joust', 'Game start']] },
   { title: 'Start again before it ends', term: 'Retriggering', text: 'Play a short blip, then cut it off and start it again. Do that many times and it turns into something new.', from: [['stargate', 'Warp'], ['defender', 'Lander absorbs human'], ['robotron', 'Human reprogrammed'], ['robotron', 'Wave start']] },
   { title: 'Join two sounds', term: 'Sequencing', text: 'Play one sound, then cut to another. A falling note and a burst of noise make a hit.', from: [['stargate', 'Phred or Big Red hit'], ['stargate', 'Munchie hit'], ['robotron', 'Grunt hit'], ['robotron', 'Brain hit']] },
   { title: 'Build it out of bricks', term: 'Walsh functions', text: 'Stack up simple blocky waves to make a complicated one. Swap the bricks as it plays and the sound changes.', from: [['joust', 'Pterodactyl scream'], ['joust', 'Skid'], ['joust', 'Stop']] },
+  { title: 'Let a chip read the wave', term: 'Wavetable chip', text: 'In Pac-Man, a chip does the playing. It reads a list of 32 numbers over and over, and the game just says which list, how fast and how loud. Swap the list, and the note stays just as high but sounds like another instrument.', from: [['pacman', 'Eating dots'], ['pacman', 'Ghosts turn blue'], ['pacman', 'Eyes going home'], ['pacman', 'Coin']], swap: true },
 ];
 
 /** Look a sound up by its game and its name. */

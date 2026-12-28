@@ -6,6 +6,7 @@ import { clip, hear } from './lib/clip.ts';
 import { createGrid } from './lib/grid.ts';
 import { createPlayer } from './lib/player.ts';
 import { drawBits, surface } from './lib/scope.ts';
+import { waveSwap } from './lib/wave-swap.ts';
 import { evenOut, robotVoice } from './lib/voice.ts';
 import { newIssue } from './lib/github.ts';
 import points from './map.json';
@@ -54,15 +55,20 @@ find.oninput = () => { for (const { card, words } of cards) card.hidden = !words
 
 // ---- the tricks
 
-for (const { title, term, text, from } of TRICKS) {
+for (const { title, term, text, from, swap } of TRICKS) {
   const card = document.createElement('article'), first = look(...from[0]), caption = `${first.sound.name}, ${first.game.title}`;
   card.dataset.game = first.game.id;
   card.innerHTML = '<h3></h3><p></p><div class="listen"></div><small>Used in</small><div class="uses"></div>';
   card.querySelector('h3')!.append(title, Object.assign(document.createElement('span'), { textContent: term }));
   card.querySelector('p')!.textContent = text;
   $('ideas').append(card);
-  const player = createPlayer(card.querySelector('.listen')!, { small: true, label: caption });
-  void clip(first.sound, first.game.clock).then((audio) => player.load(audio, { caption }));
+  if (swap) {
+    card.classList.add('wide');
+    waveSwap(card.querySelector('.listen')!);
+  } else {
+    const player = createPlayer(card.querySelector('.listen')!, { small: true, label: caption });
+    void clip(first.sound, first.game.clock).then((audio) => player.load(audio, { caption }));
+  }
   for (const [id, name] of from) {
     const { game, sound } = look(id, name), a = document.createElement('a');
     a.href = page(id, sound);
