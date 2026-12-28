@@ -139,7 +139,7 @@ export const explainHum: Explain<HumParams> = (p, clock) => {
     steps: [
       { title: 'Start with one tiny wave', text: `This shape is a list of ${count(p.wave.length)} numbers. The program hops through the list and sends one number to the speaker at each hop. Big hops get through the list quickly. Here it goes around ${hz(pitch(p.from))}.`, picture: { close: (clock / pitch(p.from)) * 6 }, render: play(renderHum, { ...p, to: p.from - 1, count: Math.round((0.8 * clock) / tick) }) },
       { title: 'Change the hops', text: 'Make the hops smaller with the slider. More of the numbers get their turn, so the wave gets smoother, and it takes longer to get around.', ...dial('Size of each hop', Math.min(p.from, p.to + 1), Math.max(p.from, p.to + 1), Math.round((p.from + p.to + 1) / 2), (v) => ({ note: `${rough(pitch(v))} waves a second`, picture: { close: (clock / pitch(p.from)) * 6 }, render: play(renderHum, { ...p, from: v, to: v - 1, count: Math.round((0.8 * clock) / tick) }) })) },
-      { title: 'Take smaller hops', text: `Now let the program do it. Little by little, the hops get smaller. It takes longer to get around the list, so the pitch ${movement([pitch(p.from), pitch(speeds[speeds.length - 1])]).verb} in ${seconds(long / clock)}. Big hops skip most of the numbers, so the wave starts out rough and gets smoother as it sinks.`, picture: { pitch: speeds.map((v): Note => [pitch(v), p.count * tick]) }, render: play(renderHum, p) },
+      { title: 'Take smaller hops', text: `Now let the program do it. Little by little, the hops get smaller. It takes longer to get around the list, so the pitch falls from ${rough(pitch(p.from))} to ${rough(pitch(speeds[speeds.length - 1]))} waves a second in ${seconds(long / clock)}. Big hops skip most of the numbers, so the wave starts out rough and gets smoother as it sinks.`, picture: { pitch: speeds.map((v): Note => [pitch(v), p.count * tick]) }, render: play(renderHum, p) },
     ],
     tries: [
       { text: 'Slide all the way down. Set “Ending speed” to 0.', set: { to: p.to ? 0 : 60 } },
@@ -163,12 +163,12 @@ export const explainTrio: Explain<TrioParams> = (p, clock) => {
   const steps: Step[] = [];
   // One wave on its own needs a simpler place to start
   if (waves.length === 1 && !noisy && !fades && p[`slide${waves[0].n}`]) steps.push({
-    title: 'Start with two numbers', text: `${SQUARE}, always at the same speed. Your ear joins the pushes into one steady note.`,
+    title: 'Start with two numbers', text: `${SQUARE}, always at the same speed. Your ear joins the pushes into one steady note. That’s a square wave.`,
     picture: { close: clock * 0.02 }, render: play(renderTrio, { ...only([waves[0].n]), [`slide${waves[0].n}`]: 0 }, 0.8),
   });
-  if (waves.length) steps.push({ title: steps.length ? 'Move the pitch' : 'Start with one wave', text: `${SQUARE}. That’s a square wave, and this one ${does(waves[0])}.`, picture: 'whole', render: play(renderTrio, only([waves[0].n]), 6) });
+  if (waves.length) steps.push({ title: steps.length ? 'Move the pitch' : 'Start with one wave', text: steps.length ? `Now let the program take the turns. This wave ${does(waves[0])}.` : `${SQUARE}. That’s a square wave, and this one ${does(waves[0])}.`, picture: 'whole', render: play(renderTrio, only([waves[0].n]), 6) });
   if (waves.length === 2 && !noisy) steps.push({ title: 'Meet the other wave', text: `Here’s another square wave on its own. This one ${does(waves[1])}.`, picture: 'whole', render: play(renderTrio, only([waves[1].n]), 6) });
-  if (waves.length > 1) steps.push({ title: waves.length > 2 ? 'Add two more' : 'Add a second', text: `${waves.length === 2 && !noisy ? 'Now play them together.' : `Now add another square wave that ${waves.slice(1).map(does).join(', and one that ')}.`} The program adds the numbers together, so one speaker plays them all at once. When two pitches are close together, they drift in and out of step, and you hear new, pulsing patterns.`, picture: 'whole', render: play(renderTrio, only(waves.map((w) => w.n)), 6) });
+  if (waves.length > 1) steps.push({ title: waves.length > 2 ? 'Add two more' : noisy ? 'Add a second' : 'Play them together', text: `${waves.length === 2 && !noisy ? 'Now play them together.' : `Now add another square wave that ${waves.slice(1).map(does).join(', and one that ')}.`} The program adds the numbers together, so one speaker plays them all at once. When two pitches are close together, they drift in and out of step, and you hear new, pulsing patterns.`, picture: 'whole', render: play(renderTrio, only(waves.map((w) => w.n)), 6) });
   if (noisy) steps.push({
     title: waves.length ? 'Pour noise on top' : 'Start with random numbers',
     text: `${waves.length ? 'Add a random number to each push. Random numbers have no pattern, so your ear hears a hiss mixed in.' : 'Send the speaker one random number after another. There’s no pattern to find, so your ear hears rough noise.'}${p.jitter ? ' The program also waits a random time before each one, which makes it crumbly.' : ''}`,
@@ -179,7 +179,7 @@ export const explainTrio: Explain<TrioParams> = (p, clock) => {
     const first = p[`delay${n}`];
     steps.splice(1, 0, {
       title: 'Take one turn', text: 'After a few waves, the program changes the wait between them, and the pitch jumps. Take the turns yourself with the slider.',
-      ...dial('Turns', 0, 12, 1, (v) => ({ note: v ? `after ${times(v)}` : 'where it starts', picture: { close: clock * 0.02 }, render: play(renderTrio, { ...only([n]), [`slide${n}`]: 0, [`delay${n}`]: ((first + v * slide) & 255) || 1 }, 0.8) })),
+      ...dial('Turns', 0, 12, 1, (v) => ({ note: v ? `after ${some(v, 'turn')}` : 'where it starts', picture: { close: clock * 0.02 }, render: play(renderTrio, { ...only([n]), [`slide${n}`]: 0, [`delay${n}`]: ((first + v * slide) & 255) || 1 }, 0.8) })),
     });
   }
   const long = renderTrio(p, 30 * clock);
@@ -202,7 +202,7 @@ export const explainTrio: Explain<TrioParams> = (p, clock) => {
   if (noisy) tries.push({ text: 'Make it bigger and rougher. Raise “Noise delay” to 100.', set: { noiseDelay: p.noiseDelay === 100 ? 60 : 100 } });
   if (!tries.length || tries.length < 2 && !noisy) tries.push({ text: 'Send it somewhere new. Change “Wave 1 slide” by a few and see where it goes.', set: { slide1: p.slide1 > 0 ? p.slide1 - 3 || 4 : p.slide1 + 3 } });
   const gist = [waves.length ? some(waves.length, 'square wave') : '', noisy ? 'noise' : ''].filter(Boolean).join(' and ') || 'near silence';
-  return { gist: `${gist}${fades ? ', fading by half again and again' : ''}`, how: 'The program adds them together, so one speaker plays them all at once.', steps, tries };
+  return { gist: `${gist}${fades ? ', fading by half again and again' : ''}`, how: waves.length + (noisy ? 1 : 0) > 1 ? 'The program adds them together, so one speaker plays them all at once.' : undefined, steps, tries };
 };
 
 export const explainStorm: Explain<StormParams> = (p) => ({

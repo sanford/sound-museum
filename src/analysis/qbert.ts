@@ -37,7 +37,7 @@ const strideDial = (text: string, low: number, high: number, ticks: number, cloc
   };
 };
 const STRIDE = 'Skip some numbers with every step, and you get to the end of the wave sooner. The speaker moves out and in more often, so the note is higher. Try it with the slider.';
-const BITS = 'To turn a number down, the program switches off some of its bits. It’s quick, but it leaves rough edges on the wave, and you hear them as a buzz.';
+const BITS = 'To turn a number down, the program switches off some of its bits, the eight switches that hold each number. It’s quick, but it leaves rough edges on the wave, and you hear them as a buzz.';
 
 export const explainHop: Explain<HopParams> = (p, clock) => {
   const ticks = 117 + 7 * Math.max(1, p.size - 1);
@@ -126,8 +126,8 @@ export const explainScramble: Explain<ScrambleParams> = (p, clock) => ({
   steps: [
     start(1500, 41, clock, true),
     { title: 'Pick random notes', text: 'Now let the program pick a random stride and a random length for each note, as if it threw dice. Before you can tell what one note was, the next one starts.', picture: 'whole', render: play(renderScramble, { ...p, notes: Math.min(p.notes, 256) , high: p.high }, 1) },
-    { title: 'Hear one bit at a time', text: `${BITS} Choose one bit with the slider.`, ...dial('Bit', 1, 8, 8, (b) => ({ note: `lets through ${2 ** (b - 1)}`, picture: { close: 41 * 130, loudest: true }, render: walk(1500, 41, 0.8, SINE, (v) => v & (2 ** (b - 1))) })) },
-    { title: 'Count down', text: `Play ${some(p.notes, 'random note')} and count down as you go. Each note only gets the bits that are in the count, so every one is mangled in its own way. The bits run out at the end, and the sound dies away.`, picture: 'whole', render: play(renderScramble, p) },
+    { title: 'Hear one bit at a time', text: `Each number is held in eight bits. They’re worth 1, 2, 4 and so on up to 128, and the number is the sum of the ones that are switched on. ${BITS.replace(', the eight switches that hold each number', '')} Choose one bit with the slider, and hear the wave with all the others switched off.`, ...dial('Bit', 1, 8, 8, (b) => ({ note: `lets through ${2 ** (b - 1)}`, picture: { close: 41 * 130, loudest: true }, render: walk(1500, 41, 0.8, SINE, (v) => v & (2 ** (b - 1))) })) },
+    { title: 'Count down', text: `Play ${some(p.notes, 'random note')} and count down as you go. Each note keeps only the bits that are also switched on in the count, so every one is mangled in its own way. The bits run out at the end, and the sound dies away.`, picture: 'whole', render: play(renderScramble, p) },
   ],
   tries: [
     { text: 'Scramble it a new way. Change “Random seed”.', set: { seed: p.seed === 4242 ? 999 : 4242 } },
@@ -165,7 +165,7 @@ export const explainWhistle: Explain<WhistleParams> = (p, clock) => {
     gist: 'a long, falling whistle',
     steps: [
       start(p.stride, 102, clock, true),
-      { title: 'Cut off the bottom', text: 'Next, the program flattens the bottom of the wave: anything lower than the line gets the number on the line. The smooth note gets an edge. Move the line with the slider.', ...dial('Line', 0, 240, Math.min(240, p.floor), (at) => ({ note: at < 30 ? 'smooth' : at < 170 ? 'a little edge' : 'thin and quiet', picture: { close: (clock / pitch(p.stride)) * 4 }, render: walk(p.stride, 102, 0.8, SINE, (v) => Math.max(at, v)) })) },
+      { title: 'Cut off the bottom', text: 'Next, the program flattens the bottom of the wave: any number below the line is lifted up to it. The smooth note gets an edge. Move the line with the slider.', ...dial('Line', 0, 240, Math.min(240, p.floor), (at) => ({ note: at < 30 ? 'smooth' : at < 170 ? 'a little edge' : 'thin and quiet', picture: { close: (clock / pitch(p.stride)) * 4 }, render: walk(p.stride, 102, 0.8, SINE, (v) => Math.max(at, v)) })) },
       { title: 'Fall', text: p.fall ? `Shrink the stride by a tiny amount at every step. The pitch sinks from ${rough(pitch(p.stride))} to ${rough(pitch(last))} waves a second, and it takes ${seconds(length(play(renderWhistle, p), clock))} to get there. It’s the sound of a cartoon character falling off a cliff.` : 'The stride never changes, so the note stays where it is.', picture: { pitch: slide(p.stride, last, Math.max(1, p.fall), 102, clock, FINE) }, render: play(renderWhistle, p) },
     ],
     tries: [
@@ -284,7 +284,7 @@ export const explainOctaves: Explain<OctavesParams> = (p, clock) => {
     steps: [
       start(p.stride, 58, clock, true),
       { title: 'Double it', text: 'Take strides that are twice as long. The speaker moves twice as often, and your ear hears the same note again, only higher. Musicians call that an octave. Go up with the slider.', ...dial('Octaves up', 0, 5, 1, (n) => ({ note: `${rough(pitch(p.stride * 2 ** n))} waves a second`, picture: { close: (clock / pitch(p.stride)) * 2 }, render: walk(p.stride * 2 ** n, 58) })) },
-      { title: 'Leap up', text: `Start with one note and drop an octave. Then double the stride again and again, all the way up to ${rough(pitch(all[all.length - 1]))} waves a second. ${BITS}`, picture: { pitch: all.map((s): Note => [pitch(s), long]) }, render: play(renderOctaves, p) },
+      { title: 'Leap up', text: `Start with one note and drop an octave. Then double the stride again and again, all the way up to ${rough(pitch(all[all.length - 1]))} waves a second. Each note fades away before the next begins. ${BITS}`, picture: { pitch: all.map((s): Note => [pitch(s), long]) }, render: play(renderOctaves, p) },
     ],
     tries: [
       { text: 'Leap faster. Set “Fade” to 60.', set: { fade: p.fade === 60 ? 40 : 60 } },

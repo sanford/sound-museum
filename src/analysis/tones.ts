@@ -3,7 +3,7 @@ import { renderPulse } from '../engines/pulse.ts';
 import { renderRiser, renderRisingSquare, renderScream, renderSquare, type RiserParams, type RisingSquareParams, type ScreamParams, type SquareParams } from '../engines/tones.ts';
 import { byHand, clampTo, count, dial, frames, hz, movement, play, rough, seconds, some, steady, times, type Explain, type Note, type Step, type Try } from './kit.ts';
 
-const SQUARE = 'The cone in a speaker glides in and out, and can stop anywhere on the way. But here the program sends it just two numbers, a high one and a low one. Flip between them';
+const SQUARE = 'The cone in a speaker glides in and out, and can stop anywhere on the way. But here the program sends it just two numbers, a high one and a low one. Go back and forth between them';
 
 export const explainPulse: Explain<PulseParams> = (p, clock) => {
   const cycle = p.steps * (15 + 6 * p.delay) + 24;
@@ -129,11 +129,11 @@ export const explainScream: Explain<ScreamParams> = (p, clock) => {
   ];
   if (p.voices > 1 && p.joinAt < p.pitch) steps.push(...(p.voices > 2 ? [{
     title: 'Add one echo',
-    text: `When the first voice has fallen to ${rough(pitch(p.joinAt))} waves a second, a second one starts to fall behind it, half as loud. Now there are two of them, a little apart, the way a shout comes back from a wall.`,
+    text: `When the first voice has fallen to ${rough(pitch(p.joinAt))} waves a second, a second voice starts up and follows it down, half as loud. Now there are two of them, a little apart, the way a shout comes back from a wall.`,
     picture: 'whole' as const, render: play(renderScream, { ...p, voices: 2 }),
   }] : []), {
     title: 'Add the rest',
-    text: `${p.voices > 2 ? 'Each new voice sets off another behind it, half as loud again.' : `When the first voice has fallen to ${rough(pitch(p.joinAt))} waves a second, a second one starts to fall behind it, half as loud.`} With up to ${count(p.voices)} voices falling one after another, it sounds as if the scream is bouncing off canyon walls.`,
+    text: `${p.voices > 2 ? 'Each new voice sets off another behind it, half as loud again.' : `When the first voice has fallen to ${rough(pitch(p.joinAt))} waves a second, a second voice starts up and follows it down, half as loud.`} With up to ${count(p.voices)} voices falling one after another, it sounds as if the scream is bouncing off canyon walls.`,
     picture: 'whole', render: play(renderScream, p),
   });
   else steps[steps.length - 1].render = play(renderScream, p);

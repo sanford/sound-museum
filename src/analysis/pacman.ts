@@ -62,11 +62,12 @@ export const explainEffect: Explain<EffectParams> = (p, clock) => {
       : { title: p.turn ? 'Turn around, again and again' : 'Jump back, again and again', text: `${p.turn ? `Slide back ${up ? 'down' : 'up'}, then ${up ? 'up' : 'down'} again, and keep going. It sounds like a siren.` : `Jump back to the start and slide again. Each slide takes ${time(p.frames)}, so your ear hears a quick, bubbling warble.`}${moved} We play ${some(p.slides, 'slide')}, but you can add more.`, ...whole });
   }
   return {
-    gist: p.step ? (p.slides > 2 ? 'a note that slides over and over' : 'one quick slide') : 'a bell that rings again and again',
+    gist: p.step ? (p.slides > 2 ? 'a note that slides over and over' : p.slides === 2 && p.turn ? `a quick slide ${up ? 'up' : 'down'} and back` : `one slide ${up ? 'up' : 'down'}`) : 'a bell that rings again and again',
     steps,
     tries: [
       { text: 'Drop it an octave. Bring “Octave” down by one.', set: { octave: p.octave > 4 ? p.octave - 1 : 5 } },
-      { text: `Make the slides longer. Set “Slide length” to ${p.frames === 30 ? 20 : 30}.`, set: { frames: p.frames === 30 ? 20 : 30 } },
+      p.step ? { text: `Make the slides longer. Set “Slide length” to ${p.frames === 30 ? 20 : 30}.`, set: { frames: p.frames === 30 ? 20 : 30 } }
+        : { text: `${p.frames > 8 ? 'Ring it faster' : 'Let each ring last'}. Set “Slide length” to ${p.frames > 8 ? 6 : 20}, the time each ring gets.`, set: { frames: p.frames > 8 ? 6 : 20 } },
     ],
   };
 };

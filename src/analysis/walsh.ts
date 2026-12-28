@@ -1,11 +1,11 @@
 import {
   renderBellow, renderFanfare, renderScreech, renderSkid, WALSH, type BellowParams, type FanfareParams, type ScreechParams, type SkidParams,
 } from '../engines/walsh.ts';
-import { count, hz, loop, play, seconds, some, times, type Explain } from './kit.ts';
+import { count, hz, loop, play, rough, seconds, some, times, type Explain } from './kit.ts';
 
 /** One cycle of a mix of up-and-down patterns. */
 const mix = (functions: number[], amounts: number[], delay: number): [number, number][] => Array.from({ length: 16 }, (_, i) => [128 + functions.reduce((sum, f, h) => sum + (f & (0x8000 >> i) ? -1 : 1) * (amounts[h] ?? 0), 0), 6 * delay]);
-const PATTERNS = 'These are called Walsh functions: patterns that only know up and down. Add a few together, some strong and some weak, and you can build a wave of any shape. It’s like building a curve out of plastic bricks.';
+const PATTERNS = 'This wave is built from simple patterns that only know two places, up and down. They’re called Walsh functions. Add a few together, some strong and some weak, and you can build a wave of any shape. It’s like building a curve out of plastic bricks.';
 
 export const explainScreech: Explain<ScreechParams> = (p, clock) => {
   const pitch = clock / (96 * p.delay);
@@ -14,7 +14,7 @@ export const explainScreech: Explain<ScreechParams> = (p, clock) => {
     how: 'Eight simple up-and-down patterns are stacked into one wave. They swell and drain while the pitch slides and shakes.',
     steps: [
       { title: 'Start with bricks', text: `${PATTERNS} Here’s one of the eight on its own.`, picture: { close: 96 * p.delay * 3 }, render: loop(mix([WALSH[5]], [90], p.delay)) },
-      { title: 'Swell and drain', text: `Grow all eight patterns together, then drain them away one at a time, the brightest first. The note stays at ${hz(pitch)}, but its tone won’t sit still. It goes from thin to harsh to hollow.`, picture: 'whole', render: play(renderScreech, { ...p, rise: 0, hold: 0, fall: 0, fall2: 0, depth: 0 }) },
+      { title: 'Swell and drain', text: `Grow all eight patterns together, then drain them away one at a time, the brightest first. The note stays at ${rough(pitch)} waves a second, but its tone won’t sit still. It goes from thin to harsh to hollow.`, picture: 'whole', render: play(renderScreech, { ...p, rise: 0, hold: 0, fall: 0, fall2: 0, depth: 0 }) },
       { title: 'Now move the pitch', text: `${p.rise ? 'Swoop up to the note and hold it. Then let' : 'Let'} the pitch slide down while it shakes, ${times(p.shakes + p.shakes2)} in all. Real screams do both of these things at once: the pitch shakes and the tone changes. That’s why this one sounds alive.`, picture: 'whole', render: play(renderScreech, p) },
     ],
     tries: [
