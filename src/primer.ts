@@ -76,7 +76,7 @@ function driver(g: CanvasRenderingContext2D, x: number, mid: number, tall: numbe
     curve(g, 0, w, (x) => mid - tall * stacked(at(x), n), GREEN, 3);
   });
   const play = listen(box, () => second((s) => 0.5 * stacked(s * HZ, count.value)));
-  const count = slider(box, 'Smooth waves in the stack', [1, 20, 1], 1, String, () => change());
+  const count = slider(box, 'How many smooth waves to add together', [1, 20, 1], 1, String, () => change());
   const change = () => {
     note('shape', count.value === 1 ? 'One smooth wave, which hums. Add some more.' : `Pink: the ${count.value} smooth waves. Green: all of them added together.${count.value > 9 ? ' That’s almost a square wave, the shape that beep makes in BLIP-64.' : ' The pitch stays the same, but it’s starting to buzz.'}`);
     pic.draw(); play.again();
