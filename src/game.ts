@@ -163,7 +163,7 @@ async function select(next: Sound, play: boolean) {
     for (const part of parts) part.hidden = true;
     player.load(new Float32Array(0), { name: next.name, caption: 'Loading the recording' });
     try { await next.engine.recording.load(); } catch {
-      if (sound === next) { sound = undefined; player.load(new Float32Array(0), { name: next.name, caption: 'The recording did not load. Click its name to try again' }); }
+      if (sound === next) { sound = undefined; player.load(new Float32Array(0), { name: next.name, caption: 'The recording didn’t load. Click its name to try again' }); }
       return;
     }
     if (sound !== next) return;

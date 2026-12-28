@@ -24,12 +24,12 @@ export const pacman: Exhibit = {
   ],
   notes: {
     text: [
-      'Pac-Man works in a different way from the other games here. In those, a small computer works out every single point of the wave. In Pac-Man, a sound chip reads short waves from a memory all by itself. The game only tells it which wave to use, how fast to read it and how loud to be.',
+      'Pac-Man works in a different way from the other games here. In those, a small computer works out every single point of the wave. In Pac-Man, a sound chip reads short waves from its memory, all by itself. The game only tells it which wave to use, how fast to read it and how loud to be.',
       'Reading a stored wave over and over is called wavetable synthesis. The idea is older than arcade games: Max Mathews was doing it on a room-sized computer in 1958. Now it’s popular again. Music programs such as Serum 2 and Vital are built around it. Their lists are longer, and they can glide from one wave to the next while a note plays.',
       'The chip can read three waves at once. That’s why you can hear the siren, the dots and a coin at the same time. In our other games, a new sound effect nearly always cuts off the last one.',
       'Every sound effect goes through the same small player. Each has just eight numbers that say where to start, how far to slide and when to turn around. Change those numbers and a siren becomes a coin.',
       'The game changes its sounds 60 times a second, once for every picture it draws.',
-      'We left out the tune that starts a game and the one between rounds, because they’re somebody’s music.',
+      'We left out the tune that starts a game and the one between rounds, because they’re pieces of music, and those belong to the people who wrote them.',
     ],
     specs: [
       ['Sound chip', 'Namco’s own design, with three voices. Each reads a wave of 32 steps, 96,000 times a second'],
@@ -42,7 +42,7 @@ export const pacman: Exhibit = {
   makers: {
     text: [
       'Toshio Kai made the sounds of Pac-Man. They were among the last things to go into the game. Toru Iwatani, who designed it, made eating noises for Kai to show what he wanted.',
-      'Shigeo Funaki programmed the game. The game first came out in Japan as Puck Man, and that is the version we listened to.',
+      'Shigeo Funaki programmed the game. The game first came out in Japan as Puck Man, and that’s the version we listened to.',
     ],
     people: [
       ['Toshio Kai', 'Sound'],

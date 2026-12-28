@@ -79,8 +79,8 @@ export function renderSiren(p: SirenParams, maxCycles: number): DacStream {
 export interface BleepsParams { count: number; cycles: number; lowest: number; range: number; seed: number }
 
 export const BLEEPS_SLIDERS: SliderDef<BleepsParams>[] = [
-  { key: 'count', label: 'Bleeps', hint: 'How many tones to play', min: 1, max: 128 },
-  { key: 'cycles', label: 'Cycles per bleep', hint: 'Higher notes finish sooner', min: 4, max: 255 },
+  { key: 'count', label: 'Beeps', hint: 'How many beeps to play', min: 1, max: 128 },
+  { key: 'cycles', label: 'Cycles per beep', hint: 'Higher notes finish sooner', min: 4, max: 255 },
   { key: 'lowest', label: 'Shortest delay', hint: 'Lower lets the pitch go higher', min: 1, max: 128 },
   { key: 'range', label: 'Pitch range', hint: 'How much the delay can vary', min: 1, max: 127 },
   { key: 'seed', label: 'Random seed', hint: 'A different tune each time', min: 0, max: 255 },
@@ -222,7 +222,7 @@ export function renderStairs(p: StairsParams, maxCycles: number): DacStream {
 export interface HumParams { wave: number[]; from: number; to: number; count: number; delay: number }
 
 export const HUM_SLIDERS: SliderDef<HumParams>[] = [
-  { key: 'from', label: 'Starting speed', hint: 'Higher is higher in pitch', min: 1, max: 128 },
+  { key: 'from', label: 'Starting speed', hint: 'Bigger is higher in pitch', min: 1, max: 128 },
   { key: 'to', label: 'Ending speed', hint: 'The slide stops here', min: 0, max: 127 },
   { key: 'count', label: 'Samples per step', hint: 'How long each speed lasts', min: 1, max: 1024 },
   { key: 'delay', label: 'Delay', hint: 'Time between samples; longer is lower and rougher', min: 1, max: 100 },

@@ -35,7 +35,7 @@ export const SIMPLE: { name: string; example: string; meaning: string; code: str
     zap(high, low, 0.3)
   }
 }` },
-  { name: 'play', example: "play('C E G C5')", meaning: 'Plays a tune. Use a dash for a rest, and a number for how high.', code: `function play(notes, seconds = 0.2) {
+  { name: 'play', example: "play('C E G C5')", meaning: 'Plays a tune. A dash is a rest. A number after a note moves it up or down: C5 is higher than C.', code: `function play(notes, seconds = 0.2) {
   const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
   notes.toUpperCase().split(' ').each(note) {
     const step = names.indexOf(note.replace(/[0-9]/, ''))

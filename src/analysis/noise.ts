@@ -11,7 +11,7 @@ export const explainBurst: Explain<BurstParams> = (p, clock) => {
   const rate = clock / (49 + 8 * p.startDelay);
   const steps: Step[] = [{
     title: 'Start by flipping a coin',
-    text: `${COIN} Heads, push the speaker out. Tails, let it rest. Do that ${hz(rate)} and you get a ${texture(rate)}. There is no pattern for your ear to find, and that is what noise is.`,
+    text: `${COIN} Heads, push the speaker out. Tails, let it rest. Do that ${hz(rate)} and you get a ${texture(rate)}. There’s no pattern for your ear to find, and that’s what noise is.`,
     picture: { close: (clock / rate) * 60 }, render: play(renderBurst, { ...p, fade: 0, delayStep: 0 }, 0.6),
   }];
   if (p.delayStep) steps.push({
@@ -49,7 +49,7 @@ export const explainCrackle: Explain<CrackleParams> = (p, clock) => {
     })),
   }, {
     title: down ? 'Slow down' : 'Speed up',
-    text: `Now let the program move the slider. The coin flips start out coming ${hz(rate(p.startDelay))} and end up at ${hz(rate(end))}. ${down ? 'So it begins as a hiss and crumbles into a slow crackle, like something breaking apart.' : 'So it begins as a slow crackle and closes up into a hiss, like something coming together.'} It takes ${seconds(length)}.`,
+    text: `Now let the program move the slider. The flips come ${hz(rate(p.startDelay))} at first, and ${hz(rate(end))} by the end. ${down ? 'So it begins as a hiss and crumbles into a slow crackle, like something breaking apart.' : 'So it begins as a slow crackle and closes up into a hiss, like something coming together.'} It takes ${seconds(length)}.`,
     picture: 'whole', render: play(renderCrackle, p),
   });
   else steps[0].render = play(renderCrackle, p);
@@ -75,11 +75,11 @@ export const explainRumble: Explain<RumbleParams> = (p, clock) => {
   if (!quick) steps.push({
     title: 'Slow the slides down', text: 'Now take smaller steps on the way. Move the slider down and listen to the hiss drain out.',
     ...dial('Size of each step', p.speed, 128, 40, (v) => ({ note: v > 60 ? 'a hiss' : v > 15 ? 'a roar' : 'a rumble', picture: { close: clock * 0.03 }, render: play(renderRumble, { ...still, speed: v }) })),
-  }, { title: 'Go there slowly', text: `The real sound takes tiny steps, just ${count(p.speed)} at a time. The speaker can’t wiggle quickly any more, so the hiss disappears and only a deep rumble is left. It is like hearing a party through a wall.`, picture: { close: clock * 0.06 }, render: play(renderRumble, still) });
+  }, { title: 'Go there slowly', text: `The real sound takes tiny steps, just ${count(p.speed)} at a time. The speaker can’t wiggle quickly any more, so the hiss disappears and only a deep rumble is left. It’s like hearing a party through a wall.`, picture: { close: clock * 0.06 }, render: play(renderRumble, still) });
   if (p.randomSpeed) steps.push({ title: 'Mix fast and slow', text: 'Roll the dice for the speed of every slide too. Some are quick and hissy, some are slow and rumbly. The mix sounds rough and natural, like fire or falling rocks.', picture: { close: clock * 0.05 }, render: play(renderRumble, { ...p, slows: 0, hold: 8 }) });
   if (p.slows) {
     const length = renderRumble(p, 30 * clock, clock).length / clock;
-    steps.push({ title: 'Run out of energy', text: `Every so often, the program takes away 1/${2 ** p.slowShift} of the speed. The slides get lazier and the sound gets deeper, until it is too slow to go on. Real explosions do this too: a sharp crack first, then a rumble rolling away. This one takes ${seconds(length)}.`, picture: 'whole', render: play(renderRumble, p) });
+    steps.push({ title: 'Run out of energy', text: `Every so often, the program takes away 1/${2 ** p.slowShift} of the speed. The slides get lazier and the sound gets deeper, until it’s too slow to go on. Real explosions do this too: a sharp crack first, then a rumble rolling away. This one takes ${seconds(length)}.`, picture: 'whole', render: play(renderRumble, p) });
   } else steps[steps.length - 1] = { ...steps[steps.length - 1], text: `${steps[steps.length - 1].text} It keeps going until the game asks for another sound.`, render: play(renderRumble, p) };
   return {
     gist: p.slows ? 'random noise that slows down until it stops' : quick ? 'a steady, random roar' : 'a deep, steady rumble',

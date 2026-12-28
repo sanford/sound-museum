@@ -24,7 +24,7 @@ export function medley(parts: Record<string, Pick<Step, 'engine' | 'params'>>, t
       });
       const [last] = tune.at(-1)!;
       return {
-        name: 'Original recipe',
+        name: 'Original algorithm',
         code: `${functions.join('\n\n')}
 
 // Which sound to start, and how many video frames until the next

@@ -125,7 +125,7 @@ export const YELL_SLIDERS: SliderDef<YellParams>[] = [
   { key: 'start', label: 'Starting speed', hint: 'The chip’s speed when the yell begins', min: 64, max: 250, format: kHz },
   { key: 'rise', label: 'Rise', hint: 'How fast the chip speeds up at first', min: 1, max: 60 },
   { key: 'sink', label: 'Sink', hint: 'How fast it slows down after that', min: 1, max: 40 },
-  { key: 'end', label: 'Last speed', hint: 'It is over when the speed control gets down to this', min: 10, max: 200 },
+  { key: 'end', label: 'Last speed', hint: 'It’s over when the speed control gets down to this', min: 10, max: 200 },
 ];
 /** The program changes the speed once each time round its loop, which takes this many ticks. */
 export const LOOP = 102;

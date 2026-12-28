@@ -166,7 +166,7 @@ export const explainWhistle: Explain<WhistleParams> = (p, clock) => {
     steps: [
       start(p.stride, 102, clock, true),
       { title: 'Cut off the bottom', text: 'Next, the program flattens the bottom of the wave: anything lower than the line gets the number on the line. The smooth note gets an edge. Move the line with the slider.', ...dial('Line', 0, 240, Math.min(240, p.floor), (at) => ({ note: at < 30 ? 'smooth' : at < 170 ? 'a little edge' : 'thin and quiet', picture: { close: (clock / pitch(p.stride)) * 4 }, render: walk(p.stride, 102, 0.8, SINE, (v) => Math.max(at, v)) })) },
-      { title: 'Fall', text: p.fall ? `Shrink the stride by a tiny amount at every step. The pitch sinks from ${rough(pitch(p.stride))} to ${rough(pitch(last))} waves a second, and it takes ${seconds(length(play(renderWhistle, p), clock))} to get there. It’s the sound of a cartoon falling off a cliff.` : 'The stride never changes, so the note stays where it is.', picture: { pitch: slide(p.stride, last, Math.max(1, p.fall), 102, clock, FINE) }, render: play(renderWhistle, p) },
+      { title: 'Fall', text: p.fall ? `Shrink the stride by a tiny amount at every step. The pitch sinks from ${rough(pitch(p.stride))} to ${rough(pitch(last))} waves a second, and it takes ${seconds(length(play(renderWhistle, p), clock))} to get there. It’s the sound of a cartoon character falling off a cliff.` : 'The stride never changes, so the note stays where it is.', picture: { pitch: slide(p.stride, last, Math.max(1, p.fall), 102, clock, FINE) }, render: play(renderWhistle, p) },
     ],
     tries: [
       { text: 'Fall down a deeper hole. Set “Fall” to 60.', set: { fall: p.fall === 60 ? 50 : 60 } },

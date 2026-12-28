@@ -37,7 +37,7 @@ export const qbert: Exhibit = {
       'The ideas are different, though. Most of these sounds walk along one stored wave and change the size of the stride. The Williams programs mostly keep the stride the same and change how long they wait.',
       'Q*bert’s famous swearing comes from a separate voice chip, a Votrax. The program sends it random numbers, so nobody wrote those words. How many speech sounds each character says, and how fast the chip runs for them, come from the game.',
       'The voice itself is our own. We built it the way the chip works, with the lengths its maker published, but we chose the 64 mouth shapes ourselves instead of copying the numbers stored inside the chip. So it won’t sound exactly like the arcade. The chip’s real speed is a guess too, borrowed from the MAME emulator.',
-      'The machine also says “Hello” when it’s switched on and “Bye-bye” when a game is over. Those words were written for the game, so we left them out. We also left out the tunes that open and close a round, because they’re somebody’s music.',
+      'The machine also says “Hello” when it’s switched on and “Bye-bye” when a game is over. Those words were written for the game, so we left them out. We also left out the tunes that open and close a round, because they’re pieces of music, and those belong to the people who wrote them.',
     ],
     specs: [
       ['Sound CPU', 'MOS 6502, an 8-bit chip running at 0.895 MHz (a 3.58 MHz crystal divided by 4)'],

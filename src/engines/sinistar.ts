@@ -53,9 +53,9 @@ export interface DroneParams {
 
 export const DRONE_SLIDERS: SliderDef<DroneParams>[] = [
   { key: 'delay', label: 'Delay', hint: 'Longer delays sound lower', min: 1, max: 256 },
-  { key: 'low', label: 'Loudest level', hint: 'Lower is louder, because it is farther from its opposite', min: 0, max: 126 },
+  { key: 'low', label: 'Loudest level', hint: 'Lower is louder, because it’s farther from its opposite', min: 0, max: 126 },
   { key: 'high', label: 'Quietest level', hint: 'At 127 the two levels meet and the sound almost vanishes', min: 1, max: 127 },
-  { key: 'hold', label: 'Hold time', hint: 'The original runs until it is stopped', min: 1, max: 300, format: (v) => `${(v / 10).toFixed(1)} s` },
+  { key: 'hold', label: 'Hold time', hint: 'The original runs until it’s stopped', min: 1, max: 300, format: (v) => `${(v / 10).toFixed(1)} s` },
 ];
 
 export function renderDrone(p: DroneParams, maxCycles: number, clock: number): DacStream {

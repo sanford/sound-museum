@@ -20,12 +20,12 @@ const step = <P extends object>(label: string, engine: Engine<P>, params: P): St
 function spoken(name: string, note: string): Sound {
   const [, file] = LINES.find(([text]) => text === name)!;
   return { ...sound(name, note, voice(file), VOICE), slug: file, picture: `sinistar/${file}.png`, icon: `sinistar/icon-${file}.png`, recreated: true,
-    links: ['* Recreated by our own actor to avoid any copyright issues. ', ['Hear the originals on YouTube', 'https://www.youtube.com/watch?v=S-XEINagmaU'], '.'] };
+    links: ['* Re-created by our own actor to avoid any copyright issues. ', ['Hear the originals on YouTube', 'https://www.youtube.com/watch?v=S-XEINagmaU'], '.'] };
 }
 
-const MISSING = 'The program looks for the speech board before every line. If the board is missing, it covers for it.';
+const MISSING = 'The program looks for the speech board before every line. If the board is missing, the program covers for it.';
 
-const UNUSED = 'This sound is on Sinistar’s board, but we have not found anything in the game that plays it.';
+const UNUSED = 'This sound is on Sinistar’s board, but we haven’t found anything in the game that plays it.';
 
 export const sinistar: Exhibit = {
   id: 'sinistar',
@@ -47,7 +47,7 @@ export const sinistar: Exhibit = {
     text: [
       'Sinistar’s sound effects come from the same small computer as those in Defender, Stargate, Robotron and Joust. It works out every point of the waveform and sends it straight to the speaker circuit, one number at a time.',
       'The wavetable player at its heart had been in use since Defender. In Sinistar it halves every number on its way out, so these sounds are half as loud as they would be in the older games.',
-      'Sinistar’s taunts are recordings, played by a separate chip on a board of its own. The program checks for that board each time. If it is missing, you hear a stand-in: a string of notes for the words, and a scream made from pure math for the roar. You can play both here.',
+      'Sinistar’s taunts are recordings, played by a separate chip on a board of its own. The program checks for that board each time. If it’s missing, you hear a stand-in: a string of notes for the words, and a scream made from pure math for the roar. You can play both here.',
       'Most cabinets have one sound board. The rare sit-down cockpit has a second one behind you, with a slightly different program. A reconstruction of it shows that it waits about a twenty-fifth of a second before each wavetable sound, so the sound seems to pass from front to back. It leaves out the extra ship tune.',
       'The board can play one sound at a time, so each new command cuts off the last. The game also gives every sound a priority and a length, and silences it when the time is up. That matters here: left alone, the tune that starts your turn would go on for minutes.',
     ],
@@ -88,8 +88,8 @@ export const sinistar: Exhibit = {
   },
   sounds: [
     spoken('Beware! I live!', 'Sinistar has all its pieces. This is the only line that can reach you from far away, and you hear it again at the start of a turn if Sinistar is already alive.'),
-    spoken('I hunger!', 'Sinistar is close. It is also what you hear when you put in a coin, before you have any idea what it means.'),
-    spoken('Run, coward!', 'One of Sinistar’s taunts. It only talks to you once it is alive and near.'),
+    spoken('I hunger!', 'Sinistar is close. It’s also what you hear when you put in a coin, before you have any idea what it means.'),
+    spoken('Run, coward!', 'One of Sinistar’s taunts. It only talks to you once it’s alive and near.'),
     spoken('Beware, coward!', 'Another taunt. The game never lets one line interrupt another. Only a roar can do that.'),
     spoken('I am Sinistar!', 'Sinistar introduces itself. Its mouth moves along with every line.'),
     spoken('Run! Run! Run!', 'Good advice.'),
@@ -97,7 +97,7 @@ export const sinistar: Exhibit = {
     { ...sound('Player start', 'The start of your turn, while the screen counts your Sinibombs. Four notes repeat at a low, lumpy buzz. It would sink lower and lower for minutes, but the game stops it after three seconds.', wavetable, SINISTAR_GWAVE[0x1b], 188), seconds: 12 },
     sound('Message', 'A message appearing beside the scanner. Three organ notes, each made of two square waves an octave apart.', organ, SINISTAR_ORGAN, 48),
     sound('Extra ship', 'Earning another ship, first at 30,000 points. One wavering note whose tone keeps changing. The game plays about a second of it.', fanfare, SINISTAR_FANFARE, 64),
-    sound('Game over', 'Losing your last ship. Two quick notes and a long one clang over and over, getting lower. It is the same sound as Sinistar gaining a piece, but the game lets it run for four seconds.', wavetable, SINISTAR_GWAVE[0x19], 255),
+    sound('Game over', 'Losing your last ship. Two quick notes and a long one clang over and over, getting lower. It’s the same sound as Sinistar gaining a piece, but the game lets it run for four seconds.', wavetable, SINISTAR_GWAVE[0x19], 255),
 
     sound('Fire', 'Firing your gun. Three pitches run downhill together, 31 steps in a third of a second. Hold the button and each shot cuts off the last.', wavetable, SINISTAR_GWAVE[0x11], 16),
     sound('Sinibomb launched', 'Letting go of a Sinibomb, the only thing that can hurt Sinistar. A sine wave jumps between a high and a low note, seven times over, fading as it goes.', wavetable, SINISTAR_GWAVE[0x10]),
@@ -108,7 +108,7 @@ export const sinistar: Exhibit = {
 
     sound('Crystal flashes', 'A crystal that you have shot loose from a planetoid, flashing as it drifts. Falling notes and rising notes take turns, closing in on each other.', wavetable, SINISTAR_GWAVE[0x18]),
     sound('Crystal picked up', 'Catching a crystal, which becomes a Sinibomb. Twenty short notes that skip all over the place.', wavetable, SINISTAR_GWAVE[0x1c]),
-    sound('Bomb bay full', 'Catching a crystal when you cannot carry any more Sinibombs. The game says the crystal is saved for your warp engines. Four rising notes, but the game stops it after a fifth of a second.', wavetable, SINISTAR_GWAVE[0x17], 12),
+    sound('Bomb bay full', 'Catching a crystal when you can’t carry any more Sinibombs. The game says the crystal is saved for your warp engines. Four rising notes, but the game stops it after a fifth of a second.', wavetable, SINISTAR_GWAVE[0x17], 12),
 
     sound('Worker grabs crystal', 'A Worker beating you to a crystal. Low and high notes take turns so quickly that they blur into a chirp.', wavetable, SINISTAR_GWAVE[0x15]),
     sound('Sinistar grows', 'A Worker delivering a crystal, which adds a piece to Sinistar. You hear only the first clang, about a seventh of a second.', wavetable, SINISTAR_GWAVE[0x19], 9),
@@ -120,7 +120,7 @@ export const sinistar: Exhibit = {
     sound('Sound 05', `${UNUSED} A hum that breathes in and out forever. We play it at its lowest pitch, because on the board its pitch depends on what the last sound left behind.`, drone, SINISTAR_DRONE),
     sound('Sound 09', `${UNUSED} Twelve bursts of crackling noise at different volumes.`, crackling, SINISTAR_STATIC[0x09]),
     sound('Sound 0A', `${UNUSED} Crackling noise that comes, goes and comes again.`, crackling, SINISTAR_STATIC[0x0a]),
-    sound('Sound 16', `${UNUSED} It is the Lander or Baiter shot from Defender and Stargate.`, wavetable, SINISTAR_GWAVE[0x16]),
-    sound('Sound 1A', `${UNUSED} Two notes, one low and one high, that go back and forth like an alarm. According to Synamax, it is a warning from another Williams game, Blaster.`, wavetable, SINISTAR_GWAVE[0x1a]),
+    sound('Sound 16', `${UNUSED} It’s the Lander or Baiter shot from Defender and Stargate.`, wavetable, SINISTAR_GWAVE[0x16]),
+    sound('Sound 1A', `${UNUSED} Two notes, one low and one high, that go back and forth like an alarm. According to Synamax, it’s a warning from another Williams game, Blaster.`, wavetable, SINISTAR_GWAVE[0x1a]),
   ],
 };

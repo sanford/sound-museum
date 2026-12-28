@@ -33,7 +33,7 @@ function start(wave: number[], pitch: number, low: number, high: number, octave:
       ...dial('Wave', 1, NAMES.length, own || 1, (n) => ({ note: `${NAMES[n - 1][1]}${n === own ? ', the one in this sound' : ''}`, picture: close, render: hold(CHIP_WAVES[NAMES[n - 1][0]], move(middle)) })),
     },
     {
-      title: 'Take bigger steps', text: 'The chip moves along the wave 96,000 times a second. The program tells it how far to move each time. Move further, and it gets to the end sooner, so the note is higher.',
+      title: 'Take bigger steps', text: 'The chip moves along the wave 96,000 times a second. The program tells it how far to move each time. Move farther, and it gets to the end sooner, so the note is higher.',
       ...dial('Pitch', lo, hi, mid, (v) => ({ note: `${rough(hzOf(move(v), clock))} waves a second`, picture: { close: (clock / hzOf(move(mid), clock)) * 4 }, render: hold(wave, move(v)) })),
     },
   ];
@@ -65,7 +65,7 @@ export const explainEffect: Explain<EffectParams> = (p, clock) => {
     gist: p.step ? (p.slides > 2 ? 'a note that slides over and over' : 'one quick slide') : 'a bell that rings again and again',
     steps,
     tries: [
-      { text: 'Send it through a bigger machine. Bring “Octave” down by one.', set: { octave: p.octave > 4 ? p.octave - 1 : 5 } },
+      { text: 'Drop it an octave. Bring “Octave” down by one.', set: { octave: p.octave > 4 ? p.octave - 1 : 5 } },
       { text: `Make the slides longer. Set “Slide length” to ${p.frames === 30 ? 20 : 30}.`, set: { frames: p.frames === 30 ? 20 : 30 } },
     ],
   };

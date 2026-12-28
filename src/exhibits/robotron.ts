@@ -35,7 +35,7 @@ const explode = (repeats?: number): Step => ({ label: 'Explosion', engine: rumbl
 const own = <P extends object>(label: string, engine: Engine<P>, params: P, repeats?: number): Step => ({ label, engine: engine as unknown as Engine<never>, params, repeats });
 
 const LASER_NOISE = 'Laser noise', HISS = 'Rising hiss', CRACKLE = 'Crackle';
-const UNUSED = 'This is one of the sounds added for Robotron, but we have not found anything in the game that plays it.';
+const UNUSED = 'This is one of the sounds added for Robotron, but we haven’t found anything in the game that plays it.';
 
 export const robotron: Exhibit = {
   id: 'robotron',
@@ -54,17 +54,17 @@ export const robotron: Exhibit = {
   ],
   notes: {
     text: [
-      'There is no sound chip. A small computer on its own board works out every point of the waveform and sends it straight to the speaker circuit, one number at a time. Pitch comes from how long the program waits between numbers, so every instruction affects the sound.',
+      'There’s no sound chip. A small computer on its own board works out every point of the waveform and sends it straight to the speaker circuit, one number at a time. Pitch comes from how long the program waits between numbers, so every instruction affects the sound.',
       'Robotron uses the same sound hardware as Defender and Stargate, but its ROM is twice the size: 4 KB instead of 2. The first half of the command list is Stargate’s, with the same waveforms and settings. Nearly all the rest is new, and brings the total from 31 commands to 63.',
-      'The new sounds do things the older ones could not. One adds three sliding square waves together with noise on top. Another repeats itself more quietly each time, like an echo. The High score sound strings together a swooping staircase wave, a slow buzz, a fading hum, two crackles and a long rumble.',
-      'The game gets many of its effects by reusing old sounds. The laser from Stargate is now the start of a Grunt blowing up, the Stargate Warp is a human being reprogrammed, and a sound we could not place in Stargate turned out to be a Tank firing. Your own shots often drown that one out, because the game gives them a higher priority.',
+      'The new sounds do things the older ones couldn’t. One adds three sliding square waves together with noise on top. Another repeats itself more quietly each time, like an echo. The High score sound strings together a swooping staircase wave, a slow buzz, a fading hum, two crackles and a long rumble.',
+      'The game gets many of its effects by reusing old sounds. The laser from Stargate is now the start of a Grunt blowing up, the Stargate Warp is a human being reprogrammed, and a sound we couldn’t place in Stargate turned out to be a Tank firing. Your own shots often drown that one out, because the game gives them a higher priority.',
       'The board can play one sound at a time, so each new command cuts off the last. Insert a coin and the game picks one of eight sounds at random.',
     ],
     specs: WILLIAMS_BOARD.map(([name, value]): [string, string] => (name === 'Sound ROM' ? [name, '4 KB, holding every sound in the game'] : [name, value])),
   },
   makers: {
     text: [
-      'Robotron’s sound program is dated March 1982 and names seven people, “and a cast of thousands”. It does not say who made which sound.',
+      'Robotron’s sound program is dated March 1982 and names seven people, “and a cast of thousands”. It doesn’t say who made which sound.',
       'Eugene Jarvis and Larry DeMar designed and programmed the game as their own company, Vid Kidz.',
     ],
     people: [
@@ -81,7 +81,7 @@ export const robotron: Exhibit = {
   },
   sounds: [
     sound('1 Player Start', 'Pressing 1 Player Start. Fourteen notes jump between high and low and close in on each other, fifteen times over, fading as they go.', wavetable, ROBOTRON_GWAVE[0x28], 16),
-    sound('2 Player Start', 'Pressing 2 Players Start. Three falling notes, repeated quickly as they fade.', wavetable, ROBOTRON_GWAVE[0x25], 16),
+    sound('2 Player Start', 'Pressing 2 Player Start. Three falling notes, repeated quickly as they fade.', wavetable, ROBOTRON_GWAVE[0x25], 16),
     sound('Wave start', 'Played at the start of every wave, and when you return after losing a life. The game restarts a buzzing sweep 29 times, four video frames apart, higher each time. Stargate uses the same sweep when a Lander absorbs a human.', risingSquare, { triggers: 29, frames: 4, secondStep: 24, secondEnd: 65, hold: 1152 }),
     reused('Extra man', 'Earning another life, every 25,000 points. Forty quick sweeps, each starting slightly higher than the last. In Defender and Stargate this is a free ship.', 'Free ship', 32),
     sound('High score', 'Taking first place on the high score table. It runs for about 25 seconds in seven parts, starting with a stepped wave that swoops up and falls away, and ending with a long rumble.', chain([
@@ -94,23 +94,23 @@ export const robotron: Exhibit = {
     sound('Coin 4', 'One of the eight coin sounds. A quick run of falling notes. Left alone, it keeps going for six seconds and changes a little each time.', wavetable, ROBOTRON_GWAVE[0x27], 32),
     sound('Coin 5', 'One of the eight coin sounds. A steady buzz and a hiss played together, halving in volume every so often.', trio, TRIO[0x2d], 32),
     sound('Coin 6', 'One of the eight coin sounds. A square wave steps down in pitch, spending the same time on each step. The game plays it twice.', drop, DROP, 16, 2),
-    sound('Coin 7', 'One of the eight coin sounds. Noise swells, and a tone joins in when it is loud enough. The game usually cuts it off early, but the whole thing lasts almost eight seconds: the noise rises, falls away, and the tone swoops several times on the way.', storm, STORM, 32),
+    sound('Coin 7', 'One of the eight coin sounds. Noise swells, and a tone joins in when it’s loud enough. The game usually cuts it off early, but the whole thing lasts almost eight seconds: the noise rises, falls away, and the tone swoops several times on the way.', storm, STORM, 32),
     sound('Coin 8', 'One of the eight coin sounds. A long, deep rumble that slowly dies away. It also ends the High score sound.', rumble, LONG_RUMBLE, 32),
 
     reused('Fire', 'Your laser. A square wave runs down through 22 pitches, and fades over eight passes. It lasts for eight video frames, so in play you only hear the start. Defender and Stargate use it for hitting a Bomber.', 'Bomber hit', 8),
     sound('Player death', 'Losing a life. Two crackles, eight video frames apart, then an explosion that slows down until it stops.', chain([step(CRACKLE, 'Human killed', 2), explode()]), { frames1: 8, seed }, 48),
-    reused('Human saved', 'Picking up one of the last human family. In Stargate, this is the rare Bonus catch.', 'Bonus catch', 32),
+    reused('Human saved', 'Rescuing a member of the last human family. In Stargate, this is the rare Bonus catch.', 'Bonus catch', 32),
     reused('Human killed', 'A Hulk crushing one of the family. This is the falling human’s scream from Defender: a square wave slides down, joined by up to three echoes.', 'Human scream', 24),
-    sound('Human reprogrammed', 'A Brain turning a human into a Prog. The game restarts one short sound about forty times, a little higher each time. It is the Warp from Stargate.', retriggered,
+    sound('Human reprogrammed', 'A Brain turning a human into a Prog. The game restarts one short sound about forty times, a little higher each time. It’s the Warp from Stargate.', retriggered,
       { ...(stargate.sounds.find((s) => s.name === 'Warp')!.params as never as Parameters<typeof retriggered.render>[0]), slowHits: 40, slowFrames: 2, fastHits: 0, fastFrames: 1 }),
 
     reused('Grunts march', 'The footsteps of the Grunts as they close in. They step more often as the wave goes on. Defender uses the same sound for hitting a Lander.', 'Lander hit', 10),
     reused('Enforcer appears', 'A Spheroid releasing an Enforcer. One short waveform plays faster and faster. In play, the next sound usually cuts it off early.', 'Munchie launch', 8),
-    reused('Enforcer shot', 'An Enforcer firing a spark at you. A quick set of rising sweeps. Its settings are on Defender’s and Stargate’s boards too, though we have not found where Stargate plays it.', 'Sound 1D', 8),
+    reused('Enforcer shot', 'An Enforcer firing a spark at you. A quick set of rising sweeps. Its settings are on Defender’s and Stargate’s boards too, though we haven’t found where Stargate plays it.', 'Sound 1D', 8),
     reused('Prog appears', 'A reprogrammed human setting off as a Prog. One quick falling crackle.', 'Human killed', 8),
     sound('Brain missile', 'A Brain launching a cruise missile. Random clicks that speed up, cut off by laser noise.', chain([step(HISS, 'Appear'), step(LASER_NOISE, 'Fire')]), { frames1: 8, seed }, 16),
-    reused('Tank appears', 'A Quark releasing a Tank. A steady tone whose pulse edge moves along one count each cycle. This is the coin sound from Defender and Stargate.', 'Coin', 8),
-    reused('Tank shot', 'A Tank firing a bouncing shell. Your own shots have a higher priority, so you will rarely hear it while firing. It is on Defender’s and Stargate’s boards too, though we have not found where Stargate plays it.', 'Sound 04', 8),
+    reused('Tank appears', 'A Quark releasing a Tank. A steady note whose tone sweeps from thin to full and back, because the flip in each wave comes one count later than in the last. This is the coin sound from Defender and Stargate.', 'Coin', 8),
+    reused('Tank shot', 'A Tank firing a bouncing shell. Your own shots have a higher priority, so you will rarely hear it while firing. It’s on Defender’s and Stargate’s boards too, though we haven’t found where Stargate plays it.', 'Sound 04', 8),
     sound('Shell bounce', 'A Tank’s shell bouncing off a wall. Four video frames of laser noise, then silence.', chain([step(LASER_NOISE, 'Fire')], false), { frames1: 4, seed }),
 
     sound('Grunt hit', 'Shooting a Grunt. Twelve video frames of laser noise, then the explosion cuts in.', chain([step(LASER_NOISE, 'Fire'), explode()]), { frames1: 12, seed }, 20),
@@ -126,8 +126,8 @@ export const robotron: Exhibit = {
     reused('Tank hit', 'Shooting a Tank. One quick falling crackle, the same as a Prog setting off.', 'Human killed', 8),
     sound('Shell hit', 'Shooting a Tank’s shell. The start of your laser, a few clicks, then silence.', chain([step('Laser', 'Bomber hit'), step(HISS, 'Appear')], false), { frames1: 3, frames2: 4, seed }),
 
-    sound('Sound 21', `${UNUSED} It sounds like another coin, and it is a close relative: the same falling pitches as Coin 2 with a different wave, repeated fifteen times as it fades. But it is not among the eight sounds the game picks from when you insert one.`, wavetable, ROBOTRON_GWAVE[0x21]),
-    sound('Sound 22', `${UNUSED} A falling chirp that drops a little further with each repeat.`, wavetable, ROBOTRON_GWAVE[0x22]),
+    sound('Sound 21', `${UNUSED} It sounds like another coin, and it’s a close relative: the same falling pitches as Coin 2 with a different wave, repeated fifteen times as it fades. But it’s not among the eight sounds the game picks from when you insert one.`, wavetable, ROBOTRON_GWAVE[0x21]),
+    sound('Sound 22', `${UNUSED} A falling chirp that drops a little farther with each repeat.`, wavetable, ROBOTRON_GWAVE[0x22]),
     sound('Sound 23', `${UNUSED} It jumps between high and low notes that close in on each other.`, wavetable, ROBOTRON_GWAVE[0x23]),
     sound('Sound 26', `${UNUSED} Two falling lines of notes, one high and one low, taking turns.`, wavetable, ROBOTRON_GWAVE[0x26]),
     sound('Sound 29', `${UNUSED} Three rising notes, repeated and sinking lower for over half a minute.`, wavetable, ROBOTRON_GWAVE[0x29]),

@@ -24,7 +24,7 @@ export const explainDrone: Explain<DroneParams> = (p, clock) => {
   return {
     gist: 'a deep hum that breathes in and out',
     steps: [
-      { title: 'Start with two numbers', text: `Send the speaker a high number, then a low one, ${hz(clock / ticks)}. That is a very low hum. You may need headphones to hear it well.`, picture: { close: ticks * 4 }, render: steady(ticks) },
+      { title: 'Start with two numbers', text: `Send the speaker a high number, then a low one, ${hz(clock / ticks)}. That’s a very low hum. You may need headphones to hear it well.`, picture: { close: ticks * 4 }, render: steady(ticks) },
       { title: 'Squeeze it', text: 'Bring the out and the in closer together with the slider. Smaller pushes make a softer hum.', ...dial('Squeeze', 0, 120, 40, (v) => ({ note: v > 100 ? 'almost nothing' : `${Math.round((100 * (255 - 2 * v)) / 255)}% of the push is left`, picture: { close: ticks * 4 }, render: loop([[255 - v, ticks / 2], [v, ticks / 2]], 1.2) })) },
       { title: 'Let it breathe', text: `Now let the program do it. Bring the out and the in slowly closer together, until they almost meet and the hum almost disappears. Then pull them apart again. One breath takes ${seconds(breath)}, and it never stops until the game says so.`, picture: 'whole', render: play(renderDrone, p) },
     ],
@@ -40,7 +40,7 @@ export const explainStatic: Explain<StaticParams> = (p) => {
   return {
     gist: 'bursts of random crackle',
     steps: [
-      { title: 'Flip at random times', text: 'Send the speaker a high number, wait for a random time, flip to a low one, and wait for a new random time. With no steady beat there is no note, only crackle, like a radio between stations.', picture: 'whole', render: play(renderStatic, { ...p, pattern: [loud, loud, loud] }, 0.8) },
+      { title: 'Flip at random times', text: 'Send the speaker a high number, wait for a random time, flip to a low one, and wait for a new random time. With no steady beat there’s no note, only crackle, like a radio between stations.', picture: 'whole', render: play(renderStatic, { ...p, pattern: [loud, loud, loud] }, 0.8) },
       { title: 'Change the size of the push', text: 'Big pushes are loud and small ones are soft. Try some with the slider.', ...dial('Size of each push', 1, 127, 60, (v) => ({ note: v > 90 ? 'loud' : v > 30 ? 'medium' : 'quiet', picture: 'whole', render: play(renderStatic, { ...p, pattern: [127 - v, 127 - v, 127 - v] }, 0.8) })) },
       { title: 'Change the volume in bursts', text: `Now do it in ${some(p.pattern.length, 'burst')}, ${count(p.flips)} flips each. Every burst has its own size of push, big for loud and small for quiet. ${p.pattern.some((v) => Math.abs(v - 127) < 3) ? 'Some pushes are so small that the burst is silent.' : 'It crackles, dips and crackles again.'}`, picture: 'whole', render: play(renderStatic, p) },
     ],

@@ -46,7 +46,7 @@ export function listen(host: HTMLElement, make: () => Audio | Promise<Audio>, { 
   const start = async (at = 0) => {
     const mine = ++turn, context = sharedContext();
     let audio: Audio;
-    try { audio = await make(); } catch { button.textContent = 'It did not load. Try again?'; return; }
+    try { audio = await make(); } catch { button.textContent = 'It didn’t load. Try again?'; return; }
     if (mine !== turn) return;
     const next = source(context, audio), begin = context.currentTime;
     next.gain.gain.setValueAtTime(0, begin);

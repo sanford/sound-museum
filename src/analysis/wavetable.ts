@@ -70,7 +70,7 @@ export function shapes(p: GWaveParams): string {
   const look = shape(p.wave);
   return p.smooth
     ? `Everything grows out of one little wave. In the game it was a list of ${n} numbers. Here a formula draws it as an unbroken curve.`
-    : `Everything grows out of one little wave: ${look.looks}. It is just a list of ${n} numbers, and each number tells the speaker how far to push out.${n >= 32 ? ' Look closely: every tiny stair is one number.' : ''}`;
+    : `Everything grows out of one little wave: ${look.looks}. It’s just a list of ${n} numbers, and each number tells the speaker how far to push out.${n >= 32 ? ' Look closely: every tiny stair is one number.' : ''}`;
 }
 
 /** Seconds that one round of passes lasts. */
@@ -144,13 +144,13 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       picture: { pitch: notes(p, clock, [p.pattern], 1) },
       render: play(renderGWave, quick ? { ...list, cycles: p.cycles * Math.max(2, Math.ceil(1 / Math.max(once, 0.004))) } : list),
     });
-    if (quick && !more) steps.push({ title: 'Now at full speed', text: `Here is the same list at its real speed, over in ${seconds(once)}. You can’t pick out the notes any more. Your ear squashes them together into one quick sound.`, picture: 'whole', render: play(renderGWave, p) });
+    if (quick && !more) steps.push({ title: 'Now at full speed', text: `Here’s the same list at its real speed, over in ${seconds(once)}. You can’t pick out the notes any more. Your ear squashes them together into one quick sound.`, picture: 'whole', render: play(renderGWave, p) });
   }
 
   // 4. Passes, each one fainter. If they are over in a flash, they are told as part of the next step.
   const thing = tune ? 'the whole list' : 'the wave';
   const broken = !smashed && p.echoDecay > 0 && wraps(p.wave, p.preDecay + (passes - 1) * p.echoDecay);
-  const fades = `After each go, the program shaves ${sixteenths(p.echoDecay)}${p.echoDecay % 16 === 0 ? '' : ' of the wave'} away. ${smashed ? 'That scrambles the broken wave a bit more each time.' : broken ? `At first that makes it quieter. ${ROLL}` : 'Each go is a little quieter than the last, like an echo.'}`;
+  const fades = `After each pass, the program shaves ${sixteenths(p.echoDecay)}${p.echoDecay % 16 === 0 ? '' : ' of the wave'} away. ${smashed ? 'That scrambles the broken wave a bit more each time.' : broken ? `At first that makes it quieter. ${ROLL}` : 'Each pass is a little quieter than the last, like an echo.'}`;
   const flash = passes > 1 && all.length > 1 && once * passes < 0.15;
   if (passes > 1 && !flash) {
     const each = `shaves ${sixteenths(p.echoDecay)}${p.echoDecay % 16 === 0 ? '' : ' of it'} away`;
@@ -175,7 +175,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       });
       steps.push({
         title: tune ? 'Shave a little off' : 'Keep shaving',
-        text: `${tune ? `Each time it gets to the end of the list, the program takes the wave and ${each}. Do it yourself with the slider.` : 'Now you do it. Every step of the slider shaves off one more sliver.'} The wave shrinks${broken ? ` until there is hardly anything left. What do you think happens after ${some(breaks + early - 1, 'shave')}? Keep going and find out!${trips ? ' There is a surprise at the very end.' : ''}` : ', and the sound gets quieter.'}`,
+        text: `${tune ? `Each time it gets to the end of the list, the program takes the wave and ${each}. Do it yourself with the slider.` : 'Now you do it. Every step of the slider shaves off one more sliver.'} The wave shrinks${broken ? ` until there’s hardly anything left. What do you think happens after ${some(breaks + early - 1, 'shave')}? Keep going and find out!${trips ? ' There’s a surprise at the very end.' : ''}` : ', and the sound gets quieter.'}`,
         ...dial('Times shaved', 0, Math.min(shaves, around), 1, by), before: whole,
       });
       if (broken) steps.push({
@@ -188,7 +188,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
     steps.push({
       title: broken ? 'Let it fall apart' : p.echoDecay ? 'Echo it' : 'Say it again',
       text: `${p.echoDecay && !smashed ? `Now let the program do it. Play ${thing}, shave, and play again, ${times(passes)} in a row${once * passes < 60 ? `, all in ${seconds(renderLength(p, clock))}` : ''}.` : `Now play ${thing} ${times(passes)}${quick && tune ? ', at full speed' : ''}.`} ${
-        !p.echoDecay ? 'Nothing changes from one go to the next, so the repeats run together into one sound.' : smashed ? fades : broken ? `First it fades, and then it breaks.${trips > 1 ? ` It breaks and mends, ${times(trips)} over.` : shaves === around ? ' On the very last go, the wave is whole again.' : ''}` : 'Each go is a little quieter than the last, like an echo.'}${gap}`,
+        !p.echoDecay ? 'Nothing changes from one pass to the next, so the repeats run together into one sound.' : smashed ? fades : broken ? `First it fades, and then it breaks.${trips > 1 ? ` It breaks and mends, ${times(trips)} over.` : shaves === around ? ' On the very last pass, the wave is whole again.' : ''}` : 'Each pass is a little quieter than the last, like an echo.'}${gap}`,
       picture: 'whole', render: play(renderGWave, { ...p, sweepStep: 0, sweepCount: 1 }, all.length > 1 ? 8 : Infinity),
     });
   }
@@ -212,7 +212,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
       text: `${start ? `Now let the program do it, and hurry.${start}` : `${flash ? `Play ${thing} ${times(passes)}, at full speed. ${p.echoDecay ? fades : ''}` : quick && tune && passes === 1 ? 'Play the list at full speed.' : ''}`} Then the program ${up ? 'takes' : 'adds'} ${count(Math.abs(p.sweepStep))} ${up ? 'off' : 'to'} every wait and goes again, a bit ${up ? 'higher' : 'lower'}. It goes round ${times(all.length)} in all.${lost ? ' Along the way, notes that no longer fit drop off the list.' : ''}${p.echoDecay && passes > 1 ? ' Each round begins with a fresh copy of the wave.' : ''}`.trim(),
       picture: { pitch: notes(p, clock, all, passes) }, render: play(renderGWave, p),
     });
-  } else if (!tune && passes === 1) steps.push({ title: 'Keep it short', text: `The real sound plays the wave only ${times(p.cycles * p.pattern.length)}. It is over in ${seconds(once)}.`, picture: 'whole', render: play(renderGWave, p) });
+  } else if (!tune && passes === 1) steps.push({ title: 'Keep it short', text: `The real sound plays the wave only ${times(p.cycles * p.pattern.length)}. It’s over in ${seconds(once)}.`, picture: 'whole', render: play(renderGWave, p) });
   const last = steps[steps.length - 1];
   last.render = play(renderGWave, p);
   if (p.preDecay && !smashed && !(passes > 1 && p.preDecay === p.echoDecay)) last.text += ` The program shaves ${sixteenths(p.preDecay)} off before it starts, so the whole sound is softer.`;
@@ -230,7 +230,7 @@ export const explainWavetable: Explain<GWaveParams> = (p, clock) => {
   const drift = tune && all.length > 1 ? (p.sweepStep < 0 ? ', higher each time' : ', lower each time') : '';
   return {
     gist: `${shape(p.wave).name} ${does}${passes > 1 && !drift ? `, ${times(passes)} over` : ''}${drift}`,
-    how: `It is a list of ${p.wave.length} numbers, played over and over. ${tune ? 'The program waits a different time between numbers for each note, which is what changes the pitch.' : 'Changing the wait between numbers changes the pitch.'}`,
+    how: `It’s a list of ${p.wave.length} numbers, played over and over. ${tune ? 'The program waits a different time between numbers for each note, which is what changes the pitch.' : 'Changing the wait between numbers changes the pitch.'}`,
     steps, tries,
   };
 };
@@ -249,7 +249,7 @@ export const explainRetriggered: Explain<RetriggerParams> = (p, clock) => {
     },
     {
       title: 'Slide it, but not for long',
-      text: `Left alone, this sound would slide from ${rough(first)} to ${rough(last)} waves a second. But the game only lets it run for ${frames(p.slowFrames)} before starting it over. This is one go. Blink and you miss it.`,
+      text: `Left alone, this sound would slide from ${rough(first)} to ${rough(last)} waves a second. But the game only lets it run for ${frames(p.slowFrames)} before starting it over. Here it’s just once. Blink and you miss it.`,
       picture: 'whole', render: play(renderRetriggered, { ...p, slowHits: 1, fastHits: 0 }),
     },
     {
@@ -261,7 +261,7 @@ export const explainRetriggered: Explain<RetriggerParams> = (p, clock) => {
   return {
     gist: `one short blip, restarted ${count(hits)} times`, steps,
     tries: [
-      { text: 'Can you catch each blip? Raise “Slow spacing” so the restarts are further apart.', set: { slowFrames: 8, slowHits: Math.min(p.slowHits, 24), fastHits: 0 } },
+      { text: 'Can you catch each blip? Raise “Slow spacing” so the restarts are farther apart.', set: { slowFrames: 8, slowHits: Math.min(p.slowHits, 24), fastHits: 0 } },
       { text: `Can you make it ${up ? 'sink' : 'climb'}? Push “Pitch shift” to the other side of zero.`, set: { sweepStep: up ? 1 : -1 } },
     ],
   };

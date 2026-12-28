@@ -109,7 +109,7 @@ export const explainRiser: Explain<RiserParams> = (p, clock) => {
         const speed = Math.min(65535, p.speed * v);
         return { note: `${rough((clock / 60) * (speed / 4096))} waves a second`, picture: { close: (clock / start) * 3 }, render: play(renderRiser, { ...p, speed, rise: 0 }, 0.8) };
       }) },
-      { title: 'Never stop speeding up', text: `Now let the program do it. After every sixteen waves, the program goes a tiny bit faster. And going faster means the next sixteen are over sooner, so the speeding up speeds up too! That is why it creeps at first and then rockets away.${p.speed < 256 ? ' Near the end it moves so fast that it skips most of the list and trips over its own feet. You can hear strange new notes in the mess.' : ''}`, picture: 'whole', render: play(renderRiser, p) },
+      { title: 'Never stop speeding up', text: `Now let the program do it. After every sixteen waves, the program goes a tiny bit faster. And going faster means the next sixteen are over sooner, so the speeding up speeds up too! That’s why it creeps at first and then rockets away.${p.speed < 256 ? ' Near the end it moves so fast that it skips most of the list and trips over its own feet. You can hear strange new notes in the mess.' : ''}`, picture: 'whole', render: play(renderRiser, p) },
     ],
     tries: [
       { text: 'Launch it like a rocket. Raise “Rise” to 20.', set: { rise: p.rise === 20 ? 60 : 20 } },
@@ -125,15 +125,15 @@ export const explainScream: Explain<ScreamParams> = (p, clock) => {
   const steps: Step[] = [
     { title: 'Start with one voice', text: `${SQUARE} ${hz(pitch(p.pitch))} and you hear a hard, buzzy note.`, picture: { close: (clock / pitch(p.pitch)) * 3 }, render: steady(clock / pitch(p.pitch)) },
     byHand('Each step of the slider lowers the pitch a notch.', Array.from({ length: p.pitch }, (_, i) => pitch(p.pitch - i)), (v) => steady(clock / v), clock),
-    { title: 'Let it fall', text: `Now let the program do it. Lower the pitch a notch, wait a moment, and do it again, all the way down to nothing. That takes ${seconds(fall)}. Our ears know this one: it is what a yell sounds like as it drops away.`, picture: { pitch: Array.from({ length: p.pitch }, (_, i): Note => [pitch(p.pitch - i), p.hold * sample]) }, render: play(renderScream, { ...p, voices: 1 }) },
+    { title: 'Let it fall', text: `Now let the program do it. Lower the pitch a notch, wait a moment, and do it again, all the way down to nothing. That takes ${seconds(fall)}. Our ears know this one: it’s what a yell sounds like as it drops away.`, picture: { pitch: Array.from({ length: p.pitch }, (_, i): Note => [pitch(p.pitch - i), p.hold * sample]) }, render: play(renderScream, { ...p, voices: 1 }) },
   ];
   if (p.voices > 1 && p.joinAt < p.pitch) steps.push(...(p.voices > 2 ? [{
     title: 'Add one echo',
-    text: `When the first voice has fallen to ${hz(pitch(p.joinAt))}, a second one starts to fall behind it, half as loud. Now there are two of them, a little apart, the way a shout comes back from a wall.`,
+    text: `When the first voice has fallen to ${rough(pitch(p.joinAt))} waves a second, a second one starts to fall behind it, half as loud. Now there are two of them, a little apart, the way a shout comes back from a wall.`,
     picture: 'whole' as const, render: play(renderScream, { ...p, voices: 2 }),
   }] : []), {
     title: 'Add the rest',
-    text: `${p.voices > 2 ? 'Each new voice sets off another behind it, half as loud again.' : `When the first voice has fallen to ${hz(pitch(p.joinAt))}, a second one starts to fall behind it, half as loud.`} With up to ${count(p.voices)} voices falling one after another, it sounds as if the scream is bouncing off canyon walls.`,
+    text: `${p.voices > 2 ? 'Each new voice sets off another behind it, half as loud again.' : `When the first voice has fallen to ${rough(pitch(p.joinAt))} waves a second, a second one starts to fall behind it, half as loud.`} With up to ${count(p.voices)} voices falling one after another, it sounds as if the scream is bouncing off canyon walls.`,
     picture: 'whole', render: play(renderScream, p),
   });
   else steps[steps.length - 1].render = play(renderScream, p);

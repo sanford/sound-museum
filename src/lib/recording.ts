@@ -18,6 +18,6 @@ export async function readRecording(blob: Blob): Promise<Float32Array<ArrayBuffe
 /** Fetch one of the lines. */
 export async function loadRecording(file: string): Promise<Float32Array<ArrayBuffer>> {
   const reply = await fetch(`${import.meta.env.BASE_URL}speech/${file}.mp3`);
-  if (!reply.ok) throw new Error(`${file} did not load`);
+  if (!reply.ok) throw new Error(`${file} didn’t load`);
   return readRecording(await reply.blob());
 }

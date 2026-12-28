@@ -52,7 +52,7 @@ repeat(16) {
     code: `shape(x) = sin(x) * sin(3 * x)
 tone(shape, { hz: 110, seconds: 1 })`,
     dare: 'Change 3 to 9, and look at the wave again.', change: ['3 *', '9 *'] },
-  { name: 'MARCHING ALIENS', story: '`step` is a word the computer didn’t know. You teach it once, then use it 32 times.',
+  { name: 'MARCHING ALIENS', story: '`step` is a function the computer didn’t have. You teach it once, then use it 32 times.',
     code: `function step(hz, pause) {
   beep(hz, 0.06)
   rest(pause)

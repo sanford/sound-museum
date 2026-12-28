@@ -168,7 +168,7 @@ const start = ${slider('Starting delay', p.delay, 25, 120)}
 
 ${TICKS}
 ${MACHINE}
-// ---- The skid itself. A nervous little squeak, sliding a bit further each time...
+// ---- The skid itself. A nervous little squeak, sliding a bit farther each time...
 function* stutter() {
   yield* slideTo(slide + 2)
   for (n of [-2, 2, -2, 2, -2]) {

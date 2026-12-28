@@ -27,7 +27,7 @@ export function explainChain(parts: Part[], p: Record<string, number>, clock: nu
   if (starts === 1) steps.push({ title: 'Cut it off', text: `The game doesn’t wait for the end. It stops the sound after ${frames(p.frames1)}, so you never hear the rest while you play.`, picture: 'whole', render: whole });
   else steps.push({
     title: names.length === 1 ? `Start it ${times(starts)}` : 'Join them up',
-    text: `The sound board can only play one sound at a time, and a new one always cuts off the last. The game uses that to build something new: ${list}.${finish ? ' Only the last one plays to its end.' : ' Then silence.'} ${names.length === 1 ? 'All those starts, so close together, give it extra punch.' : total < 4 ? 'It is over so quickly that your ear hears one event, not several sounds.' : ''}`.trim(),
+    text: `The sound board can only play one sound at a time, and a new one always cuts off the last. The game uses that to build something new: ${list}.${finish ? ' Only the last one plays to its end.' : ' Then silence.'} ${names.length === 1 ? 'All those starts, so close together, give it extra punch.' : total < 4 ? 'It’s over so quickly that your ear hears one event, not several sounds.' : ''}`.trim(),
     picture: 'whole', render: whole,
   });
   // Change the shortest part: it is where a few more moments make the most difference.
@@ -71,7 +71,7 @@ export function explainMedley(parts: Record<string, Pick<Part, 'engine' | 'param
         const uses = tune.filter(([x]) => x === name).length;
         return { title: `Sound ${i + 1}: ${name.toLowerCase()}`, text: `Listen for ${about.gist}. The tune uses it ${times(uses)}.`, picture: 'whole', render: play(engine.render, params, LONGEST) };
       }),
-      { title: 'Play them like notes', text: `Now treat those ${count(names.length)} sounds as if they were notes on a piano. The program has a list of ${count(tune.length)} of them, with how long to wait before the next. Sometimes a sound gets to finish, and sometimes it is chopped off early. That gives the tune its rhythm.`, picture: 'whole', render: whole },
+      { title: 'Play them like notes', text: `Now treat those ${count(names.length)} sounds as if they were notes on a piano. The program has a list of ${count(tune.length)} of them, with how long to wait before the next. Sometimes a sound gets to finish, and sometimes it’s chopped off early. That gives the tune its rhythm.`, picture: 'whole', render: whole },
     ],
     tries: [
       { text: 'Play it double speed. Set “Speed” to 200. The notes come faster, but their pitch stays the same.', set: { speed: 200 } },

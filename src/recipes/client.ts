@@ -23,7 +23,7 @@ export function run(request: RecipeRequest): Promise<RecipeReply | undefined> {
       if (kill) { current.terminate(); worker = undefined; }
       resolve(reply);
     };
-    const timer = setTimeout(() => finish({ error: 'This recipe never finishes. Check its loops.' }, true), TIMEOUT_MS);
+    const timer = setTimeout(() => finish({ error: 'This program never finishes. Check its loops.' }, true), TIMEOUT_MS);
     cancel = () => finish(undefined, true);
     current.onmessage = ({ data }: MessageEvent<RecipeReply>) => finish(data, false);
     current.postMessage(request);

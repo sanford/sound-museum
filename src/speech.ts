@@ -143,7 +143,7 @@ async function record() {
     // Browsers normally clean up a voice for phone calls, which can duck the volume part-way through.
     mic = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: false, noiseSuppression: false, echoCancellation: false } });
   } catch {
-    $('source').textContent = 'The microphone is not available. Check the permission in your browser, or choose a file.';
+    $('source').textContent = 'The microphone isn’t available. Check the permission in your browser, or choose a file.';
     return;
   }
   const parts: Blob[] = [];
@@ -184,7 +184,7 @@ async function useLine(button: HTMLButtonElement, name: string, thenPlay: boolea
   const reply = await fetch(`${import.meta.env.BASE_URL}speech/${name}.mp3`).catch(() => undefined);
   if (button.getAttribute('aria-pressed') !== 'true') return; // another one was chosen meanwhile
   if (reply?.ok) await useBlob(await reply.blob(), '', thenPlay, true);
-  else $('source').textContent = 'That line did not load. Try again?';
+  else $('source').textContent = 'That line didn’t load. Try again?';
 }
 
 for (const [text, name] of [...LINES, ['Robot', '']]) {

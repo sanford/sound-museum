@@ -51,7 +51,7 @@ const shelve = (code: string) => { if (code.trim()) { kept.shelf.push(code); kep
 function keepAs(typed: string) {
   const name = tidy(typed) || kept.name;
   if (!name) { say('It needs a name, like SAVE "LASER".', 0); return; }
-  if (!box.value.trim()) { say('There is no program to save yet.', 0); return; }
+  if (!box.value.trim()) { say('There’s no program to save yet.', 0); return; }
   const before = saved(name), lost = before && before.code !== box.value && kept.name !== name;
   if (!put(name, box.value)) { say('This browser wouldn’t save it. Press Copy link to keep it.', 0); return; }
   if (lost) shelve(before.code);
@@ -218,7 +218,7 @@ function obey({ name, text }: Command, takeAway: () => void) {
     else if (mine) own(mine);
     else if (typed) type(typed);
     else if (found) load(found);
-    else say(find(text, disk) ? 'That line was spoken by an actor, so it has no program to load.' : `There is nothing called “${text}”. The lists have them all.`, 0);
+    else say(find(text, disk) ? 'That line was spoken by an actor, so it has no program to load.' : `There’s nothing called “${text}”. Choose one from the lists on this page.`, 0);
   }
 }
 
@@ -298,7 +298,7 @@ picker.onchange = () => { if (picker.value) { player.stop(); load(loadable[+pick
 for (const button of document.querySelectorAll('.cards button, .actions button, #back')) button.addEventListener('mousedown', (e) => e.preventDefault());
 $('back').onclick = () => { player.stop(); const code = kept.shelf.pop(); if (code === undefined) return; replace(code, true); kept.base = ''; save(); say(''); void perform({ quiet: true }); };
 $('share').onclick = async () => {
-  if (!box.value.trim()) { say('There is no program to send yet.', 0); return; }
+  if (!box.value.trim()) { say('There’s no program to send yet.', 0); return; }
   if (box.value.length > LONGEST_PROGRAM) { say('This program is too long for a link.', 0); return; }
   if (link.code !== box.value) await prepare();
   const url = location.origin + location.pathname + link.hash;
@@ -309,7 +309,7 @@ $('download').onclick = async () => {
   const reply = await run({ code: box.value, clock: CLOCK, maxCycles: LONGEST * CLOCK });
   if (!reply) return;
   if (reply.error !== undefined) { say(reply.error, reply.line ?? 0); return; }
-  if (!reply.result.stream.times.length) { say('There is no sound to download yet.', 0); return; }
+  if (!reply.result.stream.times.length) { say('There’s no sound to download yet.', 0); return; }
   give(kept.name ? fileName(kept.name, 'wav') : 'my-sound.wav', encodeWav(programAudio(reply.result, CLOCK, RATE), RATE), 'audio/wav');
 };
 

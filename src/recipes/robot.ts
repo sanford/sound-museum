@@ -39,10 +39,10 @@ ${p.back ? '  slide(to, from)\n  wait(6)\n' : ''}  level -= fade
 }
 
 export function bleepsRecipe(p: BleepsParams): Recipe {
-  return original(`// A string of short tones at random pitches
+  return original(`// A string of short beeps at random pitches
 ${TIMING}
-const count = ${slider('Bleeps', p.count, 1, 128)}
-const cycles = ${slider('Cycles per bleep', p.cycles, 4, 255)}
+const count = ${slider('Beeps', p.count, 1, 128)}
+const cycles = ${slider('Cycles per beep', p.cycles, 4, 255)}
 const shortest = ${slider('Shortest delay', p.lowest, 1, 128)}
 const range = ${slider('Pitch range', p.range, 1, 127)}
 let random = ${slider('Random seed', p.seed, 0, 255)}
@@ -86,7 +86,7 @@ for (let delay = start; delay < 256; delay += step) {
 }
 
 export function buzzRecipe(p: BuzzParams): Recipe {
-  return original(`// Pulses that drift further and further apart. The original runs until the game plays something else.
+  return original(`// Pulses that drift farther and farther apart. The original runs until the game plays something else.
 ${TIMING}
 const width = ${slider('Pulse width', p.width, 1, 4000)}
 const growth = ${slider('Gap growth', p.growth, 0, 64)}

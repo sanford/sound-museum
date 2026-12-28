@@ -59,7 +59,7 @@ export function voice(file: string): Engine<VoiceParams> {
       }
       return out;
     },
-    recipe: (p) => ({ name: 'Original recipe', code: speechRecipe(p.ticks) }),
+    recipe: (p) => ({ name: 'Original algorithm', code: speechRecipe(p.ticks) }),
     explain: (p, clock) => explainVoice(source, make(p, clock).sound, make(p, clock).bits.length, clock, (max, c) => player.render(p, max, c)),
   };
   return player;

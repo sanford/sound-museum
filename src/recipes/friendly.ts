@@ -33,6 +33,6 @@ export function friendly(message: string, known: string[]): string {
     return `Nothing here can do “.${dotted[2]}”.${meant ? ` Did you mean .${meant}?` : ''}`;
   }
   const not = /^([\w$.]+) is not a function/.exec(message);
-  if (not) return `“${not[1]}” is not a word that does anything.`;
+  if (not) return `“${not[1]}” isn’t a function, so it can’t do anything.`;
   return message;
 }

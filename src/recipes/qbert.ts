@@ -36,7 +36,7 @@ forever {
   count++
   left -= (left >> 11) | 1
   if (left >> 8 === 1) break
-  stride = (stride + climb) & ((count >> 8) * 256 + 255) // here is where it falls back
+  stride = (stride + climb) & ((count >> 8) * 256 + 255) // here’s where it falls back
   wait(80 + 7 * (left >> 8)) // the wait shrinks too
   place += stride
   wait(34)

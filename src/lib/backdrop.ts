@@ -37,7 +37,7 @@ export function createBackdrop(canvas: HTMLCanvasElement, hello: HTMLElement) {
 
   const label = document.createElement('div');
   label.className = 'flying';
-  label.innerHTML = '<img alt=""><p><small></small><b></b></p><div><button><svg viewBox="0 0 24 24" aria-hidden="true"><path class="start" d="M7 4v16l13-8z"/><path class="stop" d="M6 6h12v12H6z"/></svg>Hear It</button><a class="go">Create It</a></div>';
+  label.innerHTML = '<img alt=""><p><small></small><b></b></p><div><button><svg viewBox="0 0 24 24" aria-hidden="true"><path class="start" d="M7 4v16l13-8z"/><path class="stop" d="M6 6h12v12H6z"/></svg>Hear it</button><a class="go">Create it</a></div>';
   const button = label.querySelector('button')!, link = label.querySelector('a')!, base = import.meta.env.BASE_URL;
   const name = ({ game, title, sound }: Row) => {
     label.querySelector('small')!.textContent = `A wave from ${title}`;

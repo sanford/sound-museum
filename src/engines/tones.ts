@@ -164,7 +164,7 @@ export interface ScreamParams {
 }
 
 export const SCREAM_SLIDERS: SliderDef<ScreamParams>[] = [
-  { key: 'pitch', label: 'Starting pitch', hint: 'Higher is higher', min: 2, max: 127 },
+  { key: 'pitch', label: 'Starting pitch', hint: 'Bigger is higher', min: 2, max: 127 },
   { key: 'voices', label: 'Voices', hint: 'Echoes, each half as loud as the last', min: 1, max: 4 },
   { key: 'joinAt', label: 'Echo delay', hint: 'The next voice starts when the last falls to this pitch', min: 1, max: 126 },
   { key: 'joinPitch', label: 'Echo pitch', hint: 'Starting pitch of each new voice', min: 2, max: 127 },

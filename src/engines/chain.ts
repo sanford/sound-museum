@@ -27,7 +27,7 @@ export function chain(steps: Step[], finish = true): Engine<ChainParams> {
   const player: Engine<ChainParams> = {
     sliders: [
       ...steps.flatMap((s, i): SliderDef<ChainParams>[] => (timed(s, i) ? [{
-        key: `frames${i + 1}`, label: `${s.label} length`, hint: 'Video frames before it is cut off', min: 1, max: s.most ?? 60,
+        key: `frames${i + 1}`, label: `${s.label} length`, hint: 'Video frames before it’s cut off', min: 1, max: s.most ?? 60,
       }] : [])),
       ...(seeded ? [{ key: 'seed', label: 'Random seed', hint: 'Different noise each time', min: 1, max: 65535 }] : []),
     ],
@@ -70,7 +70,7 @@ export function chain(steps: Step[], finish = true): Engine<ChainParams> {
         return { define: `function ${name}() {\n${code}\n}`, play };
       });
       return {
-        name: 'Original recipe',
+        name: 'Original algorithm',
         code: `${parts.map((x) => x.define).join('\n\n')}\n\n// Play each for a few video frames, then cut to the next\n${parts.map((x) => x.play).join('\n')}\n`,
       };
     },

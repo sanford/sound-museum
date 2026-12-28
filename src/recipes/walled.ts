@@ -17,7 +17,7 @@ const KEEPER = `
     worker = undefined;
     if (!data.request) return;
     worker = new Worker(address);
-    worker.onerror = () => ports[0].postMessage({ error: 'This browser could not start the program.' });
+    worker.onerror = () => ports[0].postMessage({ error: 'This browser couldn’t start the program.' });
     worker.postMessage(data.request, [ports[0]]);
   };`;
 
@@ -49,7 +49,7 @@ function check(reply: RecipeReply, longest: number): RecipeReply {
       && sliders.length <= 100 && sliders.every((s) => typeof s.label === 'string' && [s.min, s.max, s.step, s.value].every(Number.isFinite));
     if (good) return reply;
   } catch { /* not a reply at all */ }
-  return { error: 'This program made something that is not a sound.' };
+  return { error: 'This program made something that’s not a sound.' };
 }
 
 let cancel: (() => void) | undefined;
@@ -66,7 +66,7 @@ export async function run(request: RecipeRequest): Promise<RecipeReply | undefin
       clearTimeout(timer);
       cancel = undefined;
       port1.close();
-      keeper.postMessage({}, '*'); // stop the worker, whatever it is doing
+      keeper.postMessage({}, '*'); // stop the worker, whatever it’s doing
       resolve(reply);
     };
     const timer = setTimeout(() => finish({ error: 'This program never finishes. Check its loops.' }), TIMEOUT_MS);

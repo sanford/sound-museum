@@ -47,7 +47,7 @@ const cards = exhibits.map(({ game, cover, hook }) => {
 });
 const ask = document.createElement('article');
 ask.className = 'card ask-us';
-ask.innerHTML = `<h3>Which game should be next?</h3><p>Tell us a game, a device or a sound you would like to take apart.</p><a class="go quiet" href="${newIssue('suggestion.yml')}">Suggest one</a>`;
+ask.innerHTML = `<h3>Which game should be next?</h3><p>Name a game, a device or a sound you would like to take apart.</p><a class="go quiet" href="${newIssue('suggestion.yml')}">Suggest one</a>`;
 $('cards').append(ask);
 // Once there are too many games to take in at a glance
 const find = $<HTMLInputElement>('find');

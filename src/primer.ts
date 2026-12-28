@@ -247,7 +247,7 @@ let finer: (() => void) | undefined;
   });
   const play = listen(box, async () => (await speech()).map((v) => round(v, bits.value) * 0.55), { once: true });
   const bits = slider(box, 'Bits in each number', [1, 16, 1], 4, String, () => change());
-  const change = () => { const n = bits.value; note('bits', `${n} ${n === 1 ? 'bit gives' : 'bits give'} ${whole(2 ** n)} levels. ${n === 8 ? 'That’s what these arcade games had.' : n === 16 ? 'That’s what a CD has.' : n < 8 ? 'Pink: the real wave. Green: the nearest level each measurement could have.' : 'The rounding is getting too small to hear.'}`); pic.draw(); play.again(); };
+  const change = () => { const n = bits.value; note('bits', `${n} ${n === 1 ? 'bit gives' : 'bits give'} ${whole(2 ** n)} levels. ${n === 8 ? 'That’s what these arcade games had.' : n === 16 ? 'That’s what a CD has.' : n < 8 ? 'Pink: the real wave. Green: each measurement, rounded to the nearest level.' : 'The rounding is getting too small to hear.'}`); pic.draw(); play.again(); };
   finer = () => void speech().then((a) => {
     // The loudest moment, where there is the most to see
     let top = 0;

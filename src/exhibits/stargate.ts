@@ -41,7 +41,7 @@ const WAVETABLE_SOUNDS: [command: number, name: string, note: string, frames?: n
   [0x09, 'Mutant shot', 'A Mutant firing at you.', 48],
   [0x0c, 'Swarmer shot', 'A Swarmer firing at you.', 24],
   [0x02, 'Yllabian shot', 'A Yllabian firing at you. The game restarts it every eight video frames, so you normally only hear the beginning.', 8, 3],
-  [0x04, 'Sound 04', 'This is in the sound board, but we have not found anything in the game that plays it.'],
+  [0x04, 'Sound 04', 'This is on the sound board, but we haven’t found anything in the game that plays it.'],
 ];
 
 /**
@@ -63,16 +63,16 @@ export const stargate: Exhibit = {
   ],
   notes: {
     text: [
-      'There is no sound chip. A small computer on its own board works out every point of the waveform and sends it straight to the speaker circuit, one number at a time. Pitch comes from how long the program waits between numbers, so every instruction affects the sound. While it stops to calculate something, the output holds still, and you can hear those pauses.',
-      'The main game only sends a command number from 1 to 31. The board can play one sound at a time, so each new command cuts off the last. The game gives every sound a priority and a length in video frames, and a less important sound cannot interrupt until that time is up.',
-      'With only 2 KB for the program and all its sounds, there is no room for recordings. Everything is made from a few short waveforms, square waves and a random number generator, bent by changing the speed, the volume or the wave itself as it plays.',
-      'Stargate is the sequel to Defender. It uses the same hardware and nearly the same sound program. The two ROMs are not identical, because the code was moved around in memory, but the waveforms, pitch patterns and settings match exactly. Stargate gets its new sounds by using ones Defender left alone, such as the Yllabian shot, and by playing old ones in new ways: the Warp is one short sound restarted 128 times.',
+      'There’s no sound chip. A small computer on its own board works out every point of the waveform and sends it straight to the speaker circuit, one number at a time. Pitch comes from how long the program waits between numbers, so every instruction affects the sound. While it stops to calculate something, the output holds still, and you can hear those pauses.',
+      'The main game only sends a command number from 1 to 31. The board can play one sound at a time, so each new command cuts off the last. The game gives every sound a priority and a length in video frames, and a less important sound can’t interrupt until that time is up.',
+      'With only 2 KB for the program and all its sounds, there’s no room for recordings. Everything is made from a few short waveforms, square waves and a random number generator, bent by changing the speed, the volume or the wave itself as it plays.',
+      'Stargate is the sequel to Defender. It uses the same hardware and nearly the same sound program. The two ROMs aren’t identical, because the code was moved around in memory, but the waveforms, pitch patterns and settings match exactly. Stargate gets its new sounds by using ones Defender left alone, such as the Yllabian shot, and by playing old ones in new ways: the Warp is one short sound restarted 128 times.',
     ],
     specs: WILLIAMS_BOARD,
   },
   makers: {
     text: [
-      'The sound program names Eugene Jarvis and Sam Dicker, dated September 1981. In the source code they sign themselves “Phred Jarvis” and “Psam Dicker”.',
+      'The sound program is dated September 1981 and names Eugene Jarvis and Sam Dicker. In the source code they sign themselves “Phred Jarvis” and “Psam Dicker”.',
     ],
     people: [
       ['Eugene Jarvis', 'Sound program, game design', 'https://en.wikipedia.org/wiki/Eugene_Jarvis'],
@@ -82,8 +82,8 @@ export const stargate: Exhibit = {
     sources: [['Stargate on Wikipedia', 'https://en.wikipedia.org/wiki/Stargate_(1981_video_game)'], SOUND_SOURCE],
   },
   sounds: [
-    sound('Start', 'Pressing 1 Player Start. One 72-sample sine wave plays 256 times. After every pass each sample loses about a sixteenth of its original value and wraps around below zero, so the smooth wave breaks into jagged harmonics as it goes. The CPU needs 6 ms to work out each fade, and that pause is about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
-    sound('Coin', 'Inserting a coin. A steady tone whose pulse edge moves along one count each cycle, so it sweeps from thin to full and back to thin without changing pitch.', pulse, { delay: 18, steps: 128 }, 24),
+    sound('Start', 'Pressing 1 Player Start. One smooth wave, a list of 72 numbers, plays 256 times. After every pass, each number loses about a sixteenth of what it started with. A number that drops below zero rolls around to the top, so the smooth wave breaks up into something jagged and bright. The sound computer needs six thousandths of a second to work out each fade, and those pauses are about half of what you hear.', wavetable, wavetablePreset(0x0a), 64),
+    sound('Coin', 'Inserting a coin. A steady note. In each wave, the flip from low to high comes one count later than in the last, so the tone sweeps from thin to full and back to thin without changing pitch.', pulse, { delay: 18, steps: 128 }, 24),
     sound('Fire', 'The laser. Random on/off noise that starts fast and loud, then gets slower and quieter with every step. In play, the next sound usually cuts it off early.', burst, { ...LASER, seed }, 48),
     sound('Thrust', 'Holding Thrust. The output glides from one random level to the next, slowly enough to dull the noise into a roar. It runs until the game sends another sound.', rumble, { speed: 3, randomSpeed: 0, slows: 0, hold: 20, segment: 0xf91c, slowShift: 3, seed }),
     sound('Thrust released', 'Letting go of Thrust. The same roar at a third of the speed, which leaves a low background rumble.', rumble, { speed: 1, randomSpeed: 0, slows: 0, hold: 20, segment: 0xf913, slowShift: 3, seed }),
@@ -99,10 +99,10 @@ export const stargate: Exhibit = {
     sound('Free ship', 'Earning an extra ship. Forty quick sweeps, each starting slightly higher than the last.', square, { firstDelay: 40, firstStep: 0, secondDelay: 1, secondStep: 8, secondEnd: 129, restartStep: -1, hold: 512, level: 255 }, 32),
     sound('Mutant hit', 'Shooting a Mutant. This is the explosion from the Smart Bomb on its own.', rumble, { speed: BLAST.speed, randomSpeed: 1, slows: 1, hold: 20, segment: BLAST.segment, slowShift: BLAST.slowShift, seed }, 8),
     ...WAVETABLE_SOUNDS.map(([command, name, note, frames, repeats]) => sound(name, note, wavetable, wavetablePreset(command), frames, repeats)),
-    sound('Munchie launch', 'Phred or Big Red spitting out a Munchie. They turn up when you take too long to clear a wave. One short waveform plays faster and faster until its 16-bit counter overflows. Left alone it runs for 28 seconds and dissolves into strange overtones.', riser, { wave: [140, 91, 182, 64, 191, 73, 164, 115, 115, 164, 73, 191, 64, 182, 91, 140], speed: 100, rise: 1 }, 16),
+    sound('Munchie launch', 'Phred or Big Red spitting out a Munchie. They turn up when you take too long to clear a wave. One short wave plays faster and faster, until the number that sets its speed gets too big to hold. Left alone, it runs for 28 seconds and dissolves into strange new notes.', riser, { wave: [140, 91, 182, 64, 191, 73, 164, 115, 115, 164, 73, 191, 64, 182, 91, 140], speed: 100, rise: 1 }, 16),
     sound('Phred or Big Red hit', 'Shooting one of the big chompers. The Bomber hit plays for twelve video frames, then the explosion cuts in.', hitThenBlast(wavetable), { ...wavetablePreset(0x01), ...HIT_BLAST }, 20),
     sound('Munchie hit', 'Shooting a Munchie. The start of the Human scream plays for twelve video frames, then the explosion cuts in.', hitThenBlast(scream), { ...SCREAM, ...HIT_BLAST }, 20),
-    sound('Sound 1D', 'A faster version of Free ship. Its settings are in the sound board, but we have not found anything in the game that plays it.', square, { firstDelay: 64, firstStep: 0, secondDelay: 1, secondStep: 16, secondEnd: 225, restartStep: -1, hold: 128, level: 255 }),
+    sound('Sound 1D', 'A faster version of Free ship. Its settings are on the sound board, but we haven’t found anything in the game that plays it.', square, { firstDelay: 64, firstStep: 0, secondDelay: 1, secondStep: 16, secondEnd: 225, restartStep: -1, hold: 128, level: 255 }),
   ],
 };
 

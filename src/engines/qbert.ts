@@ -269,7 +269,7 @@ export const RIDE_SLIDERS: SliderDef<RideParams>[] = [
   { key: 'climb', label: 'Climb', hint: 'How fast the pitch rises', min: 40, max: 1000 },
   { key: 'low', label: 'Low step', hint: 'How much higher each climb begins', min: 0, max: 255 },
   { key: 'high', label: 'High step', hint: 'How much higher each climb ends', min: 40, max: 255 },
-  { key: 'top', label: 'Top', hint: 'It is over when a climb gets this high', min: 9, max: 60 },
+  { key: 'top', label: 'Top', hint: 'It’s over when a climb gets this high', min: 9, max: 60 },
   { key: 'fade', label: 'Fade', hint: 'How fast it gets softer', min: 0, max: 250 },
 ];
 export function renderRide(p: RideParams, maxCycles: number): DacStream {
@@ -301,7 +301,7 @@ export interface TwinkleParams { pattern: number[]; fade: number; hurry: number;
 export const TWINKLE_SLIDERS: SliderDef<TwinkleParams>[] = [
   { key: 'fade', label: 'Fade', hint: 'How fast each note dies away at the start', min: 10, max: 120 },
   { key: 'hurry', label: 'Hurry', hint: 'How much faster they die away each time round', min: 1, max: 40 },
-  { key: 'last', label: 'Last fade', hint: 'It is over when the fade is this fast', min: 11, max: 255 },
+  { key: 'last', label: 'Last fade', hint: 'It’s over when the fade is this fast', min: 11, max: 255 },
 ];
 /** One plucked note. The program works out the volume as a pattern of bits to let through. */
 function pluck(dac: Dac, at: { phase: number }, stride: number, fade: number) {
@@ -340,7 +340,7 @@ export interface UnwindParams { stride: number; sink: number; last: number; fade
 export const UNWIND_SLIDERS: SliderDef<UnwindParams>[] = [
   { key: 'stride', label: 'Starting stride', hint: 'Bigger is higher', min: 60, max: 1200 },
   { key: 'sink', label: 'Sink', hint: 'How much lower each pair is', min: 5, max: 200 },
-  { key: 'last', label: 'Last stride', hint: 'It is over when it sinks below this', min: 1, max: 255 },
+  { key: 'last', label: 'Last stride', hint: 'It’s over when it sinks below this', min: 1, max: 255 },
   { key: 'fade', label: 'Fade', hint: 'How fast each note dies away', min: 20, max: 255 },
 ];
 export function renderUnwind(p: UnwindParams, maxCycles: number): DacStream {

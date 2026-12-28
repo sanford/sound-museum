@@ -18,7 +18,7 @@ export function list(name: string, values: number[]): string {
   return `const ${name} = [\n${rows.join('\n')}\n]`;
 }
 
-export const original = (code: string): Recipe => ({ name: 'Original recipe', code });
+export const original = (code: string): Recipe => ({ name: 'Original algorithm', code });
 /** The sound board's random number generator, written out. */
 export const randomBits = (value: number) => `// Random bits, made as the original did. Sixteen bits shuffle along by one, and
 // the new bit at the top comes from comparing two of the old ones.
@@ -162,7 +162,7 @@ export function modernStart(p: GWaveParams, clock: number): Recipe {
   const hz = Math.round(clock / (size * (25 + 6 * (p.pattern[0] || 256))));
   const pause = Math.round(((99 + (p.echoDecay ? 27 + size * (65 + 12 * p.echoDecay) : 11)) / clock) * 10000) / 10;
   return {
-    name: 'Modern recipe',
+    name: 'Modern algorithm',
     code: `// The same idea, with a generated sine in place of the list of numbers
 const hz = ${slider('Pitch (Hz)', hz, 20, 1000)}
 const passes = ${slider('Passes', p.echoes || 256, 1, 512)}
