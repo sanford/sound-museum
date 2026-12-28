@@ -3,7 +3,7 @@ import { curve, dot, GREEN, line } from './lib/lesson.ts';
 import { exhibits, look, TRICKS } from './exhibits/index.ts';
 import type { Sound } from './exhibits/types.ts';
 import { clip, hear } from './lib/clip.ts';
-import { createGrid } from './lib/grid.ts';
+import { createBackdrop } from './lib/backdrop.ts';
 import { createPlayer } from './lib/player.ts';
 import { drawBits, surface } from './lib/scope.ts';
 import { waveSwap } from './lib/wave-swap.ts';
@@ -15,7 +15,7 @@ const BASE = import.meta.env.BASE_URL;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const page = (game: string, sound?: Sound) => `${BASE}${game}/${sound ? `#${sound.slug}` : ''}`;
 
-createGrid($<HTMLCanvasElement>('grid'), document.querySelector<HTMLElement>('.front')!);
+createBackdrop($<HTMLCanvasElement>('waves'), document.querySelector<HTMLElement>('.hello')!);
 
 // ---- the games
 
