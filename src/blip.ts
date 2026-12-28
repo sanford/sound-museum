@@ -154,6 +154,9 @@ const play = async (line?: number) => { player.stop(); if (await perform({ line 
 
 // ---- opening programs
 
+/** As on the old computers, a listing runs down to its end, and the cursor waits there. */
+function end() { box.setSelectionRange(box.value.length, box.value.length); editor.reveal(box.value.length); }
+
 const readFirst = () => say(`This came from a ${kept.waiting}. Read it, then press Run.`);
 /** Show a program from outside, without running it. */
 function open(code: string, from: 'link' | 'file', name = '') {
@@ -164,8 +167,8 @@ function open(code: string, from: 'link' | 'file', name = '') {
   kept.waiting = from;
   save();
   rest();
-  box.setSelectionRange(0, 0);
-  box.scrollTop = 0;
+  end();
+  box.scrollTop = 0; // somebody else's program is there to be read first
 }
 async function openLink(hash: string) {
   const code = await fromLink(hash);
@@ -185,8 +188,7 @@ function show(name: string, code: string, own = '') {
   player.stop();
   replace(code, false, own);
   say(`Loaded ${name}. Press Run.`);
-  box.setSelectionRange(0, 0); // a program is read from the top
-  box.scrollTop = 0;
+  end();
   void perform({ quiet: true });
 }
 function load({ game, sound }: OnDisk, changed?: string) {

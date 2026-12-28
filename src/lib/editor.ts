@@ -130,18 +130,19 @@ export function createEditor(host: HTMLElement, { label, corner = '', embedded =
     return { from, to, text: box.value.slice(from, to), number: box.value.slice(0, from).split('\n').length - 1 };
   };
 
-  /** Put another program on the screen, and show its top. */
+  /** Put another program on the screen, and show its top. The cursor waits at the end, ready for more. */
   function show(code: string) {
     showJavaScript(false);
     box.value = code;
-    box.setSelectionRange(0, 0);
+    box.setSelectionRange(code.length, code.length);
     box.scrollTop = 0;
     blink();
   }
   /** Change a number in the program without moving anything. */
   function set(code: string) {
     if (code === box.value) return;
-    const at = box.selectionStart, top = box.scrollTop;
+    // A cursor after the number stays beside the same letter, or at the end
+    const top = box.scrollTop, start = box.selectionStart, after = box.value.slice(start), at = code.endsWith(after) ? code.length - after.length : start;
     box.value = code;
     box.setSelectionRange(at, at);
     box.scrollTop = top;
