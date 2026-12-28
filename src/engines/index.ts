@@ -34,6 +34,9 @@ import { bellowRecipe, droneRecipe, fanfareRecipe, organRecipe, staticRecipe } f
 import { flapRecipe, flutterRecipe, screechRecipe, skidRecipe } from '../recipes/joust.ts';
 import * as c from './pacman.ts';
 import * as cr from '../recipes/pacman.ts';
+import { explainChatter, explainYell } from '../analysis/voicebox.ts';
+import { chatterRecipe, yellRecipe } from '../recipes/voicebox.ts';
+import { CHATTER_SLIDERS, renderChatter, renderYell, YELL_SLIDERS, type ChatterParams, type YellParams } from './voicebox.ts';
 import * as q from './qbert.ts';
 import * as qr from '../recipes/qbert.ts';
 import type { Engine } from './types.ts';
@@ -74,6 +77,8 @@ export const ping: Engine<q.PingParams> = { sliders: q.PING_SLIDERS, render: q.r
 export const thwack: Engine<q.ThwackParams> = { sliders: q.THWACK_SLIDERS, render: q.renderThwack, recipe: qr.thwackRecipe, explain: explainThwack };
 export const scramble: Engine<q.ScrambleParams> = { sliders: q.SCRAMBLE_SLIDERS, render: q.renderScramble, recipe: qr.scrambleRecipe, explain: explainScramble };
 export const splat: Engine<q.SplatParams> = { sliders: q.SPLAT_SLIDERS, render: q.renderSplat, recipe: qr.splatRecipe, explain: explainSplat };
+export const chatter: Engine<ChatterParams> = { sliders: CHATTER_SLIDERS, render: renderChatter, recipe: chatterRecipe, explain: explainChatter };
+export const yell: Engine<YellParams> = { sliders: YELL_SLIDERS, render: renderYell, recipe: yellRecipe, explain: explainYell };
 export const whistle: Engine<q.WhistleParams> = { sliders: q.WHISTLE_SLIDERS, render: q.renderWhistle, recipe: qr.whistleRecipe, explain: explainWhistle };
 export const chime: Engine<q.ChimeParams> = { sliders: q.CHIME_SLIDERS, render: q.renderChime, recipe: qr.chimeRecipe, explain: explainChime };
 export const ride: Engine<q.RideParams> = { sliders: q.RIDE_SLIDERS, render: q.renderRide, recipe: qr.rideRecipe, explain: explainRide };

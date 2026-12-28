@@ -65,3 +65,10 @@ test('time slots stop every sound on time', () => {
     assert.ok(s.times.length > 0 && s.times.every((t, i) => t <= s.length && (i === 0 || t >= s.times[i - 1])), name);
   }
 });
+
+test('Q*bert’s voices say what the game’s own program sent the voice chip', async () => {
+  const { randomSpeech } = await import('../src/engines/voicebox.ts');
+  // Logged from the emulated sound board by qbert-voices.mjs, with the same random numbers to start from
+  const LOGGED: [count: number, seed: number, said: string][] = JSON.parse(readFileSync(new URL('./qbert-voices-golden.json', import.meta.url), 'utf8'));
+  for (const [count, seed, said] of LOGGED) assert.equal([...randomSpeech(count, seed)].map(([code, pitch]) => `${code}.${pitch}`).join(' '), said);
+});
