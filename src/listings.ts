@@ -41,7 +41,7 @@ repeat(8) {
   zap(high, low, time)
 }`,
     dare: 'Drag Wobble all the way to the left. Then put a slider in a program of your own.', change: ["'Wobble', 0.1", "'Wobble', 0.02"] },
-  { name: 'ROBOT TUNE', story: 'The computer picks 16 notes by luck. `seed` decides the luck, so the same number always gives the same tune.',
+  { name: 'ROBOT TUNE', story: 'The computer picks 16 notes at random. `seed` says where the random numbers start, so the same number always gives the same tune.',
     code: `seed(slider('Year', 1980, 1900, 2100))
 const notes = ['C', 'D', 'E', 'G', 'A', 'C5']
 repeat(16) {

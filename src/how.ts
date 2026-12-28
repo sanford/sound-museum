@@ -180,7 +180,7 @@ export function lessons(bench: Bench) {
         const n = upTo.value;
         return note({ tune: -12, ...(n > 0 ? { bend: 40, glide: 0.3 } : {}) }, { hold: 0.6, ...(n > 1 ? { sustain: 0, decay: 0.45, release: 0.2 } : {}), ...(n > 2 ? { filter: 'low', cutoff: 300, env: 5, resonance: 0.5 } : {}), ...(n > 3 ? { echo: 0.45, delay: 0.16 } : {}) }, { type: 'noise', level: 0.3 });
       },
-      say: () => ['Two generators: a pulse and a little noise. Plain and flat.', 'The pitch drops. Now it’s going somewhere.', 'It hits hard and dies away, so it sounds like something really happened.', 'The filter closes as it fades, so it starts sharp and ends soft.', 'And now it’s somewhere, in a big empty room.'][upTo.value],
+      say: () => ['Two generators: a pulse and a little noise. Plain and flat.', 'The pitch drops, so now the sound moves.', 'It hits hard and dies away, so it sounds like something really happened.', 'The filter closes as it fades, so it starts sharp and ends soft.', 'An echo puts it in a big, empty room.'][upTo.value],
     };
   });
 

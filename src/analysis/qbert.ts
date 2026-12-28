@@ -247,7 +247,7 @@ export const explainTwinkle: Explain<TwinkleParams> = (p, clock) => {
       start(order[0], 61, clock, false),
       { title: 'Pluck it', text: `Fade each note away quickly, as if you plucked a string. ${BITS}`, ...dial('Fade', 10, 200, Math.min(200, p.fade), (v) => ({ note: v < 30 ? 'rings for a while' : v < 90 ? 'plucked' : 'a short tick', picture: 'whole', render: (max, c) => { let volume = 65535; return walk(order[0], 61, Math.min(2, (65535 / v) * 61 / c), ROUGH_SINE, (level) => { volume = Math.max(0, volume - v); return (level & (volume >> 8)) >> 1; })(max, c); } })) },
       { title: 'Play eight notes', text: 'Go through a list of eight strides, one for each note. Low and high notes take turns, and it sparkles.', picture: { pitch: order.map((s): Note => [pitched(s, clock), Math.floor(65535 / p.fade) * 61 + REST]) }, render: play(renderTwinkle, first) },
-      { title: 'Go round and round, faster', text: `Play the eight notes again and again. Each time round, every note fades sooner, so the next one can start sooner. It goes round ${times(rounds)}, and it takes ${seconds(length(play(renderTwinkle, p), clock))}. In the game, time starts again long before that.`, picture: 'whole', render: play(renderTwinkle, p) },
+      { title: 'Go round and round, faster', text: `Play the eight notes again and again. Each time round, every note fades sooner, so the next one can start sooner. It goes round ${times(rounds)}, and it takes ${seconds(length(play(renderTwinkle, p), clock))}. In the game, the freeze ends long before that.`, picture: 'whole', render: play(renderTwinkle, p) },
     ],
     tries: [
       { text: 'Hurry up. Set “Hurry” to 16.', set: { hurry: p.hurry === 16 ? 10 : 16 } },

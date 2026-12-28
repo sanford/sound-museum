@@ -44,7 +44,7 @@ export const explainFanfare: Explain<FanfareParams> = (p, clock) => {
     steps: [
       { title: 'Start with a pattern', text: `This wave goes up, down, then up again, and plays ${hz(clock / (96 * p.delay))}. The program can add other up-and-down patterns to it later, like stacking bricks.`, picture: { close: 96 * p.delay * 3 }, render: play(renderFanfare, { ...p, waver: 0, rounds: 0 }, 1) },
       { title: 'Make it waver', text: `Bend the pitch away and back, ${times(p.wavers)}. Singers do this to make a long note feel alive. It’s called vibrato.`, picture: 'whole', render: play(renderFanfare, { ...p, rounds: 0 }) },
-      { title: 'Churn the tone', text: `While that goes on, a second little program keeps adding and taking away patterns, ${times(p.rounds)}. The note stays put, but the tone keeps bubbling for ${long}. It’s a party made out of one note.`, picture: 'whole', render: play(renderFanfare, p) },
+      { title: 'Churn the tone', text: `While that goes on, a second little program keeps adding and taking away patterns, ${times(p.rounds)}. The note stays put, but the tone keeps bubbling for ${long}. All that life comes from a single note.`, picture: 'whole', render: play(renderFanfare, p) },
     ],
     tries: [
       { text: 'Make the note seasick. Raise “Waver width” to 16.', set: { width: p.width === 16 ? 24 : 16 } },
