@@ -42,6 +42,6 @@ export function footer(folder: string): string {
     + `<div class="foot-about"><a class="brand" href="${up || './'}">${LOGO}<span>Digital Sound Museum</span></a><p>A love letter to the sound designs of the 1980s and beyond.</p></div>`
     + `<nav aria-label="All of the museum"><b>Visit</b>${list(MENU.map(([name, to]) => [name, up + to]))}</nav>`
     + `<div><b>Help the museum</b>${list(HELP)}</div>`
-    + `<small>A fan project, with no connection to the people who own these games. The games and their names belong to them. The museum’s own code is free to use under the <a href="${REPO}/blob/main/LICENSE">MIT License</a>.</small>`
+    + `<small>A fan project, not connected to the companies that own these games. The museum’s own code is free to use under the <a href="${REPO}/blob/main/LICENSE">MIT License</a>.</small>`
     + `</div></footer>`;
 }
