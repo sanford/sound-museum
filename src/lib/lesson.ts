@@ -41,7 +41,7 @@ export function listen(host: HTMLElement, make: () => Audio | Promise<Audio>, { 
   const button = document.createElement('button');
   button.className = 'go';
   let now: (ReturnType<typeof source> & { began: number }) | undefined, turn = 0;
-  const label = () => { button.textContent = now ? 'Stop' : 'Listen'; };
+  const label = () => { button.textContent = now ? 'Stop' : 'Play'; };
   const stop = () => { turn++; if (now) fadeOut(now); now = undefined; label(); changed(false); };
   const start = async (at = 0) => {
     const mine = ++turn, context = sharedContext();
